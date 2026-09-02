@@ -1,9 +1,39 @@
-<!-- BEGIN:nextjs-agent-rules -->
+# Agent Instructions
 
-# This is NOT the Next.js you know
+## Confidence Before Execution
 
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+For every task, do not begin implementation until you have at least **95% confidence** that you understand the request, expected behavior, constraints, and relevant project context.
 
-This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+If anything important is unclear, **ask questions until you reach that level of confidence**. Do not make significant assumptions when clarification is possible.
 
-<!-- END:nextjs-agent-rules -->
+For small or straightforward tasks, ask only the necessary questions and proceed.
+
+For complex, multi-step, architectural, or potentially risky tasks, you may first create a concise implementation plan before making changes.
+
+## Skills First
+
+This project may contain installed skills and instructions for technologies used in the codebase, including areas such as:
+
+* Vercel
+* Frontend / UI best practices
+* Better Auth
+* Next.js
+* TypeScript
+* Databases and backend tooling
+* Testing
+* Other project-specific technologies
+
+**Before writing or modifying code, quickly inspect the available skills and determine whether any are relevant to the task.**
+
+If a relevant skill exists, read and follow it before implementation.
+
+Prefer project-specific skills and conventions over generic assumptions.
+
+## General Behavior
+
+* Understand existing code before changing it.
+* Follow the project's established patterns and architecture.
+* Avoid unnecessary rewrites or unrelated changes.
+* Prefer simple, maintainable solutions.
+* Preserve existing functionality unless the task explicitly requires changing it.
+* Verify your work after implementation whenever practical.
