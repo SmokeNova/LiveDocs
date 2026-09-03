@@ -76,11 +76,12 @@ function ArticlesFilters({
             <ChevronDownIcon aria-hidden="true" className="size-2.5" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-45">
-            <DropdownMenuLabel>Sort by</DropdownMenuLabel>
             <DropdownMenuRadioGroup
               value={sort}
               onValueChange={(value) => onSortChange(value as ArticleSort)}
             >
+              {/* GroupLabel must live inside the group it labels — see DropdownMenuLabel. */}
+              <DropdownMenuLabel>Sort by</DropdownMenuLabel>
               {SORTS.map((value) => (
                 <DropdownMenuRadioItem key={value} value={value}>
                   {SORT_LABELS[value]}

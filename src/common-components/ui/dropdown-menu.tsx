@@ -53,6 +53,11 @@ function DropdownMenuGroup({ ...props }: MenuPrimitive.Group.Props) {
   return <MenuPrimitive.Group data-slot="dropdown-menu-group" {...props} />;
 }
 
+/**
+ * Renders Base UI's `Menu.GroupLabel`, which reads `MenuGroupContext`. It MUST
+ * be a descendant of `DropdownMenuGroup` or `DropdownMenuRadioGroup`; used as a
+ * bare child of `DropdownMenuContent` it throws at render.
+ */
 function DropdownMenuLabel({
   className,
   inset,
