@@ -1,0 +1,375 @@
+/* ============================================================================
+   LiveDocs — design tokens
+   ----------------------------------------------------------------------------
+   Single source of truth for the visual system. Everything here is a Tailwind
+   v4 theme variable or a plain custom property; no SCSS, no component CSS.
+
+   Rules of the road (see README.md § Styling):
+   1. `@theme`  -> tokens that must generate utility classes (colours, type,
+                   radii, shadows, easings, animations).
+   2. `:root`   -> tokens consumed as raw values only (layout sizes, motion
+                   durations, alpha layers used inside other tokens).
+   3. Alpha variants are expressed with Tailwind's opacity modifier
+      (`bg-violet/12`, `bg-white/4`) rather than hand-rolled rgba tokens.
+   4. `@layer base` holds the handful of global resets the design system
+      genuinely needs. Nothing else may add global CSS.
+   ========================================================================== */
+
+@import "tailwindcss";
+@import "tw-animate-css";
+@plugin "@tailwindcss/typography";
+
+/* ---------------------------------------------------------------------------
+   1. Theme tokens (generate utilities)
+   ------------------------------------------------------------------------ */
+@theme {
+  /* -- Neutral ramp (Linear, canon) --------------------------------------- */
+  --color-void: #08090a; /* page canvas, editor writing surface */
+  --color-carbon: #0f1011; /* level 1: chrome, cards, rails */
+  --color-obsidian: #161718; /* level 2: menus, dialogs, popovers */
+  --color-graphite: #23252a; /* hairline borders, level 3 tint */
+  --color-smoke: #383b3f; /* stronger hairlines, hovered borders */
+  --color-ash: #62666d; /* disabled text, placeholders, metadata */
+  --color-fog: #8a8f98; /* tertiary text, icon fills */
+  --color-mist: #d0d6e0; /* body text, button labels */
+  --color-bone: #e5e5e6; /* near-white fills, high-contrast labels */
+  --color-paper: #ffffff; /* headings, max-contrast text */
+
+  /* Hairline used inside row borders where #23252a reads too strong. */
+  --color-graphite-soft: #1a1c1e;
+  --color-graphite-strong: #2b2e33;
+
+  /* -- Brand violet (Supahub Voltage Violet, the one import) --------------- */
+  --color-violet-deep: #5f259e;
+  --color-violet-pressed: #7629cb;
+  --color-violet: #862fe7; /* fills, rings, focus — never text on dark */
+  --color-violet-hover: #9548ea;
+  --color-violet-bright: #ad6df4; /* violet as text */
+  --color-violet-pale: #bd8ff0; /* violet as small text */
+  --color-violet-tint: #c39cf5; /* label on violet-tinted surfaces */
+
+  /* Gradient stops for the primary action and brand marks. */
+  --color-violet-lift: #9b46ec;
+  --color-violet-sink: #7a27db;
+  --color-violet-glint: #a45ff0;
+
+  /* -- Semantic ----------------------------------------------------------- */
+  --color-success: #27a644;
+  --color-danger: #eb5757;
+  --color-warning: #f59e0b;
+  --color-info: #02b8cc;
+
+  /* -- Collaboration presence (deliberately violet-free) ------------------ */
+  --color-collab-1: #02b8cc;
+  --color-collab-2: #eb5757;
+  --color-collab-3: #35d07f;
+  --color-collab-4: #f2b544;
+  --color-collab-5: #4d9bf5;
+  --color-collab-6: #f2589f;
+  --color-collab-7: #a6d945;
+  --color-collab-8: #d9a066;
+
+  /* -- Type scale ---------------------------------------------------------
+     Sizes carry their own line-height and tracking via Tailwind v4's paired
+     modifiers, so `text-ui` sets all three in one utility.                  */
+  --text-micro: 10px;
+  --text-micro--line-height: 1.5;
+  --text-micro--font-weight: 510;
+
+  --text-label: 11px;
+  --text-label--line-height: 1.4;
+
+  --text-meta: 12px;
+  --text-meta--line-height: 1.4;
+
+  --text-caption: 13px;
+  --text-caption--line-height: 1.5;
+
+  --text-ui: 14px;
+  --text-ui--line-height: 1.5;
+  --text-ui--letter-spacing: -0.011em;
+
+  --text-body-sm: 15px;
+  --text-body-sm--line-height: 1.6;
+  --text-body-sm--letter-spacing: -0.011em;
+
+  --text-body: 16px;
+  --text-body--line-height: 1.7;
+  --text-body--letter-spacing: -0.003em;
+
+  --text-body-lg: 17px;
+  --text-body-lg--line-height: 1.5;
+  --text-body-lg--letter-spacing: -0.011em;
+
+  --text-lead: 18px;
+  --text-lead--line-height: 1.65;
+  --text-lead--letter-spacing: -0.008em;
+
+  --text-subheading: 21px;
+  --text-subheading--line-height: 1.35;
+  --text-subheading--letter-spacing: -0.013em;
+
+  --text-heading: 24px;
+  --text-heading--line-height: 1.33;
+  --text-heading--letter-spacing: -0.012em;
+
+  --text-heading-lg: 26px;
+  --text-heading-lg--line-height: 1.28;
+  --text-heading-lg--letter-spacing: -0.016em;
+
+  --text-heading-xl: 32px;
+  --text-heading-xl--line-height: 1.2;
+  --text-heading-xl--letter-spacing: -0.02em;
+
+  --text-title: 40px;
+  --text-title--line-height: 1.15;
+  --text-title--letter-spacing: -0.022em;
+
+  --text-section: 48px;
+  --text-section--line-height: 1;
+  --text-section--letter-spacing: -0.022em;
+
+  --text-hero: 64px;
+  --text-hero--line-height: 1;
+  --text-hero--letter-spacing: -0.022em;
+
+  /* -- Weights (the scale caps at 590; nothing is bold) ------------------- */
+  --font-weight-light: 300;
+  --font-weight-normal: 400;
+  --font-weight-medium: 510;
+  --font-weight-strong: 590;
+
+  /* -- Radii --------------------------------------------------------------
+     Tailwind's default radius names already land on the design vocabulary
+     (2 / 4 / 6 / 8 / 12 / 16). They are restated here so the values are
+     visible in one place and cannot drift with an upstream default change. */
+  --radius-xs: 2px; /* checkboxes, tiny indicators */
+  --radius-sm: 4px; /* badges, kbd chips, inline code, icon tiles */
+  --radius-md: 6px; /* icon buttons, menu items, inputs, ghost buttons */
+  --radius-lg: 8px; /* primary buttons, search field, composers */
+  --radius-xl: 12px; /* cards, dialogs, menus, code blocks */
+  --radius-2xl: 14px; /* command palette, inbox popover */
+
+  /* -- Elevation ----------------------------------------------------------
+     Borders first. Only genuinely floating layers get a real shadow.       */
+  --shadow-hairline: inset 0 0 0 1px var(--color-graphite);
+  --shadow-sm: rgba(0, 0, 0, 0.4) 0 2px 4px 0;
+  --shadow-md: rgba(0, 0, 0, 0.2) 0 0 12px 0 inset;
+  --shadow-xl: rgba(8, 9, 10, 0.6) 0 4px 32px 0;
+
+  /* Floating layers that also carry a violet bloom. */
+  --shadow-menu: rgba(8, 9, 10, 0.7) 0 12px 40px 0, 0 0 48px -20px rgba(134, 47, 231, 0.6);
+  --shadow-panel: rgba(8, 9, 10, 0.72) 0 12px 48px 0, 0 0 64px -26px rgba(134, 47, 231, 0.7);
+  --shadow-palette: rgba(8, 9, 10, 0.72) 0 20px 60px 0, 0 0 90px -28px rgba(134, 47, 231, 0.8);
+
+  /* The primary action's shadow stack — the one chrome element allowed one. */
+  --shadow-action:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 0 0 1px rgba(134, 47, 231, 0.5),
+    0 6px 20px -6px rgba(134, 47, 231, 0.7), 0 1px 2px rgba(0, 0, 0, 0.5);
+  --shadow-action-hover:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 0 0 1px rgba(134, 47, 231, 0.75),
+    0 10px 28px -6px rgba(134, 47, 231, 0.9), 0 1px 2px rgba(0, 0, 0, 0.5);
+  /* Selected nav pills, segmented tabs — the same idea at a lower volume. */
+  --shadow-selected:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 0 0 1px rgba(134, 47, 231, 0.36),
+    0 4px 14px -6px rgba(134, 47, 231, 1);
+  --shadow-accent-ghost:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 0 16px -6px rgba(134, 47, 231, 0.9);
+  --shadow-accent-ghost-hover:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 0 22px -4px rgba(134, 47, 231, 0.85);
+  --shadow-brand:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 0 0 1px rgba(134, 47, 231, 0.45),
+    0 0 16px -4px rgba(134, 47, 231, 0.95);
+  /* Count pills that sit on top of chrome and need to punch out of it. */
+  --shadow-count: 0 0 0 2px var(--color-carbon), 0 0 12px -1px rgba(134, 47, 231, 0.95);
+
+  /* -- Motion ------------------------------------------------------------- */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+
+  --animate-live-pulse: live-pulse 2s ease-in-out infinite;
+  --animate-shimmer: shimmer 1.4s linear infinite;
+
+  @keyframes live-pulse {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.3;
+    }
+  }
+
+  @keyframes shimmer {
+    from {
+      background-position: 200% 0;
+    }
+    to {
+      background-position: -200% 0;
+    }
+  }
+}
+
+/* Fonts are injected by `next/font`, so they must be resolved inline. */
+@theme inline {
+  --font-sans:
+    var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono:
+    var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+/* ---------------------------------------------------------------------------
+   2. Raw custom properties (no utilities needed)
+   ------------------------------------------------------------------------ */
+:root {
+  color-scheme: dark;
+
+  /* Layout — consumed as `w-(--rail-width)`, `h-(--topbar-height)`, … */
+  --page-max-width: 1040px;
+  --prose-measure: 680px;
+  --rail-width: 340px;
+  --topbar-height: 48px;
+  --toolbar-height: 44px;
+
+  /* Motion — consumed as `duration-(--duration-fast)`. */
+  --duration-instant: 80ms;
+  --duration-fast: 140ms;
+  --duration-base: 220ms;
+  --duration-slow: 400ms;
+
+  /* Neutral state layers. Prefer `bg-white/4` in markup; these exist for the
+     few places that need the value inside another declaration. */
+  --layer-subtle: rgba(255, 255, 255, 0.02);
+  --layer-hover: rgba(255, 255, 255, 0.04);
+  --layer-pill: rgba(255, 255, 255, 0.05);
+  --layer-active: rgba(255, 255, 255, 0.07);
+  --border-hairline: rgba(255, 255, 255, 0.08);
+
+  /* --- shadcn/Base UI bridge ------------------------------------------------
+     shadcn primitives are written against these semantic names. Mapping them
+     onto LiveDocs tokens means `pnpm dlx shadcn add …` keeps working and every
+     generated component is already on-brand. Never author markup against these
+     names directly — use the LiveDocs tokens above. */
+  --background: var(--color-void);
+  --foreground: var(--color-mist);
+  --card: var(--color-carbon);
+  --card-foreground: var(--color-mist);
+  --popover: var(--color-obsidian);
+  --popover-foreground: var(--color-mist);
+  --primary: var(--color-violet);
+  --primary-foreground: var(--color-paper);
+  --secondary: var(--color-graphite);
+  --secondary-foreground: var(--color-mist);
+  --muted: var(--layer-hover);
+  --muted-foreground: var(--color-fog);
+  --accent: var(--layer-active);
+  --accent-foreground: var(--color-paper);
+  --destructive: var(--color-danger);
+  --destructive-foreground: var(--color-paper);
+  --border: var(--color-graphite);
+  --input: var(--border-hairline);
+  --ring: var(--color-violet);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+}
+
+/* ---------------------------------------------------------------------------
+   3. Base layer — the only global CSS in the project
+   ------------------------------------------------------------------------ */
+@layer base {
+  html,
+  body {
+    background: var(--color-void);
+    color: var(--color-mist);
+    /* Inter's alternate glyphs are part of the typographic identity. */
+    font-feature-settings:
+      "cv01" on,
+      "ss03" on,
+      "zero" on;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection {
+    background: --alpha(var(--color-violet) / 40%);
+  }
+
+  /* Focus is violet everywhere, with an inner void ring so the halo separates
+     from the element on any surface. Never remove it. */
+  :focus-visible {
+    outline: none;
+    box-shadow:
+      0 0 0 2px var(--color-void),
+      0 0 0 4px --alpha(var(--color-violet) / 40%);
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--color-graphite);
+    border: 2px solid var(--color-void);
+    border-radius: var(--radius-2xl);
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--color-ash);
+    opacity: 1;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   4. Prose — the article body
+   ------------------------------------------------------------------------
+   Applied as `prose prose-livedocs`. The editor is the only place in the app
+   where text reaches #ffffff at body size.
+   ------------------------------------------------------------------------ */
+@utility prose-livedocs {
+  --tw-prose-body: var(--color-mist);
+  --tw-prose-headings: var(--color-paper);
+  --tw-prose-lead: var(--color-bone);
+  --tw-prose-links: var(--color-violet-bright);
+  --tw-prose-bold: var(--color-paper);
+  --tw-prose-counters: var(--color-ash);
+  --tw-prose-bullets: var(--color-ash);
+  --tw-prose-hr: var(--color-graphite);
+  --tw-prose-quotes: var(--color-fog);
+  --tw-prose-quote-borders: var(--color-graphite);
+  --tw-prose-captions: var(--color-fog);
+  --tw-prose-code: var(--color-bone);
+  --tw-prose-pre-code: var(--color-mist);
+  --tw-prose-pre-bg: var(--color-carbon);
+  --tw-prose-th-borders: var(--color-graphite);
+  --tw-prose-td-borders: var(--color-graphite);
+
+  max-width: var(--prose-measure);
+  font-size: var(--text-body);
+  line-height: 1.7;
+  letter-spacing: -0.003em;
+}

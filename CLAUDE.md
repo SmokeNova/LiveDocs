@@ -12,12 +12,12 @@ For complex tasks, you may automatically create a short plan covering the import
 
 This project includes technology-specific skills and guidance that may cover:
 
-* Vercel and deployment
-* Frontend best practices
-* Better Auth
-* Next.js and related tooling
-* Backend and database technologies
-* Other frameworks, libraries, and services installed in the project
+- Vercel and deployment
+- Frontend best practices
+- Better Auth
+- Next.js and related tooling
+- Backend and database technologies
+- Other frameworks, libraries, and services installed in the project
 
 Before writing code, **quickly check the available skills** to see whether a relevant skill exists.
 
@@ -28,3 +28,22 @@ When a relevant skill is available:
 3. Prefer it over generic conventions when they conflict.
 
 Do not ignore available project-specific guidance when working with the technology it covers.
+
+## Project Conventions (non-negotiable)
+
+`README.md` is the source of truth for this repo's architecture and styling rules. Read it before
+writing code. In particular:
+
+- **Folder architecture** — routes in `src/app` stay thin; features live in `src/modules/<feature>/`
+  with `components/`, `state/`, `data/`, `utils/`, `types.ts`. Shared, feature-agnostic components
+  live in `src/common-components/` (shadcn primitives go in `src/common-components/ui`, never a
+  default `components/ui`). No barrel files. Import via the `@/` alias.
+- **Styling** — Tailwind CSS v4 only. No SCSS. The only plain CSS in the project is
+  `src/app/globals.css`. No `style` attributes for rules; the one exception is passing a
+  data-driven _value_ as a custom property. Never build class names by string concatenation.
+- **Tokens** — `@theme` for anything that needs a utility class, `:root` for raw values. Never use
+  raw hex in markup; add a token first.
+- **Git** — branches are `<type>/<description>`, commits are Conventional Commits (both enforced by
+  Husky). Never commit to `main`; open a PR.
+- **Scope** — the project is currently in its design phase. Do not add backend, auth, database or
+  realtime code unless the task explicitly asks for it.
