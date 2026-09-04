@@ -1,36 +1,424 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# LiveDocs
 
-## Getting Started
+A real-time collaborative article editor — create, share and co-write articles with live cursors,
+presence, comments and @mentions.
 
-First, run the development server:
+> **Current phase: design implementation.** The full application shell, articles list, editor,
+> settings, share flow, inbox and command palette are built as static, fully-styled screens driven
+> by in-repo fixtures. There is no backend, no auth, no database and no realtime layer yet. See
+> [Project status](#project-status) for exactly what exists and what comes next.
+
+- **Technical plan:** `../IMPLEMENTATION_PLAN.md`
+- **Visual system:** `../DESIGN.md`
+- **Session handoff:** `../CURRENT_STATE.md`
+
+---
+
+## Table of contents
+
+1. [Getting started](#getting-started)
+2. [Project status](#project-status)
+3. [Tech stack](#tech-stack)
+4. [Folder architecture](#folder-architecture)
+5. [Styling rules](#styling-rules)
+6. [Design tokens](#design-tokens)
+7. [Component rules](#component-rules)
+8. [Frontend engineering rules](#frontend-engineering-rules)
+9. [Accessibility rules](#accessibility-rules)
+10. [Git workflow](#git-workflow)
+11. [Scripts](#scripts)
+
+---
+
+## Getting started
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+pnpm install     # also installs the Husky hooks via `prepare`
+pnpm dev         # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+`pnpm` is the package manager for this repo (`packageManager` is pinned in `package.json`). Do not
+add an `npm` or `yarn` lockfile.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+---
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Project status
 
-## Learn More
+### Built
 
-To learn more about Next.js, take a look at the following resources:
+| Area              | What exists                                                                                      |
+| ----------------- | ------------------------------------------------------------------------------------------------ |
+| Design tokens     | Complete Tailwind v4 `@theme` for colour, type, radii, elevation, motion and presence            |
+| Common components | shadcn/Base UI primitives restyled onto LiveDocs tokens, plus LiveDocs-native primitives         |
+| App shell         | Top bar, primary nav, global search trigger, inbox popover, account menu, ⌘K palette, toasts     |
+| Articles list     | Header, segmented scope tabs, search, sort menu, table, row menu, live badges, empty state       |
+| Editor            | Editor chrome, formatting toolbar, read-only banner, prose document, remote carets, comment rail |
+| Comments          | Thread cards, replies, mention chips, resolve/reopen, composer, resolved/unresolved highlighting |
+| Insights          | Overview stats, length target, outline, contributions, recent activity                           |
+| Sharing           | Share dialog with invite row, collaborator roles, link access and its warning state              |
+| Settings          | Profile, preferences, danger zone, delete-account confirmation                                   |
+| Errors            | `not-found` screen                                                                               |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+### Deliberately not built yet
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Auth, database, Liveblocks/Yjs, Tiptap, server actions, route handlers, image uploads, email,
+tests. All application data comes from fixture modules under `src/modules/*/data/`.
 
-## Deploy on Vercel
+### Known follow-ups
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+- **List state is not in the URL.** Scope, search and sort are local component state. The Web
+  Interface Guidelines call for deep-linkable stateful UI; wire these to search params (`nuqs` or
+  `useSearchParams`) when the list moves to TanStack Query.
+- **Toasts are a design-phase stand-in.** `ToastViewport` exists so the visual language is defined;
+  swap it for `sonner` in the functional build, keeping the same tokens.
+- **`prose-livedocs` is defined but not yet applied.** It is the contract for rendering _generated_
+  article HTML (read-only views, exports, Tiptap output). The demo document is hand-marked-up so
+  every element matches the design spec exactly.
+- **Fixtures use a frozen `FIXTURE_NOW`.** Relative timestamps are computed against a fixed epoch so
+  server and client renders agree. Real data will use the actual clock.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+---
+
+## Tech stack
+
+| Layer         | Choice                                      | Notes                                           |
+| ------------- | ------------------------------------------- | ----------------------------------------------- |
+| Framework     | Next.js 16 (App Router) + TypeScript strict | Turbopack build                                 |
+| Styling       | Tailwind CSS v4                             | CSS-first config, no `tailwind.config.js`       |
+| Primitives    | shadcn/ui on Base UI                        | Copied into `src/common-components/ui`, owned   |
+| Icons         | `lucide-react`                              | Import icons directly, never a barrel re-export |
+| Class merging | `clsx` + `tailwind-merge` (`cn()`)          | `src/lib/utils.ts`                              |
+| Variants      | `class-variance-authority`                  | One `cva()` per component, colocated            |
+| Prose         | `@tailwindcss/typography`                   | Reserved for rendered article HTML              |
+| Animation     | `tw-animate-css`                            | Enter/exit utilities for Base UI popups         |
+| Quality gates | ESLint, Prettier, Husky, commitlint         | Enforced pre-commit                             |
+
+**Deferred by design** (see the implementation plan): Liveblocks, Tiptap/Yjs, Better Auth, Drizzle,
+Neon, TanStack Query, Zustand, Zod, Cloudinary, Resend, Vitest, Playwright.
+
+---
+
+## Folder architecture
+
+The repo follows a **module (feature) architecture**: routes stay thin, and everything a feature
+owns lives together. Nothing goes into a global `components/` bucket.
+
+```text
+src/
+├─ app/                            # ROUTES ONLY — thin shells that compose modules
+│  ├─ layout.tsx                   # fonts, metadata, <html>/<body>
+│  ├─ globals.css                  # the entire design-token system
+│  ├─ not-found.tsx
+│  ├─ page.tsx                     # redirects to /articles
+│  ├─ (app)/                       # screens that wear the workspace top bar
+│  │  ├─ layout.tsx
+│  │  ├─ articles/page.tsx
+│  │  └─ settings/page.tsx
+│  └─ (editor)/                    # full-height editor chrome, no workspace nav
+│     └─ articles/[articleId]/page.tsx
+│
+├─ common-components/              # SHARED across ≥2 modules. No feature knowledge.
+│  ├─ ui/                          # shadcn primitives + LiveDocs primitives
+│  ├─ brand/                       # brand mark
+│  ├─ feedback/                    # empty states
+│  └─ a11y/                        # skip link
+│
+├─ modules/                        # ONE FOLDER PER FEATURE
+│  ├─ shell/                       # top bar, palette, inbox, account, toasts
+│  ├─ articles/                    # the articles list
+│  ├─ editor/                      # document, toolbar, comments, insights, sharing
+│  ├─ settings/                    # profile, preferences, danger zone
+│  └─ collaboration/               # presence: avatars, rings, carets, live badges
+│
+└─ lib/                            # framework-agnostic helpers (cn, Intl formatting)
+```
+
+### Module layout
+
+Every module uses the same internal shape. Create a subfolder only when it earns its place.
+
+```text
+modules/<feature>/
+├─ components/    # presentation, one component per file
+├─ state/         # React context / hooks scoped to the feature
+├─ data/          # fixtures now; queries and server actions later
+├─ utils/         # pure functions (filtering, sorting, derivation)
+├─ constants.ts   # feature constants
+└─ types.ts       # the feature's public domain types
+```
+
+### Import rules
+
+1. **Routes import modules. Modules never import routes.**
+2. **`common-components/` never imports from `modules/`.** If a component needs feature knowledge,
+   it belongs in that feature.
+3. **Cross-module imports go through the module's `types.ts`, `data/` or `components/`** — never
+   into another module's `state/` internals. Today `articles` and `editor` share the share dialog,
+   and `shell` owns the session fixture; those are the only cross-module edges.
+4. **Always import by path alias `@/…`**, never `../../..` across module boundaries. Relative
+   imports are for files inside the same module.
+5. **No barrel files.** Import the file you need (`@/common-components/ui/button`). Barrels defeat
+   tree-shaking and widen the module trace.
+
+### Naming
+
+- Files and folders: `kebab-case.tsx`
+- Components: `PascalCase`, named exports (`export { Button }`), no default exports except
+  `app/**` route files, which Next.js requires to be default.
+- Types: `PascalCase`; constants: `SCREAMING_SNAKE_CASE`.
+
+---
+
+## Styling rules
+
+**Tailwind, and only Tailwind.**
+
+1. **No SCSS. Ever.** No `.scss`, no preprocessor, no CSS modules.
+2. **Plain CSS is capped at one file:** `src/app/globals.css`. It holds the token definitions, the
+   `@layer base` resets the system genuinely needs (selection, focus ring, scrollbar, font
+   features) and the `prose-livedocs` utility. No component may add global CSS.
+3. **No `style` attributes for rules.** The one permitted use is passing a _value_ the class system
+   cannot know at build time — e.g. a data-driven progress width — and even then the value is
+   handed to CSS as a custom property so the utility stays in Tailwind:
+
+   ```tsx
+   <span style={{ "--fill": `${percentage}%` }} className="w-(--fill) bg-(--presence)" />
+   ```
+
+4. **Never build class names by string concatenation.** Tailwind scans source text; `w-[${n}%]`
+   produces no CSS. Map to static classes or use the custom-property escape hatch above.
+5. **Compose with `cn()`.** Conditional classes go through `cn()` so `tailwind-merge` resolves
+   conflicts predictably.
+6. **Variants live in `cva()`**, colocated with the component. Long class lists are written as
+   string arrays, one concern per line.
+7. **Never use raw hex values in markup.** If a colour is not in the theme, it does not exist yet —
+   add the token first.
+8. **Never `transition: all`.** List the properties: `transition-[background,box-shadow]`.
+9. **Arbitrary values are a last resort**, and are acceptable only for one-off geometry the scale
+   genuinely does not cover (`h-[18px]`, `top-[20vh]`).
+
+---
+
+## Design tokens
+
+### Where a token goes
+
+This is the researched Tailwind v4 convention and the rule for this repo:
+
+| Kind of token                                                           | Where           | Why                                   |
+| ----------------------------------------------------------------------- | --------------- | ------------------------------------- |
+| Needs a utility class (colour, type, radius, shadow, easing, animation) | `@theme { … }`  | Generates utilities **and** CSS vars  |
+| Referencing another variable (e.g. `next/font`)                         | `@theme inline` | Resolves the value instead of the ref |
+| Consumed as a raw value only (layout sizes, durations, alpha layers)    | `:root { … }`   | No utility needed; used via `w-(--x)` |
+
+### Colour
+
+Ten neutrals (`void → paper`), a six-stop violet ramp plus three gradient stops, four semantic
+colours, and eight violet-free presence colours. Full values in `globals.css`.
+
+**Alpha is an opacity modifier, not a token.** The design system's tints map one-to-one:
+
+| Design token        | Write this       |
+| ------------------- | ---------------- |
+| `--violet-a08`      | `bg-violet/8`    |
+| `--violet-a12`      | `bg-violet/12`   |
+| `--violet-a16`      | `bg-violet/16`   |
+| `--violet-a24`      | `bg-violet/24`   |
+| `--violet-a40`      | `bg-violet/40`   |
+| `--layer-subtle`    | `bg-white/2`     |
+| `--layer-hover`     | `bg-white/4`     |
+| `--layer-pill`      | `bg-white/5`     |
+| `--layer-active`    | `bg-white/7`     |
+| `--border-hairline` | `border-white/8` |
+
+**Colour laws** (from `DESIGN.md`):
+
+- `#862fe7` (`violet`) is a **surface** colour — filled buttons, rings, borders. It is 3.5:1 on the
+  canvas and must **never** be text.
+- Violet as text is `violet-bright` (`#ad6df4`) or `violet-pale` (`#bd8ff0`).
+- One primary violet action per view. A second one is a secondary action — demote it.
+- **Presence colours are violet-free** and never fill a button. Violet never marks a caret, a
+  selection, or an avatar ring. The two chromatic channels are disjoint.
+- Presence colour is set through a static class that assigns `--presence`
+  (`PRESENCE_COLOR_CLASS`), so dynamic per-user colour still stays inside Tailwind.
+
+### Type
+
+Sizes carry their own line-height and tracking via v4's paired modifiers, so one utility sets all
+three:
+
+```
+text-micro 10 · text-label 11 · text-meta 12 · text-caption 13 · text-ui 14 · text-body-sm 15
+text-body 16 · text-body-lg 17 · text-lead 18 · text-subheading 21 · text-heading 24
+text-heading-lg 26 · text-heading-xl 32 · text-title 40 · text-section 48 · text-hero 64
+```
+
+Weights stop at 590: `font-light` 300 · `font-normal` 400 · `font-medium` 510 · `font-strong` 590.
+**Nothing in this product is bold.** Two faces only — Inter and JetBrains Mono, loaded through
+`next/font`.
+
+### Spacing
+
+Tailwind v4's single `--spacing` base of 4px is used as-is, so the design's 4/8/12/16/… scale maps
+directly onto the standard steps (`p-1` = 4px, `p-4` = 16px, `p-6` = 24px, `p-12` = 48px).
+
+> **Deviation from `DESIGN.md` §17.1, on purpose.** The design doc lists explicit `--spacing-4:
+4px`-style tokens. Registering those in `@theme` would redefine `p-4` to mean 4px and break every
+> Tailwind convention. The 4px base unit is preserved; only the token shape changed.
+
+### Radii
+
+The design vocabulary already matches Tailwind's default names, so those are kept and restated in
+`@theme` so they cannot drift:
+
+`rounded-xs` 2 · `rounded-sm` 4 · `rounded-md` 6 · `rounded-lg` 8 · `rounded-xl` 12 ·
+`rounded-2xl` 14 · `rounded-full`
+
+### Elevation
+
+Borders first: `shadow-hairline` (`inset 0 0 0 1px graphite`) is the default card edge. Real
+shadows are reserved for layers that genuinely float — `shadow-xl` (dialogs), `shadow-menu`
+(dropdowns), `shadow-panel` (popovers), `shadow-palette` (⌘K). The violet stacks — `shadow-action`,
+`shadow-action-hover`, `shadow-selected`, `shadow-accent-ghost`, `shadow-brand`, `shadow-count` —
+belong to the action and selection language only.
+
+> Shadow tokens are deliberately **not** named after colours (`shadow-action`, not
+> `shadow-violet`), because `shadow-<colour>` is Tailwind's shadow-_colour_ syntax and the two
+> would collide.
+
+### Motion
+
+Durations live in `:root` and are consumed as `duration-(--duration-fast)`:
+`--duration-instant` 80ms · `--duration-fast` 140ms · `--duration-base` 220ms · `--duration-slow`
+400ms. Easing is `ease-(--ease-out)` for enters and `ease-(--ease-in-out)` for position changes.
+Decorative motion must degrade under `prefers-reduced-motion` (`motion-reduce:animate-none`).
+
+### Layout
+
+`--page-max-width` 1040 · `--prose-measure` 680 · `--rail-width` 340 · `--topbar-height` 48 ·
+`--toolbar-height` 44, used as `max-w-(--page-max-width)`, `w-(--rail-width)`, etc.
+
+---
+
+## Component rules
+
+### `common-components/` vs `modules/*/components/`
+
+A component belongs in `common-components/` **only** when it is used by two or more modules and
+knows nothing about any feature's domain. Everything else lives in its module. When in doubt, start
+inside the module and promote later — promotion is cheap, un-sharing is not.
+
+### shadcn
+
+- Primitives are added with the CLI and then **restyled onto LiveDocs tokens in place**. We own the
+  files.
+- `components.json` points `ui` at `@/common-components/ui`, so `pnpm dlx shadcn@latest add …`
+  keeps working and lands in the right folder.
+- `globals.css` carries a **semantic bridge** (`--primary`, `--border`, `--ring`, …) mapping
+  shadcn's names onto LiveDocs tokens. Never author markup against the bridge names — use the
+  LiveDocs tokens (`bg-violet`, `border-graphite`). The bridge exists so newly added primitives are
+  on-brand from the moment they land.
+- Unused primitives are deleted, not kept "just in case".
+
+### Buttons
+
+`variant`: `primary` (the one violet action) · `violet-ghost` · `outline` · `subtle` ·
+`destructive` · `destructive-outline` · `link`.
+`size`: `xs` · `sm` · `default` · `lg` · `icon` · `icon-sm` · `icon-xs` · `icon-toolbar`.
+
+`icon-toolbar` (28×28) is the only sub-32px target in the system and is confined to the editor
+toolbar, per the design spec.
+
+---
+
+## Frontend engineering rules
+
+Derived from the Vercel React/Next.js performance guidelines installed in `.agents/skills/`.
+
+1. **Server Components by default.** `"use client"` goes on the smallest component that genuinely
+   needs interactivity — not on a page or a layout wrapper.
+2. **No barrel imports.** Import modules directly so the bundle and the trace stay narrow.
+3. **Derive during render, never in an effect.** Filtering, sorting and counting happen in
+   `useMemo` over props/state.
+4. **One pass, not five.** Chained `filter().map().filter()` over the same list is combined
+   (`queryArticles` is the reference implementation).
+5. **Stable callbacks.** `useCallback` with functional `setState` so children do not re-render on
+   every parent update.
+6. **Effects clean up after themselves** — every listener and timer is torn down.
+7. **`ternary`, not `&&`, for conditional rendering** (`{x ? <A /> : null}`) so a falsy number can
+   never leak into the DOM.
+8. **Components are never defined inside components.**
+9. **Hydration-safe by construction.** No `Date.now()` at module scope or in render; fixtures use a
+   frozen epoch.
+10. **Types are explicit at module boundaries.** Every module exports its domain types from
+    `types.ts`; components take typed props, never `any`.
+
+---
+
+## Accessibility rules
+
+Checked against the Vercel Web Interface Guidelines.
+
+- Every icon-only control has an `aria-label` matching its tooltip.
+- `<button>` for actions, `<a>`/`<Link>` for navigation. Clickable rows use a stretched anchor so
+  Cmd-click and middle-click work.
+- Focus is never removed. The global `:focus-visible` ring is violet at 40% with an inner void ring
+  so it reads on any surface.
+- Toggles expose state with `aria-pressed`; tabs and menus come from Base UI with correct roles.
+- Async regions (`toasts`, the inbox) are `aria-live="polite"`.
+- Inputs carry `autocomplete`, a correct `type`, and `spellCheck={false}` on emails and search.
+- Colour never carries meaning alone: presence has a name flag, semantic states have an icon and a
+  label, roles are spelled out.
+- Text containers truncate or clamp; flex children get `min-w-0`.
+- Typography uses real characters: `…`, curly quotes, and non-breaking spaces in shortcuts
+  (`⌘&nbsp;K`).
+- Targets are ≥32×32 in the shell; the 28×28 toolbar buttons are the single documented exception.
+- Reduced motion is honoured globally and per-animation.
+
+---
+
+## Git workflow
+
+### Branches
+
+Enforced by `.husky/pre-commit`:
+
+```
+<type>/<kebab-case-description>
+```
+
+Allowed types: `feat` · `fix` · `chore` · `docs` · `style` · `refactor` · `perf` · `test` ·
+`build` · `ci` · `revert`.
+
+Example: `feat/articles-list-empty-state`. Only `main` is exempt. **Never commit directly to
+`main`** — open a pull request.
+
+### Commits
+
+Conventional Commits, enforced by `.husky/commit-msg` via `commitlint.config.js` with the same type
+list:
+
+```
+feat(editor): add comment thread resolve toggle
+```
+
+### Pre-commit
+
+`lint-staged` runs `eslint --max-warnings=0 --fix` then `prettier --write` on staged
+TypeScript, and `prettier --write` on everything else. A commit that cannot lint clean does not
+land.
+
+---
+
+## Scripts
+
+| Script              | What it does                                 |
+| ------------------- | -------------------------------------------- |
+| `pnpm dev`          | Dev server                                   |
+| `pnpm build`        | Production build (type-checks as part of it) |
+| `pnpm start`        | Serve the production build                   |
+| `pnpm lint`         | ESLint                                       |
+| `pnpm lint:fix`     | ESLint with `--fix`                          |
+| `pnpm typecheck`    | `tsc --noEmit`                               |
+| `pnpm format`       | Prettier write                               |
+| `pnpm format:check` | Prettier check                               |

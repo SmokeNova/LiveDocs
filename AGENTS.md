@@ -14,14 +14,14 @@ For complex, multi-step, architectural, or potentially risky tasks, you may firs
 
 This project may contain installed skills and instructions for technologies used in the codebase, including areas such as:
 
-* Vercel
-* Frontend / UI best practices
-* Better Auth
-* Next.js
-* TypeScript
-* Databases and backend tooling
-* Testing
-* Other project-specific technologies
+- Vercel
+- Frontend / UI best practices
+- Better Auth
+- Next.js
+- TypeScript
+- Databases and backend tooling
+- Testing
+- Other project-specific technologies
 
 **Before writing or modifying code, quickly inspect the available skills and determine whether any are relevant to the task.**
 
@@ -31,9 +31,23 @@ Prefer project-specific skills and conventions over generic assumptions.
 
 ## General Behavior
 
-* Understand existing code before changing it.
-* Follow the project's established patterns and architecture.
-* Avoid unnecessary rewrites or unrelated changes.
-* Prefer simple, maintainable solutions.
-* Preserve existing functionality unless the task explicitly requires changing it.
-* Verify your work after implementation whenever practical.
+- Understand existing code before changing it.
+- Follow the project's established patterns and architecture.
+- Avoid unnecessary rewrites or unrelated changes.
+- Prefer simple, maintainable solutions.
+- Preserve existing functionality unless the task explicitly requires changing it.
+- Verify your work after implementation whenever practical.
+
+## Project Conventions
+
+`README.md` is the source of truth for architecture, styling and git rules. Read it before writing
+code.
+
+- Feature-module architecture: `src/modules/<feature>/{components,state,data,utils,types.ts}`.
+  Shared primitives in `src/common-components/` (shadcn output goes in `common-components/ui`).
+- Tailwind CSS v4 only — no SCSS, no CSS modules, and `src/app/globals.css` is the only plain CSS
+  file. Design tokens live in `@theme` / `:root` there; never hardcode hex values in markup.
+- No barrel files; import directly via the `@/` alias.
+- Branch names and commit messages are enforced by Husky (`<type>/<description>` and Conventional
+  Commits). Never commit to `main`.
+- The project is in its design phase — no backend, auth, database or realtime code unless asked.
