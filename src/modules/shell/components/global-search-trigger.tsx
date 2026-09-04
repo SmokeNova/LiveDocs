@@ -20,7 +20,7 @@ function GlobalSearchTrigger() {
         "max-w-[420px] rounded-lg border bg-white/2 pr-2 pl-2.5",
         "transition-[border-color,background,box-shadow,color] duration-(--duration-fast)",
         "hover:border-violet/45 hover:bg-violet/6 hover:text-violet-bright",
-        "hover:shadow-[0_0_0_3px_--alpha(var(--color-violet)/10%),0_0_22px_-10px_var(--color-violet)]",
+        "hover:shadow-[0_0_0_3px_--alpha(var(--color-violet)/8%)]",
       )}
     >
       <SearchIcon aria-hidden="true" className="size-3.5 shrink-0" />

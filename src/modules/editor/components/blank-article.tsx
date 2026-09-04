@@ -1,15 +1,14 @@
-import { Kbd } from "@/common-components/ui/kbd";
-
-/** The first-run document. The empty state is part of the writing surface. */
-function BlankArticle() {
+function BlankArticleHeader({ title, readOnly }: { title: string; readOnly: boolean }) {
   return (
     <>
       <input
-        placeholder="Untitled"
         aria-label="Article title"
-        defaultValue=""
+        name="article-title"
+        placeholder="Untitled"
+        defaultValue={title}
+        readOnly={readOnly}
         autoComplete="off"
-        className="text-title text-paper placeholder:text-ash mb-3 w-full bg-transparent font-medium outline-none"
+        className="text-title text-paper placeholder:text-ash mb-3 w-full bg-transparent font-medium outline-none read-only:cursor-default focus-visible:shadow-none"
       />
 
       <p className="text-meta text-ash mb-6 flex flex-wrap items-center gap-2">
@@ -19,12 +18,8 @@ function BlankArticle() {
         <span aria-hidden="true">·</span>
         <span className="font-mono tracking-[-0.013em] tabular-nums">0 words</span>
       </p>
-
-      <p className="text-body text-ash">
-        Start writing — or press <Kbd>/</Kbd> for commands
-      </p>
     </>
   );
 }
 
-export { BlankArticle };
+export { BlankArticleHeader };

@@ -44,7 +44,7 @@ function EditorTopBar({ title, showPresence }: EditorTopBarProps) {
     >
       <div className="flex min-w-0 items-center gap-2">
         <BrandMark size="sm" />
-        <Button variant="subtle" size="sm" render={<Link href="/articles" />}>
+        <Button variant="subtle" size="sm" nativeButton={false} render={<Link href="/articles" />}>
           Articles
         </Button>
         <ChevronRightIcon aria-hidden="true" className="text-ash size-2.5 shrink-0" />

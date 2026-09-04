@@ -46,7 +46,7 @@ function AccountMenu() {
             className={cn(
               "from-violet-glint to-violet-deep text-paper grid size-8 shrink-0 place-items-center",
               "font-strong rounded-full bg-linear-[140deg,var(--tw-gradient-stops)] text-[11px]",
-              "shadow-[inset_0_1px_0_--alpha(var(--color-paper)/24%),0_0_14px_-4px_--alpha(var(--color-violet)/95%)]",
+              "shadow-[inset_0_1px_0_--alpha(var(--color-paper)/18%)]",
             )}
           >
             {toInitials(CURRENT_USER.name)}

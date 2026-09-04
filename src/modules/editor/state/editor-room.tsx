@@ -36,9 +36,8 @@ type EditorRoomProviderProps = {
 
 /**
  * Room-scoped UI state for the editor: which thread is focused, whether the
- * rail is open and on which tab. Document content itself is *not* here — in
- * the functional build it lives in the Y.Doc and is never mirrored into React
- * state.
+ * rail is open and on which tab. Document content itself is *not* here: Tiptap
+ * owns it locally now, and Yjs will own it once realtime is connected.
  */
 export function EditorRoomProvider({
   children,

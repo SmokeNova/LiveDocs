@@ -3,10 +3,10 @@
 A real-time collaborative article editor — create, share and co-write articles with live cursors,
 presence, comments and @mentions.
 
-> **Current phase: design implementation.** The full application shell, articles list, editor,
-> settings, share flow, inbox and command palette are built as static, fully-styled screens driven
-> by in-repo fixtures. There is no backend, no auth, no database and no realtime layer yet. See
-> [Project status](#project-status) for exactly what exists and what comes next.
+> **Current phase: functional design implementation.** The application shell, articles list,
+> settings, share flow, inbox and command palette are driven by in-repo fixtures. The editor now
+> runs locally on Tiptap, but there is no persistence, backend, auth, database or realtime layer
+> yet. See [Project status](#project-status) for exactly what exists and what comes next.
 
 - **Technical plan:** `../IMPLEMENTATION_PLAN.md`
 - **Visual system:** `../DESIGN.md`
@@ -51,8 +51,8 @@ add an `npm` or `yarn` lockfile.
 | Design tokens     | Complete Tailwind v4 `@theme` for colour, type, radii, elevation, motion and presence            |
 | Common components | shadcn/Base UI primitives restyled onto LiveDocs tokens, plus LiveDocs-native primitives         |
 | App shell         | Top bar, primary nav, global search trigger, inbox popover, account menu, ⌘K palette, toasts     |
-| Articles list     | Header, segmented scope tabs, search, sort menu, table, row menu, live badges, empty state       |
-| Editor            | Editor chrome, formatting toolbar, read-only banner, prose document, remote carets, comment rail |
+| Articles list     | Filters, search, sorting, semantic data table, row actions, live badges and empty state          |
+| Editor            | Local Tiptap editor, working toolbar, read-only mode, seeded prose, demo carets and comment rail |
 | Comments          | Thread cards, replies, mention chips, resolve/reopen, composer, resolved/unresolved highlighting |
 | Insights          | Overview stats, length target, outline, contributions, recent activity                           |
 | Sharing           | Share dialog with invite row, collaborator roles, link access and its warning state              |
@@ -61,8 +61,8 @@ add an `npm` or `yarn` lockfile.
 
 ### Deliberately not built yet
 
-Auth, database, Liveblocks/Yjs, Tiptap, server actions, route handlers, image uploads, email,
-tests. All application data comes from fixture modules under `src/modules/*/data/`.
+Auth, database, Liveblocks/Yjs, persistence, server actions, route handlers, image uploads, email
+and tests. All application data comes from fixture modules under `src/modules/*/data/`.
 
 ### Known follow-ups
 
@@ -71,9 +71,8 @@ tests. All application data comes from fixture modules under `src/modules/*/data
   `useSearchParams`) when the list moves to TanStack Query.
 - **Toasts are a design-phase stand-in.** `ToastViewport` exists so the visual language is defined;
   swap it for `sonner` in the functional build, keeping the same tokens.
-- **`prose-livedocs` is defined but not yet applied.** It is the contract for rendering _generated_
-  article HTML (read-only views, exports, Tiptap output). The demo document is hand-marked-up so
-  every element matches the design spec exactly.
+- **Editor changes are local only.** Tiptap owns the editable document in memory and uses
+  `prose-livedocs`; persistence and Yjs synchronization arrive with the realtime phase.
 - **Fixtures use a frozen `FIXTURE_NOW`.** Relative timestamps are computed against a fixed epoch so
   server and client renders agree. Real data will use the actual clock.
 
@@ -89,12 +88,13 @@ tests. All application data comes from fixture modules under `src/modules/*/data
 | Icons         | `lucide-react`                              | Import icons directly, never a barrel re-export |
 | Class merging | `clsx` + `tailwind-merge` (`cn()`)          | `src/lib/utils.ts`                              |
 | Variants      | `class-variance-authority`                  | One `cva()` per component, colocated            |
-| Prose         | `@tailwindcss/typography`                   | Reserved for rendered article HTML              |
+| Editor        | Tiptap 3                                    | Local rich text editing; no persistence yet     |
+| Prose         | `@tailwindcss/typography`                   | Styles Tiptap and rendered article HTML         |
 | Animation     | `tw-animate-css`                            | Enter/exit utilities for Base UI popups         |
 | Quality gates | ESLint, Prettier, Husky, commitlint         | Enforced pre-commit                             |
 
-**Deferred by design** (see the implementation plan): Liveblocks, Tiptap/Yjs, Better Auth, Drizzle,
-Neon, TanStack Query, Zustand, Zod, Cloudinary, Resend, Vitest, Playwright.
+**Deferred by design** (see the implementation plan): Liveblocks/Yjs, Better Auth, Drizzle, Neon,
+TanStack Query, Zustand, Zod, Cloudinary, Resend, Vitest and Playwright.
 
 ---
 
@@ -360,8 +360,8 @@ Derived from the Vercel React/Next.js performance guidelines installed in `.agen
 Checked against the Vercel Web Interface Guidelines.
 
 - Every icon-only control has an `aria-label` matching its tooltip.
-- `<button>` for actions, `<a>`/`<Link>` for navigation. Clickable rows use a stretched anchor so
-  Cmd-click and middle-click work.
+- `<button>` for actions, `<a>`/`<Link>` for navigation. Article titles remain real links so
+  Cmd-click and middle-click work, while row actions keep distinct targets.
 - Focus is never removed. The global `:focus-visible` ring is violet at 40% with an inner void ring
   so it reads on any surface.
 - Toggles expose state with `aria-pressed`; tabs and menus come from Base UI with correct roles.

@@ -1,6 +1,6 @@
 "use client";
 
-import { MessageSquareIcon, XIcon } from "lucide-react";
+import { MessageSquareIcon } from "lucide-react";
 
 import { Button } from "@/common-components/ui/button";
 import { EmptyState } from "@/common-components/feedback/empty-state";
@@ -17,20 +17,14 @@ import { useEditorRoom } from "../state/editor-room";
  * the writing column never reflows when a thread opens or resolves.
  */
 function EditorRail({ hasContent }: { hasContent: boolean }) {
-  const {
-    threads,
-    showResolved,
-    setShowResolved,
-    railTab,
-    setRailTab,
-    setRailOpen,
-    unresolvedCount,
-  } = useEditorRoom();
+  const { threads, showResolved, setShowResolved, railTab, setRailTab, unresolvedCount } =
+    useEditorRoom();
 
   const visibleThreads = threads.filter((thread) => showResolved || !thread.resolved);
 
   return (
     <aside
+      id="editor-rail"
       aria-label="Article panel"
       className={cn("bg-carbon border-graphite w-(--rail-width) shrink-0 overflow-y-auto border-l")}
     >
@@ -39,12 +33,7 @@ function EditorRail({ hasContent }: { hasContent: boolean }) {
         onValueChange={(value) => setRailTab(value as "comments" | "insights")}
         className="gap-0"
       >
-        <div
-          className={cn(
-            "bg-carbon border-graphite sticky top-0 z-4 flex items-center gap-2",
-            "border-b px-3 py-2.5",
-          )}
-        >
+        <div className="bg-carbon border-graphite sticky top-0 z-4 flex items-center border-b py-2.5 pr-3 pl-5">
           <TabsList className="flex-1">
             <TabsTrigger value="comments" className="flex-1">
               Comments
@@ -62,15 +51,6 @@ function EditorRail({ hasContent }: { hasContent: boolean }) {
               Insights
             </TabsTrigger>
           </TabsList>
-
-          <Button
-            variant="subtle"
-            size="icon-xs"
-            aria-label="Close panel"
-            onClick={() => setRailOpen(false)}
-          >
-            <XIcon aria-hidden="true" />
-          </Button>
         </div>
 
         <TabsContent value="comments">

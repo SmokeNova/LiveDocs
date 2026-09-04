@@ -34,7 +34,12 @@ export default async function Page({ params }: PageProps<"/articles/[articleId]"
   return (
     <WorkspaceChrome>
       <EditorRoomProvider initialRailOpen={hasContent} seedThreads={hasContent ? undefined : []}>
-        <EditorPage title={article.title} hasContent={hasContent} readOnly={readOnly} />
+        <EditorPage
+          articleId={article.id}
+          title={article.title}
+          hasContent={hasContent}
+          readOnly={readOnly}
+        />
       </EditorRoomProvider>
     </WorkspaceChrome>
   );
