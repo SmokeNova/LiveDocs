@@ -39,26 +39,38 @@ function EditorTopBar({ title, showPresence }: EditorTopBarProps) {
     <header
       className={cn(
         "bg-carbon border-graphite z-20 flex h-(--topbar-height) shrink-0 items-center",
-        "justify-between gap-4 border-b px-4",
+        "justify-between gap-2 border-b px-3 sm:gap-4 sm:px-4",
       )}
     >
-      <div className="flex min-w-0 items-center gap-2">
+      <div className="flex min-w-0 items-center gap-1 sm:gap-2">
         <BrandMark size="sm" />
         <Button variant="subtle" size="sm" nativeButton={false} render={<Link href="/articles" />}>
           Articles
         </Button>
-        <ChevronRightIcon aria-hidden="true" className="text-ash size-2.5 shrink-0" />
-        <h1 className="text-caption text-mist max-w-[320px] truncate">{title}</h1>
+        <ChevronRightIcon
+          aria-hidden="true"
+          className="text-ash hidden size-2.5 shrink-0 sm:block"
+        />
+        <h1 className="text-caption text-mist hidden max-w-[320px] truncate sm:block">{title}</h1>
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex shrink-0 items-center gap-1 sm:gap-2">
         {showPresence && livePeople.length > 0 ? (
-          <AvatarStack people={livePeople} self={CURRENT_USER} surface="carbon" className="mr-1" />
+          <AvatarStack
+            people={livePeople}
+            self={CURRENT_USER}
+            surface="carbon"
+            className="mr-1 hidden sm:flex"
+          />
         ) : null}
 
-        <Button variant="violet-ghost" onClick={() => setShareOpen(true)}>
+        <Button
+          variant="violet-ghost"
+          aria-label="Share article"
+          onClick={() => setShareOpen(true)}
+        >
           <Share2Icon aria-hidden="true" />
-          Share
+          <span className="hidden sm:inline">Share</span>
         </Button>
 
         <Button

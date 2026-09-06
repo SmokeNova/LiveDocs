@@ -13,8 +13,8 @@ import { InsightsPanel } from "./insights-panel";
 import { useEditorRoom } from "../state/editor-room";
 
 /**
- * The right rail. It takes the right margin rather than pushing the prose, so
- * the writing column never reflows when a thread opens or resolves.
+ * The right rail sits beside the document on larger screens and becomes a
+ * drawer on narrow screens so the writing surface is never squeezed away.
  */
 function EditorRail({ hasContent }: { hasContent: boolean }) {
   const { threads, showResolved, setShowResolved, railTab, setRailTab, unresolvedCount } =
@@ -26,7 +26,11 @@ function EditorRail({ hasContent }: { hasContent: boolean }) {
     <aside
       id="editor-rail"
       aria-label="Article panel"
-      className={cn("bg-carbon border-graphite w-(--rail-width) shrink-0 overflow-y-auto border-l")}
+      className={cn(
+        "bg-carbon border-graphite shadow-panel absolute inset-y-0 right-0 z-20",
+        "w-[calc(100%_-_2rem)] max-w-(--rail-width) overflow-y-auto border-l",
+        "md:static md:z-auto md:w-(--rail-width) md:shrink-0 md:shadow-none",
+      )}
     >
       <Tabs
         value={railTab}

@@ -158,9 +158,11 @@ function RichTextEditor({
           aria-label={railOpen ? "Collapse article panel" : "Expand article panel"}
           onClick={() => setRailOpen(!railOpen)}
           className={cn(
-            "bg-obsidian absolute top-3 z-10 rounded-full shadow-sm",
+            "bg-obsidian absolute top-3 z-30 rounded-full shadow-sm",
             "hover:bg-graphite focus-visible:bg-graphite",
-            railOpen ? "right-[calc(var(--rail-width)-1rem)]" : "right-3",
+            railOpen
+              ? "right-[calc(100%_-_3rem)] md:right-[calc(var(--rail-width)-1rem)]"
+              : "right-3",
           )}
         >
           {railOpen ? (
