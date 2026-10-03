@@ -18,7 +18,7 @@ function Tabs({ className, ...props }: TabsPrimitive.Root.Props) {
 const tabsListVariants = cva("group/tabs-list inline-flex w-fit items-center", {
   variants: {
     variant: {
-      /** The design's default: a violet-lit pill inside a hairline trough. */
+      /** The design's default: a signal-lit pill inside a hairline trough. */
       segmented: "border-graphite gap-[3px] rounded-lg border bg-white/2 p-[3px]",
       /** Underline tabs, sitting on a hairline baseline. */
       line: "border-graphite gap-1 border-b",
@@ -55,10 +55,10 @@ function TabsTrigger({ className, ...props }: TabsPrimitive.Tab.Props) {
         "group-data-[variant=segmented]/tabs-list:rounded-md",
         "group-data-[variant=segmented]/tabs-list:px-3",
         "group-data-[variant=segmented]/tabs-list:py-1.5",
-        "group-data-[variant=segmented]/tabs-list:data-active:text-paper",
+        "group-data-[variant=segmented]/tabs-list:data-active:text-signal-tint",
         "group-data-[variant=segmented]/tabs-list:data-active:bg-linear-to-b",
-        "group-data-[variant=segmented]/tabs-list:data-active:from-violet/32",
-        "group-data-[variant=segmented]/tabs-list:data-active:to-violet/16",
+        "group-data-[variant=segmented]/tabs-list:data-active:from-signal/12",
+        "group-data-[variant=segmented]/tabs-list:data-active:to-signal/5",
         "group-data-[variant=segmented]/tabs-list:data-active:shadow-selected",
         // Line
         "group-data-[variant=line]/tabs-list:px-3",
@@ -66,7 +66,7 @@ function TabsTrigger({ className, ...props }: TabsPrimitive.Tab.Props) {
         "group-data-[variant=line]/tabs-list:-mb-px",
         "group-data-[variant=line]/tabs-list:border-b-2",
         "group-data-[variant=line]/tabs-list:border-transparent",
-        "group-data-[variant=line]/tabs-list:data-active:border-violet",
+        "group-data-[variant=line]/tabs-list:data-active:border-signal",
         "group-data-[variant=line]/tabs-list:data-active:text-paper",
         className,
       )}

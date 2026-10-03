@@ -21,8 +21,7 @@ function GlobalSearchTrigger() {
         "gap-2 rounded-lg border bg-white/2 px-0 sm:max-w-[420px] sm:min-w-[170px] sm:flex-1",
         "sm:justify-start sm:pr-2 sm:pl-2.5",
         "transition-[border-color,background,box-shadow,color] duration-(--duration-fast)",
-        "hover:border-violet/45 hover:bg-violet/6 hover:text-violet-bright",
-        "hover:shadow-[0_0_0_3px_--alpha(var(--color-violet)/8%)]",
+        "hover:border-signal/45 hover:bg-signal/6 hover:text-signal-bright",
       )}
     >
       <SearchIcon aria-hidden="true" className="size-3.5 shrink-0" />

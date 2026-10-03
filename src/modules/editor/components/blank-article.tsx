@@ -17,6 +17,8 @@ function BlankArticleHeader({ title, readOnly }: { title: string; readOnly: bool
         <span>Draft</span>
         <span aria-hidden="true">·</span>
         <span className="font-mono tracking-[-0.013em] tabular-nums">0 words</span>
+        <span aria-hidden="true">·</span>
+        <span>Demo · Changes aren’t saved</span>
       </p>
     </>
   );

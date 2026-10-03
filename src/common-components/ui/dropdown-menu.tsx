@@ -93,7 +93,7 @@ function DropdownMenuItem({
       data-inset={inset}
       data-variant={variant}
       className={cn(
-        "text-caption text-mist focus:bg-violet/10 data-[variant=destructive]:text-danger data-[variant=destructive]:focus:bg-danger/12 [&_svg]:text-fog data-[variant=destructive]:[&_svg]:text-danger relative flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-50 data-inset:pl-7 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
+        "text-caption text-mist focus:bg-signal/10 data-[variant=destructive]:text-danger data-[variant=destructive]:focus:bg-danger/12 [&_svg]:text-fog data-[variant=destructive]:[&_svg]:text-danger relative flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-50 data-inset:pl-7 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
         className,
       )}
       {...props}
@@ -118,7 +118,7 @@ function DropdownMenuSubTrigger({
       data-slot="dropdown-menu-sub-trigger"
       data-inset={inset}
       className={cn(
-        "text-caption text-mist focus:bg-violet/10 data-popup-open:bg-violet/10 data-open:bg-violet/10 flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 outline-none select-none data-inset:pl-7 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "text-caption text-mist focus:bg-signal/10 data-popup-open:bg-signal/10 data-open:bg-signal/10 flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 outline-none select-none data-inset:pl-7 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className,
       )}
       {...props}
@@ -167,7 +167,7 @@ function DropdownMenuCheckboxItem({
       data-slot="dropdown-menu-checkbox-item"
       data-inset={inset}
       className={cn(
-        "text-caption text-mist [&_svg]:text-violet-bright relative flex cursor-pointer items-center gap-2 rounded-md py-1.5 pr-8 pl-2 outline-none select-none focus:bg-white/4 data-disabled:pointer-events-none data-disabled:opacity-50 data-inset:pl-7 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
+        "text-caption text-mist [&_svg]:text-signal-bright relative flex cursor-pointer items-center gap-2 rounded-md py-1.5 pr-8 pl-2 outline-none select-none focus:bg-white/4 data-disabled:pointer-events-none data-disabled:opacity-50 data-inset:pl-7 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
         className,
       )}
       checked={checked}
@@ -203,7 +203,7 @@ function DropdownMenuRadioItem({
       data-slot="dropdown-menu-radio-item"
       data-inset={inset}
       className={cn(
-        "text-caption text-mist [&_svg]:text-violet-bright relative flex cursor-pointer items-center gap-2 rounded-md py-1.5 pr-8 pl-2 outline-none select-none focus:bg-white/4 data-disabled:pointer-events-none data-disabled:opacity-50 data-inset:pl-7 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
+        "text-caption text-mist [&_svg]:text-signal-bright relative flex cursor-pointer items-center gap-2 rounded-md py-1.5 pr-8 pl-2 outline-none select-none focus:bg-white/4 data-disabled:pointer-events-none data-disabled:opacity-50 data-inset:pl-7 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
         className,
       )}
       {...props}

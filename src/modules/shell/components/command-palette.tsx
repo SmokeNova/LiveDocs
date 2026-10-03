@@ -96,11 +96,11 @@ function CommandPalette() {
         >
           <div
             aria-hidden="true"
-            className="h-0.5 bg-[linear-gradient(90deg,transparent,--alpha(var(--color-violet-glint)/95%),transparent)]"
+            className="h-px bg-[linear-gradient(90deg,transparent,--alpha(var(--color-signal)/35%),transparent)]"
           />
 
           <div className="border-graphite flex h-12 items-center gap-2.5 border-b px-4">
-            <SearchIcon aria-hidden="true" className="text-violet-bright size-4 shrink-0" />
+            <SearchIcon aria-hidden="true" className="text-signal-bright size-4 shrink-0" />
             <input
               autoFocus
               value={query}
@@ -124,14 +124,14 @@ function CommandPalette() {
                   className={cn(
                     "flex h-[42px] w-full cursor-pointer items-center gap-2.5 rounded-lg px-2 text-left",
                     "transition-[background,box-shadow] duration-(--duration-instant)",
-                    "hover:bg-violet/12 hover:shadow-[inset_0_0_0_1px_--alpha(var(--color-violet)/24%)]",
-                    "focus-visible:bg-violet/12",
+                    "hover:bg-signal/12 hover:shadow-[inset_0_0_0_1px_--alpha(var(--color-signal)/24%)]",
+                    "focus-visible:bg-signal/12",
                   )}
                 >
                   <span
                     className={cn(
-                      "bg-violet/10 text-violet-bright grid size-6.5 shrink-0 place-items-center",
-                      "rounded-md shadow-[inset_0_0_0_1px_--alpha(var(--color-violet)/24%)]",
+                      "bg-signal/10 text-signal-bright grid size-6.5 shrink-0 place-items-center",
+                      "rounded-md shadow-[inset_0_0_0_1px_--alpha(var(--color-signal)/24%)]",
                     )}
                   >
                     <FileTextIcon aria-hidden="true" className="size-3.5" />

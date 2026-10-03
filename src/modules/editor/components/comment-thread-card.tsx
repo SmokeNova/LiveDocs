@@ -17,7 +17,7 @@ function MentionChip({ name, isSelf = false }: { name: string; isSelf?: boolean 
     <span
       className={cn(
         "rounded-sm px-1 font-medium",
-        isSelf ? "bg-violet text-paper" : "bg-violet/12 text-violet-bright",
+        isSelf ? "bg-signal text-void" : "bg-signal/12 text-signal-bright",
       )}
     >
       @{name}
@@ -36,9 +36,7 @@ function CommentThreadCard({ thread }: { thread: CommentThread }) {
         "bg-obsidian cursor-pointer rounded-xl border p-3",
         "transition-[border-color,box-shadow,opacity] duration-(--duration-fast)",
         thread.resolved && "opacity-60",
-        active && !thread.resolved
-          ? "border-violet shadow-[0_0_0_3px_--alpha(var(--color-violet)/16%)]"
-          : "border-graphite",
+        active && !thread.resolved ? "border-signal/45" : "border-graphite",
       )}
     >
       <header className="flex items-center gap-2">
@@ -58,7 +56,7 @@ function CommentThreadCard({ thread }: { thread: CommentThread }) {
         ) : null}
       </header>
 
-      <p className="border-violet/40 text-meta text-fog mt-2 truncate border-l-2 pl-2">
+      <p className="border-signal/40 text-meta text-fog mt-2 truncate border-l-2 pl-2">
         {thread.anchorText}
       </p>
 
@@ -85,7 +83,7 @@ function CommentThreadCard({ thread }: { thread: CommentThread }) {
 
       <div className="mt-3 flex items-center gap-2">
         <Button
-          variant="violet-ghost"
+          variant="accent-ghost"
           size="sm"
           onClick={(event) => {
             event.stopPropagation();

@@ -35,11 +35,11 @@ function CommentHighlight({ threadId, children }: CommentHighlightProps) {
         hidden && "border-b-0 bg-transparent",
         !hidden && thread.resolved && "border-smoke border-b border-dotted bg-white/5",
         !hidden && !thread.resolved && "border-b-2",
-        !hidden && !thread.resolved && active && "bg-violet/24 border-violet",
+        !hidden && !thread.resolved && active && "bg-signal/24 border-signal",
         !hidden &&
           !thread.resolved &&
           !active &&
-          "bg-violet/16 border-violet/50 hover:bg-violet/24",
+          "bg-signal/16 border-signal/50 hover:bg-signal/24",
       )}
     >
       {children}

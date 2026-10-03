@@ -26,7 +26,7 @@ function AppTopBar() {
   return (
     <header
       className={cn(
-        "bg-carbon border-graphite sticky top-0 z-20 flex h-(--topbar-height) items-center",
+        "bg-carbon bg-surface-wash border-graphite sticky top-0 z-20 flex h-(--topbar-height) items-center",
         "justify-between gap-2 border-b px-3 sm:gap-4 sm:px-4",
       )}
     >
@@ -49,7 +49,7 @@ function AppTopBar() {
                   "transition-[color,background,box-shadow] duration-(--duration-fast)",
                   item.href === "/settings" && "hidden sm:inline-flex",
                   active
-                    ? "text-paper from-violet/30 to-violet/14 shadow-selected bg-linear-to-b"
+                    ? "text-signal-tint from-signal/12 to-signal/5 shadow-selected bg-linear-to-b"
                     : "text-fog hover:text-mist hover:bg-white/5",
                 )}
               >

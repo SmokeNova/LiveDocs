@@ -3,14 +3,16 @@
 A real-time collaborative article editor — create, share and co-write articles with live cursors,
 presence, comments and @mentions.
 
-> **Current phase: functional design implementation.** The application shell, articles list,
-> settings, share flow, inbox and command palette are driven by in-repo fixtures. The editor now
-> runs locally on Tiptap, but there is no persistence, backend, auth, database or realtime layer
-> yet. See [Project status](#project-status) for exactly what exists and what comes next.
+> **Current phase: authentication and database foundation.** Email/password accounts, sessions,
+> names and editor preferences persist in Postgres. The articles list, document content, sharing,
+> inbox and collaboration still use demo data. The local Tiptap editor has no durable saving or
+> realtime layer yet. See [Project status](#project-status) for what exists and what comes next.
 
 - **Technical plan:** `../IMPLEMENTATION_PLAN.md`
 - **Visual system:** `../DESIGN.md`
-- **Session handoff:** `../CURRENT_STATE.md`
+- **Session handoff:** `../SESSION_HANDOFF.md` (the older `CURRENT_STATE.md` is historical)
+- **Current implementation scope:** [Authentication plan](docs/AUTH_IMPLEMENTATION_PLAN.md)
+- **Database and Vercel setup:** [Authentication setup](docs/AUTH_SETUP.md)
 
 ---
 
@@ -40,29 +42,39 @@ pnpm dev         # http://localhost:3000
 `pnpm` is the package manager for this repo (`packageManager` is pinned in `package.json`). Do not
 add an `npm` or `yarn` lockfile.
 
+Use Node.js 24. Copy `.env.example` to `.env.local`, fill in your Neon URLs and auth settings, then
+run `pnpm db:migrate` and `pnpm db:check`. Full setup and environment instructions are in
+[AUTH_SETUP.md](docs/AUTH_SETUP.md). Builds do not require database credentials; authentication
+and authenticated pages do.
+
 ---
 
 ## Project status
 
 ### Built
 
-| Area              | What exists                                                                                      |
-| ----------------- | ------------------------------------------------------------------------------------------------ |
-| Design tokens     | Complete Tailwind v4 `@theme` for colour, type, radii, elevation, motion and presence            |
-| Common components | shadcn/Base UI primitives restyled onto LiveDocs tokens, plus LiveDocs-native primitives         |
-| App shell         | Top bar, primary nav, global search trigger, inbox popover, account menu, ⌘K palette, toasts     |
-| Articles list     | Filters, search, sorting, semantic data table, row actions, live badges and empty state          |
-| Editor            | Local Tiptap editor, working toolbar, read-only mode, seeded prose, demo carets and comment rail |
-| Comments          | Thread cards, replies, mention chips, resolve/reopen, composer, resolved/unresolved highlighting |
-| Insights          | Overview stats, length target, outline, contributions, recent activity                           |
-| Sharing           | Share dialog with invite row, collaborator roles, link access and its warning state              |
-| Settings          | Profile, preferences, danger zone, delete-account confirmation                                   |
-| Errors            | `not-found` screen                                                                               |
+| Area              | What exists                                                                                       |
+| ----------------- | ------------------------------------------------------------------------------------------------- |
+| Design tokens     | Complete Tailwind v4 `@theme` for colour, type, radii, elevation, motion and presence             |
+| Common components | shadcn/Base UI primitives restyled onto LiveDocs tokens, plus LiveDocs-native primitives          |
+| App shell         | Top bar, primary nav, global search trigger, inbox popover, account menu, ⌘K palette, toasts      |
+| Articles list     | Filters, search, sorting, semantic data table, row actions, live badges and empty state           |
+| Editor            | Local Tiptap editor, working toolbar, read-only mode, seeded prose, demo carets and comment rail  |
+| Comments          | Thread cards, replies, mention chips, resolve/reopen, composer, resolved/unresolved highlighting  |
+| Insights          | Overview stats, length target, outline, contributions, recent activity                            |
+| Sharing           | Share dialog with invite row, collaborator roles, link access and its warning state               |
+| Settings          | Persisted profile/preferences; unavailable operations explained in place                          |
+| Authentication    | Login, sign-up, sign-out, Argon2id credentials, database sessions and route protection            |
+| Account data      | Real name/email in the account menu; persisted name, spellcheck and editor width preferences      |
+| Database          | Neon-compatible Postgres pool, Drizzle schema/migrations, validation and connection check scripts |
+| Errors            | `not-found` screen                                                                                |
 
 ### Deliberately not built yet
 
-Auth, database, Liveblocks/Yjs, persistence, server actions, route handlers, image uploads, email
-and tests. All application data comes from fixture modules under `src/modules/*/data/`.
+Persistent articles, sharing permissions, Liveblocks/Yjs, uploads, email verification, password
+recovery and OAuth. Article/content/collaboration/inbox data still comes from fixture modules.
+Photos, email changes and account deletion are visibly unavailable in settings; their old demo
+controls do not perform backend operations.
 
 ### Known follow-ups
 
@@ -89,12 +101,16 @@ and tests. All application data comes from fixture modules under `src/modules/*/
 | Class merging | `clsx` + `tailwind-merge` (`cn()`)          | `src/lib/utils.ts`                              |
 | Variants      | `class-variance-authority`                  | One `cva()` per component, colocated            |
 | Editor        | Tiptap 3                                    | Local rich text editing; no persistence yet     |
+| Auth          | Better Auth 1.7.7 + Argon2id                | Email/password, database sessions               |
+| Database      | Neon Postgres + Drizzle + node-postgres     | Transaction-capable pool, explicit migrations   |
+| Validation    | Zod 4                                       | Server configuration and account input          |
+| Tests         | Vitest + PGlite                             | Committed migrations and auth/account lifecycle |
 | Prose         | `@tailwindcss/typography`                   | Styles Tiptap and rendered article HTML         |
 | Animation     | `tw-animate-css`                            | Enter/exit utilities for Base UI popups         |
 | Quality gates | ESLint, Prettier, Husky, commitlint         | Enforced pre-commit                             |
 
-**Deferred by design** (see the implementation plan): Liveblocks/Yjs, Better Auth, Drizzle, Neon,
-TanStack Query, Zustand, Zod, Cloudinary, Resend, Vitest and Playwright.
+**Deferred by design** (see the implementation plan): Liveblocks/Yjs, TanStack Query, Zustand,
+Cloudinary, Resend and Playwright.
 
 ---
 
@@ -135,6 +151,18 @@ src/
 
 ### Module layout
 
+The auth module owns form UI, configuration and password policy. The account module owns profile
+queries, validation and authenticated mutations. `src/server/` holds environment access, the
+database singleton and session guards; runtime entry points use `import "server-only"`. Schema
+declarations and pure configuration/repository factories are also exercised by Node integration
+tests. They contain no secrets and are imported into runtime code only through server entry points.
+Never import database/password/configuration factories into client components. The client auth
+SDK is `src/lib/auth-client.ts`.
+
+`src/proxy.ts` checks only cookie presence for early redirects. Every protected page and account
+mutation also validates the database session. A cookie-presence check never authorizes data access.
+Better Auth owns identity/session tables; application preferences live in `user_profile`.
+
 Every module uses the same internal shape. Create a subfolder only when it earns its place.
 
 ```text
@@ -154,7 +182,8 @@ modules/<feature>/
    it belongs in that feature.
 3. **Cross-module imports go through the module's `types.ts`, `data/` or `components/`** — never
    into another module's `state/` internals. Today `articles` and `editor` share the share dialog,
-   and `shell` owns the session fixture; those are the only cross-module edges.
+   and `shell` and `editor` consume the account provider. Demo people remain in shell fixture
+   data and do not represent authenticated identity.
 4. **Always import by path alias `@/…`**, never `../../..` across module boundaries. Relative
    imports are for files inside the same module.
 5. **No barrel files.** Import the file you need (`@/common-components/ui/button`). Barrels defeat
@@ -213,18 +242,19 @@ This is the researched Tailwind v4 convention and the rule for this repo:
 
 ### Colour
 
-Ten neutrals (`void → paper`), a six-stop violet ramp plus three gradient stops, four semantic
-colours, and eight violet-free presence colours. Full values in `globals.css`.
+Charcoal neutrals (`void → paper`), a warm Signal Yellow ramp, four semantic colours,
+and eight yellow-free presence colours. Full values in `globals.css`. The visual identity was
+revised on 3 October 2026; the existing layout and functionality are preserved.
 
 **Alpha is an opacity modifier, not a token.** The design system's tints map one-to-one:
 
 | Design token        | Write this       |
 | ------------------- | ---------------- |
-| `--violet-a08`      | `bg-violet/8`    |
-| `--violet-a12`      | `bg-violet/12`   |
-| `--violet-a16`      | `bg-violet/16`   |
-| `--violet-a24`      | `bg-violet/24`   |
-| `--violet-a40`      | `bg-violet/40`   |
+| Signal tint 8%      | `bg-signal/8`    |
+| Signal tint 12%     | `bg-signal/12`   |
+| Signal tint 16%     | `bg-signal/16`   |
+| Signal tint 24%     | `bg-signal/24`   |
+| Signal tint 40%     | `bg-signal/40`   |
 | `--layer-subtle`    | `bg-white/2`     |
 | `--layer-hover`     | `bg-white/4`     |
 | `--layer-pill`      | `bg-white/5`     |
@@ -233,12 +263,14 @@ colours, and eight violet-free presence colours. Full values in `globals.css`.
 
 **Colour laws** (from `DESIGN.md`):
 
-- `#862fe7` (`violet`) is a **surface** colour — filled buttons, rings, borders. It is 3.5:1 on the
-  canvas and must **never** be text.
-- Violet as text is `violet-bright` (`#ad6df4`) or `violet-pale` (`#bd8ff0`).
-- One primary violet action per view. A second one is a secondary action — demote it.
-- **Presence colours are violet-free** and never fill a button. Violet never marks a caret, a
-  selection, or an avatar ring. The two chromatic channels are disjoint.
+- Signal Yellow (`signal`, `#f2d94e`) carries primary actions, focus and active state.
+  Filled yellow controls use `text-void`, never white labels.
+- Yellow text uses `signal-bright`, `signal-tint` or `signal-pale` on dark surfaces.
+- One primary yellow action per view. Other actions use `accent-ghost`, `outline` or `subtle`.
+- Tonal gradients are small and matte: filled controls, selected states and a 4% chrome wash.
+  No colored glow, large ambient gradients or gradient text.
+- **Presence colours are yellow-free** and never fill a button. Collaborator carets, selections
+  and live avatar rings use their stable presence colour and a visible name.
 - Presence colour is set through a static class that assigns `--presence`
   (`PRESENCE_COLOR_CLASS`), so dynamic per-user colour still stays inside Tailwind.
 
@@ -278,12 +310,12 @@ The design vocabulary already matches Tailwind's default names, so those are kep
 
 Borders first: `shadow-hairline` (`inset 0 0 0 1px graphite`) is the default card edge. Real
 shadows are reserved for layers that genuinely float — `shadow-xl` (dialogs), `shadow-menu`
-(dropdowns), `shadow-panel` (popovers), `shadow-palette` (⌘K). The violet stacks — `shadow-action`,
+(dropdowns), `shadow-panel` (popovers), `shadow-palette` (⌘K). The control shadows — `shadow-action`,
 `shadow-action-hover`, `shadow-selected`, `shadow-accent-ghost`, `shadow-brand`, `shadow-count` —
 belong to the action and selection language only.
 
 > Shadow tokens are deliberately **not** named after colours (`shadow-action`, not
-> `shadow-violet`), because `shadow-<colour>` is Tailwind's shadow-_colour_ syntax and the two
+> `shadow-signal`), because `shadow-<colour>` is Tailwind's shadow-_colour_ syntax and the two
 > would collide.
 
 ### Motion
@@ -316,13 +348,13 @@ inside the module and promote later — promotion is cheap, un-sharing is not.
   keeps working and lands in the right folder.
 - `globals.css` carries a **semantic bridge** (`--primary`, `--border`, `--ring`, …) mapping
   shadcn's names onto LiveDocs tokens. Never author markup against the bridge names — use the
-  LiveDocs tokens (`bg-violet`, `border-graphite`). The bridge exists so newly added primitives are
+  LiveDocs tokens (`bg-signal`, `border-graphite`). The bridge exists so newly added primitives are
   on-brand from the moment they land.
 - Unused primitives are deleted, not kept "just in case".
 
 ### Buttons
 
-`variant`: `primary` (the one violet action) · `violet-ghost` · `outline` · `subtle` ·
+`variant`: `primary` (the one yellow action) · `accent-ghost` · `outline` · `subtle` ·
 `destructive` · `destructive-outline` · `link`.
 `size`: `xs` · `sm` · `default` · `lg` · `icon` · `icon-sm` · `icon-xs` · `icon-toolbar`.
 
@@ -362,7 +394,7 @@ Checked against the Vercel Web Interface Guidelines.
 - Every icon-only control has an `aria-label` matching its tooltip.
 - `<button>` for actions, `<a>`/`<Link>` for navigation. Article titles remain real links so
   Cmd-click and middle-click work, while row actions keep distinct targets.
-- Focus is never removed. The global `:focus-visible` ring is violet at 40% with an inner void ring
+- Focus is never removed. The global `:focus-visible` ring is yellow at 65% with an inner void ring
   so it reads on any surface.
 - Toggles expose state with `aria-pressed`; tabs and menus come from Base UI with correct roles.
 - Async regions (`toasts`, the inbox) are `aria-live="polite"`.
@@ -412,13 +444,18 @@ land.
 
 ## Scripts
 
-| Script              | What it does                                 |
-| ------------------- | -------------------------------------------- |
-| `pnpm dev`          | Dev server                                   |
-| `pnpm build`        | Production build (type-checks as part of it) |
-| `pnpm start`        | Serve the production build                   |
-| `pnpm lint`         | ESLint                                       |
-| `pnpm lint:fix`     | ESLint with `--fix`                          |
-| `pnpm typecheck`    | `tsc --noEmit`                               |
-| `pnpm format`       | Prettier write                               |
-| `pnpm format:check` | Prettier check                               |
+| Script               | What it does                                       |
+| -------------------- | -------------------------------------------------- |
+| `pnpm dev`           | Dev server                                         |
+| `pnpm build`         | Production build (type-checks as part of it)       |
+| `pnpm start`         | Serve the production build                         |
+| `pnpm lint`          | ESLint                                             |
+| `pnpm lint:fix`      | ESLint with `--fix`                                |
+| `pnpm typecheck`     | `tsc --noEmit`                                     |
+| `pnpm format`        | Prettier write                                     |
+| `pnpm format:check`  | Prettier check                                     |
+| `pnpm test`          | Auth/account integration and boundary tests        |
+| `pnpm auth:generate` | Regenerate Better Auth's Drizzle declarations      |
+| `pnpm db:generate`   | Generate committed SQL migrations offline          |
+| `pnpm db:migrate`    | Apply migrations using the direct Neon URL         |
+| `pnpm db:check`      | Check runtime configuration, connection and tables |

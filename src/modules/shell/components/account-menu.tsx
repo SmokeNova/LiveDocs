@@ -2,6 +2,10 @@
 
 import { CommandIcon, LogOutIcon, SettingsIcon } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { authClient } from "@/lib/auth-client";
+import { useAccount } from "@/modules/account/components/account-provider";
 
 import {
   DropdownMenu,
@@ -14,11 +18,27 @@ import {
 import { toInitials } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-import { CURRENT_USER } from "../data/session";
 import { useWorkspaceChrome } from "../state/workspace-chrome";
 
 function AccountMenu() {
+  const account = useAccount();
+  const router = useRouter();
+  const [signingOut, setSigningOut] = useState(false);
   const { setPaletteOpen, notify } = useWorkspaceChrome();
+
+  async function signOut() {
+    setSigningOut(true);
+    try {
+      const result = await authClient.signOut();
+      if (result.error) throw new Error("Sign out failed");
+      router.replace("/login");
+      router.refresh();
+    } catch {
+      notify("Could not sign out. Please try again.", "danger");
+    } finally {
+      setSigningOut(false);
+    }
+  }
 
   return (
     <DropdownMenu>
@@ -31,12 +51,12 @@ function AccountMenu() {
       >
         <span
           className={cn(
-            "from-violet-glint to-violet-deep text-paper grid size-6.5 place-items-center",
-            "shadow-brand rounded-full bg-linear-[140deg,var(--tw-gradient-stops)]",
+            "bg-signal/8 text-signal-tint border-signal/24 grid size-6.5 place-items-center",
+            "rounded-full border",
             "text-micro font-strong",
           )}
         >
-          {toInitials(CURRENT_USER.name)}
+          {toInitials(account.name)}
         </span>
       </DropdownMenuTrigger>
 
@@ -44,16 +64,17 @@ function AccountMenu() {
         <div className="flex items-center gap-2.5 px-2 pt-2.5 pb-3">
           <span
             className={cn(
-              "from-violet-glint to-violet-deep text-paper grid size-8 shrink-0 place-items-center",
-              "font-strong rounded-full bg-linear-[140deg,var(--tw-gradient-stops)] text-[11px]",
-              "shadow-[inset_0_1px_0_--alpha(var(--color-paper)/18%)]",
+              "bg-signal/8 text-signal-tint border-signal/24 grid size-8 shrink-0 place-items-center",
+              "font-strong rounded-full border text-[11px]",
             )}
           >
-            {toInitials(CURRENT_USER.name)}
+            {toInitials(account.name)}
           </span>
           <span className="min-w-0">
-            <span className="text-caption text-bone block font-medium">{CURRENT_USER.name}</span>
-            <span className="text-meta text-ash block truncate">{CURRENT_USER.email}</span>
+            <span className="text-caption text-bone block truncate font-medium">
+              {account.name}
+            </span>
+            <span className="text-meta text-ash block truncate">{account.email}</span>
           </span>
         </div>
 
@@ -72,9 +93,9 @@ function AccountMenu() {
 
         <DropdownMenuSeparator />
 
-        <DropdownMenuItem onClick={() => notify("Signed out")}>
+        <DropdownMenuItem disabled={signingOut} onClick={signOut}>
           <LogOutIcon aria-hidden="true" />
-          Sign Out
+          {signingOut ? "Signing out…" : "Sign Out"}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

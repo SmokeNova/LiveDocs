@@ -29,7 +29,7 @@ function ArticleRow({ article, onShare, onDelete }: ArticleRowProps) {
       className={cn(
         "border-graphite-soft group border-b",
         "transition-colors duration-(--duration-instant)",
-        "focus-within:bg-violet/[0.045] hover:bg-white/[0.025]",
+        "focus-within:bg-signal/[0.045] hover:bg-white/[0.025]",
       )}
     >
       <td className="min-w-0 px-4 py-3 align-middle">
@@ -39,7 +39,7 @@ function ArticleRow({ article, onShare, onDelete }: ArticleRowProps) {
             className={cn(
               "grid size-8 shrink-0 place-items-center rounded-lg",
               article.mine
-                ? "bg-violet/10 text-violet-bright shadow-[inset_0_0_0_1px_--alpha(var(--color-violet)/24%)]"
+                ? "bg-signal/10 text-signal-bright shadow-[inset_0_0_0_1px_--alpha(var(--color-signal)/24%)]"
                 : "text-ash bg-white/3 shadow-[inset_0_0_0_1px_var(--color-graphite)]",
             )}
           >
@@ -78,7 +78,7 @@ function ArticleRow({ article, onShare, onDelete }: ArticleRowProps) {
         <Badge
           shape="pill"
           variant={
-            article.role === "Owner" ? "violet" : article.role === "Editor" ? "strong" : "neutral"
+            article.role === "Owner" ? "accent" : article.role === "Editor" ? "strong" : "neutral"
           }
         >
           {article.role}

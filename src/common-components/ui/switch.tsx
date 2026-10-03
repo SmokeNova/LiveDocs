@@ -4,7 +4,7 @@ import { Switch as SwitchPrimitive } from "@base-ui/react/switch";
 
 import { cn } from "@/lib/utils";
 
-/** 32×18 track, 14px thumb, violet when on — per the design system. */
+/** 32×18 track, 14px thumb, signal when on — per the design system. */
 function Switch({ className, ...props }: SwitchPrimitive.Root.Props) {
   return (
     <SwitchPrimitive.Root
@@ -14,8 +14,8 @@ function Switch({ className, ...props }: SwitchPrimitive.Root.Props) {
         "border border-transparent p-0.5 outline-none",
         "transition-[background,box-shadow] duration-(--duration-base) ease-(--ease-out)",
         "data-unchecked:bg-graphite",
-        "data-checked:from-violet-lift data-checked:to-violet-sink data-checked:bg-linear-to-b",
-        "data-checked:shadow-[0_0_0_1px_--alpha(var(--color-violet)/42%)]",
+        "data-checked:from-signal-lift data-checked:to-signal-sink data-checked:bg-linear-to-b",
+        "data-checked:shadow-[0_0_0_1px_--alpha(var(--color-signal)/42%)]",
         "data-disabled:cursor-not-allowed data-disabled:opacity-50",
         className,
       )}
@@ -24,7 +24,7 @@ function Switch({ className, ...props }: SwitchPrimitive.Root.Props) {
       <SwitchPrimitive.Thumb
         data-slot="switch-thumb"
         className={cn(
-          "bg-paper pointer-events-none block size-3.5 rounded-full",
+          "bg-paper data-checked:bg-void pointer-events-none block size-3.5 rounded-full",
           "transition-transform duration-(--duration-base) ease-(--ease-out)",
           "data-checked:translate-x-3.5 data-unchecked:translate-x-0",
         )}

@@ -29,7 +29,7 @@ function CommentComposer({ onSubmit }: CommentComposerProps) {
       className={cn(
         "mt-3 rounded-lg border border-white/8 bg-white/2 p-2",
         "transition-[border-color,box-shadow] duration-(--duration-fast)",
-        "focus-within:border-violet focus-within:shadow-[0_0_0_3px_--alpha(var(--color-violet)/16%)]",
+        "focus-within:border-signal focus-within:shadow-[0_0_0_3px_--alpha(var(--color-signal)/16%)]",
       )}
       onClick={(event) => event.stopPropagation()}
     >

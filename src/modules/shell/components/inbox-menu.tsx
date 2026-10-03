@@ -45,9 +45,9 @@ function InboxMenu({ indicator = "count" }: InboxMenuProps) {
         {unreadCount > 0 && indicator === "count" ? (
           <span
             className={cn(
-              "from-violet-glint to-violet-sink absolute top-px right-px grid h-[15px] min-w-[15px]",
+              "from-signal-glint to-signal-sink absolute top-px right-px grid h-[15px] min-w-[15px]",
               "shadow-count place-items-center rounded-full bg-linear-to-b px-[3px]",
-              "text-paper font-strong text-[9px] leading-none tabular-nums",
+              "text-void font-strong text-[9px] leading-none tabular-nums",
             )}
           >
             {unreadCount}
@@ -56,7 +56,7 @@ function InboxMenu({ indicator = "count" }: InboxMenuProps) {
         {unreadCount > 0 && indicator === "dot" ? (
           <span
             aria-hidden="true"
-            className="bg-violet ring-carbon absolute top-1.5 right-1.5 size-1.5 rounded-full ring-1"
+            className="bg-signal ring-carbon absolute top-1.5 right-1.5 size-1.5 rounded-full ring-1"
           />
         ) : null}
       </PopoverTrigger>
@@ -67,9 +67,9 @@ function InboxMenu({ indicator = "count" }: InboxMenuProps) {
           {unreadCount > 0 ? (
             <span
               className={cn(
-                "from-violet/34 to-violet/16 text-violet-tint grid h-[18px] min-w-[18px]",
+                "from-signal/12 to-signal/5 text-signal-tint grid h-[18px] min-w-[18px]",
                 "font-strong place-items-center rounded-full bg-linear-to-b px-1.5 text-[10px]",
-                "tabular-nums shadow-[inset_0_0_0_1px_--alpha(var(--color-violet)/42%)]",
+                "tabular-nums shadow-[inset_0_0_0_1px_--alpha(var(--color-signal)/22%)]",
               )}
             >
               {unreadCount}

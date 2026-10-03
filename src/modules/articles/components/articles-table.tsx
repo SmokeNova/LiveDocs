@@ -39,7 +39,7 @@ function SortableHeader({
         className={cn(
           "text-caption flex h-12 w-full cursor-pointer items-center gap-1.5 px-4",
           "font-medium transition-[background-color,color] duration-(--duration-fast)",
-          active ? "text-bone bg-violet/8" : "text-fog hover:text-mist hover:bg-white/3",
+          active ? "text-bone bg-signal/8" : "text-fog hover:text-mist hover:bg-white/3",
         )}
       >
         {label}
@@ -48,7 +48,7 @@ function SortableHeader({
           className={cn(
             "size-3 transition-opacity duration-(--duration-fast)",
             active
-              ? "text-violet-bright opacity-100"
+              ? "text-signal-bright opacity-100"
               : "opacity-0 group-focus-within/sort:opacity-60 group-hover/sort:opacity-60",
             direction === "ascending" && "rotate-180",
           )}
@@ -88,7 +88,7 @@ function ArticlesTable({
             <col className="w-29" />
             <col className="w-13" />
           </colgroup>
-          <thead className="border-graphite border-b bg-white/3">
+          <thead className="bg-surface-wash border-graphite border-b bg-white/2">
             <tr>
               <SortableHeader
                 label="Article"
@@ -114,8 +114,8 @@ function ArticlesTable({
                 direction="descending"
                 onClick={() => onSortChange("updated")}
               />
-              <th scope="col" className="sr-only">
-                Actions
+              <th scope="col" className="relative">
+                <span className="sr-only">Actions</span>
               </th>
             </tr>
           </thead>

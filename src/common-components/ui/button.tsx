@@ -7,8 +7,8 @@ import { cn } from "@/lib/utils";
  * The LiveDocs button vocabulary.
  *
  * `primary` is the single highest-emphasis action in a view — one per screen.
- * Everything else demotes to a violet ghost, a neutral ghost, or a subtle
- * button. Violet is never used decoratively.
+ * Everything else demotes to a signal ghost, a neutral ghost, or a subtle
+ * button. Signal yellow is never used decoratively.
  */
 const buttonVariants = cva(
   [
@@ -23,16 +23,16 @@ const buttonVariants = cva(
     variants: {
       variant: {
         primary: [
-          "bg-linear-to-b from-violet-lift via-violet via-55% to-violet-sink",
-          "text-paper shadow-action",
-          "hover:brightness-110 hover:shadow-action-hover active:brightness-95",
-          "disabled:from-violet/30 disabled:via-violet/30 disabled:to-violet/30",
-          "disabled:text-paper/50 disabled:shadow-none",
+          "bg-linear-to-b from-signal-lift via-signal via-55% to-signal-sink",
+          "border-signal/50 text-void shadow-action",
+          "hover:brightness-105 hover:shadow-action-hover active:brightness-95",
+          "disabled:from-graphite disabled:via-graphite disabled:to-graphite",
+          "disabled:border-graphite disabled:text-ash disabled:shadow-none",
         ],
-        "violet-ghost": [
-          "bg-linear-to-b from-violet/22 to-violet/10",
-          "border-violet/32 text-violet-tint shadow-accent-ghost",
-          "hover:border-violet/55 hover:text-paper hover:shadow-accent-ghost-hover",
+        "accent-ghost": [
+          "bg-linear-to-b from-signal/10 to-signal/5",
+          "border-signal/24 text-signal-tint shadow-accent-ghost",
+          "hover:border-signal/40 hover:text-signal-pale hover:shadow-accent-ghost-hover",
         ],
         outline: [
           "border-graphite text-mist bg-transparent",
@@ -44,9 +44,9 @@ const buttonVariants = cva(
           "hover:text-mist hover:bg-white/4",
           "aria-expanded:text-mist aria-expanded:bg-white/7",
         ],
-        destructive: ["bg-danger text-paper hover:brightness-110 active:brightness-95"],
+        destructive: ["bg-danger text-void hover:brightness-105 active:brightness-95"],
         "destructive-outline": ["border-danger/40 text-danger bg-transparent hover:bg-danger/12"],
-        link: "text-violet-bright underline-offset-2 hover:underline",
+        link: "text-signal-bright underline-offset-2 hover:underline",
       },
       size: {
         xs: "text-meta h-6 rounded-md px-2 [&_svg:not([class*='size-'])]:size-3",

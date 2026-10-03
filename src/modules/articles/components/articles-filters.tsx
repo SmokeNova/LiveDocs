@@ -49,8 +49,8 @@ function ArticlesFilters({
         </TabsList>
       </Tabs>
 
-      <div className="flex items-center gap-2">
-        <div className="relative w-60">
+      <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
+        <div className="relative min-w-0 flex-1 sm:w-60 sm:flex-none">
           <SearchIcon
             aria-hidden="true"
             className="text-ash pointer-events-none absolute top-2.5 left-2.5 size-3.5"

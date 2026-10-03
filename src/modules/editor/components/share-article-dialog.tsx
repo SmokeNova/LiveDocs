@@ -22,7 +22,7 @@ import { Input } from "@/common-components/ui/input";
 import { Switch } from "@/common-components/ui/switch";
 import { PresenceAvatar } from "@/modules/collaboration/components/presence-avatar";
 import { useWorkspaceChrome } from "@/modules/shell/state/workspace-chrome";
-import { CURRENT_USER } from "@/modules/shell/data/session";
+import { useAccount } from "@/modules/account/components/account-provider";
 import { cn } from "@/lib/utils";
 
 import { COLLABORATORS } from "../data/room";
@@ -74,6 +74,7 @@ type ShareArticleDialogProps = {
 };
 
 function ShareArticleDialog({ articleTitle, open, onOpenChange }: ShareArticleDialogProps) {
+  const account = useAccount();
   const { notify } = useWorkspaceChrome();
   const [inviteRole, setInviteRole] = React.useState<ShareRole>("Editor");
   const [linkRole, setLinkRole] = React.useState<ShareRole>("Viewer");
@@ -117,7 +118,7 @@ function ShareArticleDialog({ articleTitle, open, onOpenChange }: ShareArticleDi
 
         <ul className="mt-5 flex flex-col">
           {COLLABORATORS.map(({ person, role, live }) => {
-            const isSelf = person.id === CURRENT_USER.id;
+            const isSelf = person.id === account.id;
 
             return (
               <li key={person.id} className="flex h-12 items-center gap-3">
@@ -130,7 +131,7 @@ function ShareArticleDialog({ articleTitle, open, onOpenChange }: ShareArticleDi
                   <span className="text-meta text-ash block truncate">{person.email}</span>
                 </span>
                 {role === "Owner" ? (
-                  <Badge variant="violet">Owner</Badge>
+                  <Badge variant="accent">Owner</Badge>
                 ) : (
                   <RoleSelect
                     value={role as ShareRole}

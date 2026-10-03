@@ -12,7 +12,7 @@ const KIND_BADGE: Record<NotificationKind, { glyph: string; className: string; l
   mention: {
     glyph: "@",
     label: "Mention",
-    className: "bg-violet/92 text-paper shadow-[0_0_0_2px_var(--color-obsidian)]",
+    className: "bg-signal/92 text-void shadow-[0_0_0_2px_var(--color-obsidian)]",
   },
   comment: {
     glyph: "”",
@@ -43,7 +43,7 @@ function NotificationRow({ notification }: { notification: WorkspaceNotification
         "hover:bg-white/[0.045]",
         notification.read
           ? "bg-transparent"
-          : "bg-violet/5 shadow-[inset_2px_0_0_0_var(--color-violet)]",
+          : "bg-signal/4 shadow-[inset_1px_0_0_0_var(--color-signal)]",
       )}
     >
       <span className="relative size-8">
@@ -66,12 +66,12 @@ function NotificationRow({ notification }: { notification: WorkspaceNotification
             {notification.actor.name}
           </span>
           {notification.action}
-          <span className="text-violet-bright">{notification.articleTitle}</span>
+          <span className="text-signal-bright">{notification.articleTitle}</span>
         </span>
         {notification.quote ? (
           <span
             className={cn(
-              "text-meta text-fog border-violet/38 mt-[7px] block truncate border-l-2 pl-2",
+              "text-meta text-fog border-signal/30 mt-[7px] block truncate border-l pl-2",
             )}
           >
             {notification.quote}
@@ -86,7 +86,7 @@ function NotificationRow({ notification }: { notification: WorkspaceNotification
         {notification.read ? null : (
           <span
             aria-hidden="true"
-            className={cn("from-violet-glint to-violet-sink size-1.5 rounded-full bg-linear-to-b")}
+            className={cn("from-signal-glint to-signal-sink size-1.5 rounded-full bg-linear-to-b")}
           />
         )}
       </span>

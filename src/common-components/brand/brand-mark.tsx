@@ -8,8 +8,7 @@ type BrandMarkProps = {
 };
 
 /**
- * The violet glyph is the brand mark. It is the one place a violet gradient
- * appears outside a primary action.
+ * A compact document glyph in the same restrained gradient as primary actions.
  */
 function BrandMark({ withWordmark = false, size = "md", className }: BrandMarkProps) {
   return (
@@ -17,11 +16,14 @@ function BrandMark({ withWordmark = false, size = "md", className }: BrandMarkPr
       <span
         aria-hidden="true"
         className={cn(
-          "from-violet-glint to-violet-sink grid shrink-0 place-items-center rounded-md bg-linear-[140deg,var(--tw-gradient-stops)]",
+          "from-signal-glint to-signal-sink grid shrink-0 place-items-center rounded-md bg-linear-to-br",
           size === "md" ? "shadow-brand size-5" : "size-[18px]",
         )}
       >
-        <span className="bg-paper size-1.5 rounded-full" />
+        <span className="border-void/80 relative h-3 w-2.5 rounded-xs border">
+          <span className="bg-void/80 absolute top-1 left-0.5 h-px w-1" />
+          <span className="bg-void/80 absolute top-1.75 left-0.5 h-px w-1" />
+        </span>
       </span>
       {withWordmark ? <span className="text-body-sm text-paper font-medium">LiveDocs</span> : null}
     </span>
