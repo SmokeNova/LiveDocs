@@ -172,6 +172,9 @@
   /* A quiet edge and neutral lift: the gradient, not a halo, carries yellow. */
   --shadow-action: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 2px 5px rgba(0, 0, 0, 0.22);
   --shadow-action-hover: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 3px 7px rgba(0, 0, 0, 0.28);
+  /* Auth-only feedback: the requested warm hover light stays beneath the action. */
+  --shadow-auth-action-hover:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 6px 24px -8px --alpha(var(--color-signal) / 35%);
   /* Selected nav pills, segmented tabs — the same idea at a lower volume. */
   --shadow-selected: inset 0 0 0 1px --alpha(var(--color-signal) / 22%);
   --shadow-accent-ghost: inset 0 1px 0 --alpha(var(--color-signal) / 5%);

@@ -1,42 +1,65 @@
 # Authentication design review
 
-Reviewed on 3 October 2026 as an ordinary extension of the established LiveDocs visual system. The finish reviewer reported **ship**, with no material findings. This document records the comparison; it does not define new design tokens or replace the visual authority.
+Updated on 3 October 2026 for the user's requested logo and login/sign-up refinement.
+Impeccable finish review: **ship** after resolving the design-document persistence finding.
+The broader workspace/editor design is preserved; the shared logo and favicon change everywhere.
 
-## Evidence and authority
+## Direction and assets
 
-- Visual authority: `../../DESIGN.md`, with executable tokens in `../src/app/globals.css` and the existing `../.impeccable/design.json` sidecar.
-- Product scope: `../PRODUCT.md`, `../README.md` and `../.impeccable/surfaces/auth.md`.
-- Reviewed source: authentication layout/form, shared input/button primitives, settings page and account menu.
-- Reviewed captures: `../.impeccable/review/login-desktop.png`, `login-mobile.png`, `signup-desktop.png`, `signup-mobile.png`, `settings-desktop.png` and `settings-mobile.png`.
+The existing charcoal/Signal Yellow identity, Inter typography and direct narrow forms remain.
+The supplied golden-layers PNG is the canonical logo, centered at 112px above each auth heading.
+There is no separate upper-left auth header. Workspace and editor headers render the same asset
+at compact sizes. `public/brand/README.md` records the unchanged source, hash and derived favicon.
 
-## Comparison with the incumbent system
+Fields use 48px height, 16px text, slightly stronger edges, Carbon fill and a quiet focus surface
+change. Shared Input/Button defaults are unchanged. The yellow primary action retains its tonal
+gradient and gains an auth-only warm shadow beneath the control, a fading hover highlight and
+small arrow movement. Reduced-motion classes remove movement and transitions; no entrance
+choreography or decorative loop was added. Service errors use a Danger tint, icon and readable
+text. Inline errors identify the corresponding fields rather than occupying a generic banner.
 
-Login and registration preserve the Void canvas, Inter typography, readable neutral hierarchy, subtle input edges and modest corners. Each form has one full-width Signal Yellow primary action with a dark label and the existing small tonal gradient. The password visibility action stays neutral; the account-switch link uses the quiet yellow text treatment. The compact existing brand mark is retained. No new decorative image, font, palette or visual-world change is introduced.
+Authority: `../../DESIGN.md`, `../src/app/globals.css`, `../.impeccable/design.json`,
+`../PRODUCT.md` and `../.impeccable/surfaces/auth.md`. The design docs now record the supplied logo
+and the explicitly requested auth hover exception. No unrelated context metadata was migrated.
 
-The form follows the surface brief: wordmark, heading, supporting sentence, labeled fields, primary action and account-switch link. The desktop form has a narrow centered measure; mobile retains the same reading order with comfortable gutters. The form sits directly on the canvas without adding a large card or floating shadow.
+## Captures and runtime checks
 
-Settings retains Carbon panels, hairline edges, restrained headings and the existing input, switch and menu vocabulary. The profile fields stack on mobile. The account avatar keeps a quiet yellow tint rather than competing with a filled primary action. Read-only email and deferred photos/deletion are explained in visible copy. The captured unchanged settings state correctly presents Save Changes as disabled.
+Current screenshots are ignored local review artifacts under `../.impeccable/review/`:
 
-## Reusable form and state facts
+- `login-desktop.jpg` and `signup-desktop.jpg`: 1366 × 900.
+- `login-mobile.jpg` and `signup-mobile.jpg`: 390 × 844.
+- `login-narrow.jpg` and `signup-narrow.jpg`: 320px viewport; signup intentionally scrolls.
+- `login-validation.jpg`, `signup-validation-desktop.jpg` and
+  `signup-validation-mobile.jpg`: specific inline errors and visible first-invalid focus.
 
-These are observed implementation facts, not additions to the global token contract:
+The finish reviewer inspected the supplied captures and source. No material UI defect was
+identified; the one persistence finding was fixed in DESIGN.md and cleared by its verdict pass.
+The captures are browser JPEG exports; full-page captures exclude the scrollbar gutter and may
+extend below the viewport. Earlier PNGs in this directory belong to the preceding review.
 
-- Authentication reuses the shared Input and Button components, with local 44px control-height overrides. Shared default input/button heights remain unchanged.
-- Labels precede fields. Registration adds the name field and password-length guidance; login and registration use their corresponding autocomplete values.
-- Password visibility has an explicit accessible label and pressed state. The icon occupies its own 44px target inside the password field.
-- Pending submission disables the fieldset and primary action, exposes `aria-busy`, changes the action label and uses a spinner only when motion is allowed.
-- Authentication errors use a semantic alert with a Danger edge and readable neutral text. Server/connection errors receive focus after the request settles. The client-validation failure branch sets an alert without that focus step.
-- Account settings enables saving when profile/preferences differ from persisted account values. Pending saves disable the fieldset and change the action label; failures show an alert and successful saves use the existing toast pattern.
-- The account menu truncates long identity text and exposes sign-out pending/failure feedback through established controls.
+Browser checks confirmed loaded logos, no horizontal overflow at the tested widths, 48px controls,
+16px input text, specific validation feedback, aria-invalid/describedby associations, first-invalid
+focus, preserved entered values, password visibility and navigation between login/sign-up.
+These checks submitted only invalid client forms and did not create accounts in the configured
+Neon database. Next.js development indicators in captures are preview chrome.
 
-## Existing documentation drift
+Measured contrast ratios using the executable tokens:
 
-The parent design document's implementation-boundary prose still describes authentication and persistence as future work and users as fixture-driven. Its deferred-surfaces prose also describes authentication as unbuilt. This is historical scope text from the preceding identity revision: the current PRODUCT.md, README and account/authentication implementation now establish persisted accounts and preferences. Articles, sharing, inbox and collaboration remain demo data.
+| Auth text             | Background                   | Ratio   |
+| --------------------- | ---------------------------- | ------- |
+| Placeholder / Ash     | Carbon input                 | 5.99:1  |
+| Secondary / Fog       | Void canvas                  | 8.35:1  |
+| Inline error / Danger | Void canvas                  | 5.59:1  |
+| Void button label     | Darkest yellow gradient stop | 11.91:1 |
 
-This is product-status drift, not evidence of a new visual system. The existing sidecar continues to describe the incumbent primitives; adding an auth-form illustration or changing primitive sizes there would unnecessarily promote a local composition into the global system. Both design files can remain intact for this ordinary extension. Any future refresh of their status prose should be explicitly scoped separately.
+## Functional fixes and verification limits
 
-## Verification limits
+See AUTH_PR_REVIEW.md for the API/form email-limit regression, field feedback, mobile input zoom
+and submission-lock fixes. All 27 auth/account/schema tests, lint, types and production build pass.
+Migration/readiness commands passed against an isolated local fixture.
 
-This comparison used supplied screenshots and source inspection. The captures show desktop and mobile default states, including the disabled settings-save state; they do not prove all error, pending, focus, hover or open-menu renderings. Some captures include Next.js development indicators, which are review-environment chrome rather than shipping assets. No new shipping raster was introduced, so no new raster provenance record is required.
-
-No dev server, browser interaction, authentication lifecycle test or contrast measurement was performed in this documentation pass. The finish review's ship verdict is supplied evidence, not a substitute for runtime verification. DESIGN.md, its sidecar, source files and other existing documents were preserved.
+A separate test preview with environment overrides was rejected by automatic approval review.
+Service-alert, pending, hover and reduced-motion implementations were checked in source and
+compiled CSS; those states were not all captured or exercised in a browser. Backend authentication,
+expiry, HTTPS cookies and concurrent rate limiting were tested in isolated PostgreSQL. No remote
+Neon migration, deployment or live-database account creation was performed in this follow-up.

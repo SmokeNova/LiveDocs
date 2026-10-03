@@ -4,10 +4,17 @@
   "title": "Design System: LiveDocs",
   "designDocument": "../../DESIGN.md",
   "extensions": {
+    "brandMark": {
+      "asset": "../public/brand/livedocs-logo.png",
+      "provenance": "../public/brand/README.md",
+      "description": "Canonical user-supplied golden layered logo, shared by auth, workspace, editor and the derived favicon."
+    },
     "sourceFiles": [
       "../src/app/globals.css",
       "../src/common-components/ui/button.tsx",
       "../src/common-components/ui/input.tsx",
+      "../src/common-components/brand/brand-mark.tsx",
+      "../src/modules/auth/components/auth-form.tsx",
       "../src/common-components/ui/badge.tsx",
       "../src/modules/shell/components/app-top-bar.tsx"
     ],
@@ -571,6 +578,11 @@
         "purpose": "Quiet inset edge or neutral depth, per DESIGN.md Elevation & Depth."
       },
       {
+        "name": "auth-action-hover",
+        "value": "inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 6px 24px -8px color-mix(in srgb, var(--color-signal) 35%, transparent)",
+        "purpose": "User-requested warm hover light beneath auth primary actions only; shared workspace controls retain neutral shadows."
+      },
+      {
         "name": "selected",
         "value": "inset 0 0 0 1px color-mix(in srgb, var(--color-signal) 22%, transparent)",
         "purpose": "Quiet inset edge or neutral depth, per DESIGN.md Elevation & Depth."
@@ -772,7 +784,7 @@
       "Do implement visual styles through Tailwind v4 tokens in the single global stylesheet."
     ],
     "donts": [
-      "Don't restore purple action tokens, colored glow, neon halos or shiny gradients.",
+      "Don't restore purple action tokens, neon halos or shiny gradients. The user-requested auth hover light is a local exception; workspace controls retain neutral depth.",
       "Don't spread gradient washes across the page or use gradient display text.",
       "Don't use white labels on yellow filled actions or recolor remote collaborators yellow.",
       "Don't introduce italic display type, unrelated decorative fonts or oversized rounded cards.",

@@ -8,6 +8,7 @@ import { hashPassword, verifyPassword } from "@/modules/auth/utils/password";
 import type { RuntimeEnv } from "@/modules/auth/utils/env-schema";
 import * as authSchema from "@/server/db/auth-schema";
 import { accountSchema } from "@/modules/account/schemas";
+import { emailSchema } from "@/modules/auth/schemas";
 
 /** Pure configuration factory shared with PostgreSQL integration tests. */
 export function createAuth(
@@ -22,6 +23,15 @@ export function createAuth(
     trustedOrigins: [env.BETTER_AUTH_URL],
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
+        if (ctx.path === "/sign-up/email" || ctx.path === "/sign-in/email") {
+          const email = emailSchema.safeParse(ctx.body?.email);
+          if (!email.success)
+            throw new APIError("BAD_REQUEST", {
+              code: "INVALID_EMAIL",
+              message: "Use a valid email address with 254 characters or fewer.",
+            });
+          ctx.body.email = email.data;
+        }
         if (ctx.path !== "/sign-up/email" && ctx.path !== "/update-user") return;
         if (ctx.path === "/update-user" && ctx.body?.name === undefined) return;
         const result = accountSchema.shape.name.safeParse(ctx.body?.name);

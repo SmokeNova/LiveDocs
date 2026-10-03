@@ -268,7 +268,8 @@ revised on 3 October 2026; the existing layout and functionality are preserved.
 - Yellow text uses `signal-bright`, `signal-tint` or `signal-pale` on dark surfaces.
 - One primary yellow action per view. Other actions use `accent-ghost`, `outline` or `subtle`.
 - Tonal gradients are small and matte: filled controls, selected states and a 4% chrome wash.
-  No colored glow, large ambient gradients or gradient text.
+  Login/sign-up primary actions have a requested soft warm hover shadow beneath the control;
+  workspace controls retain their neutral shadows. No large ambient gradients or gradient text.
 - **Presence colours are yellow-free** and never fill a button. Collaborator carets, selections
   and live avatar rings use their stable presence colour and a visible name.
 - Presence colour is set through a static class that assigns `--presence`
@@ -288,6 +289,12 @@ text-heading-lg 26 · text-heading-xl 32 · text-title 40 · text-section 48 · 
 Weights stop at 590: `font-light` 300 · `font-normal` 400 · `font-medium` 510 · `font-strong` 590.
 **Nothing in this product is bold.** Two faces only — Inter and JetBrains Mono, loaded through
 `next/font`.
+
+The canonical logo is the user-supplied golden-layers PNG at `public/brand/livedocs-logo.png`,
+rendered through `common-components/brand/brand-mark.tsx` in auth, workspace and editor chrome.
+The browser favicon is derived from the same asset; provenance is in `public/brand/README.md`.
+Login and sign-up center a larger mark directly above their headings and use 48px controls with
+16px input text. These local auth refinements do not change shared control defaults.
 
 ### Spacing
 

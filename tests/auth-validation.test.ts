@@ -3,8 +3,28 @@ import { describe, expect, it } from "vitest";
 import { hashPassword, verifyPassword } from "@/modules/auth/utils/password";
 import { parseRuntimeEnv } from "@/modules/auth/utils/env-schema";
 import { safeReturnPath } from "@/modules/auth/utils/return-path";
+import { loginSchema, signupSchema } from "@/modules/auth/schemas";
 
 describe("authentication boundaries", () => {
+  it("normalizes identity fields without changing passwords", () => {
+    const password = "  my long passphrase  ";
+    expect(
+      signupSchema.parse({ name: " Writer ", email: " writer@example.com ", password }),
+    ).toEqual({
+      name: "Writer",
+      email: "writer@example.com",
+      password,
+    });
+  });
+  it("enforces signup policy while allowing short legacy passwords at login", () => {
+    const values = { name: "Writer", email: "writer@example.com", password: "short" };
+    expect(signupSchema.safeParse(values).success).toBe(false);
+    expect(loginSchema.safeParse(values).success).toBe(true);
+    expect(signupSchema.safeParse({ ...values, password: "x".repeat(129) }).success).toBe(false);
+    expect(signupSchema.safeParse({ ...values, name: " ", password: "x".repeat(12) }).success).toBe(
+      false,
+    );
+  });
   it.each([
     "https://attacker.example",
     "//attacker.example",

@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createAuth } from "@/modules/auth/data/auth-config";
 import { accountRepository } from "@/modules/account/data/account-repository";
-import { account, user } from "@/server/db/auth-schema";
+import { account, session, user } from "@/server/db/auth-schema";
 
 const origin = "http://localhost:3000";
 const password = "a long test passphrase";
@@ -216,6 +216,71 @@ describe("PostgreSQL authentication and accounts", () => {
       }),
     );
     expect(blocked.status).toBe(429);
+  });
+
+  it("rejects emails that cannot be entered into the login form", async () => {
+    const email = `${"w".repeat(64)}@${"a".repeat(63)}.${"b".repeat(63)}.${"c".repeat(63)}.com`;
+    const response = await request(
+      "/sign-up/email",
+      { name: "Long Email", email, password },
+      "",
+      "192.0.2.30",
+    );
+    expect(response.status).toBe(400);
+    expect(await db.select().from(user).where(eq(user.email, email))).toHaveLength(0);
+    expect((await request("/sign-in/email", { email, password }, "", "192.0.2.31")).status).toBe(
+      400,
+    );
+  });
+
+  it("enforces the login limit when requests arrive concurrently", async () => {
+    const responses = await Promise.all(
+      Array.from({ length: 8 }, () =>
+        request(
+          "/sign-in/email",
+          { email: "writer@example.com", password: "wrong password again" },
+          "",
+          "192.0.2.40",
+        ),
+      ),
+    );
+    expect(responses.filter((response) => response.status === 401)).toHaveLength(5);
+    expect(responses.filter((response) => response.status === 429)).toHaveLength(3);
+  });
+
+  it("uses host-only Secure cookies on HTTPS and rejects expired sessions", async () => {
+    const secureOrigin = "https://livedocs.example";
+    const secureAuth = createAuth(db, {
+      BETTER_AUTH_URL: secureOrigin,
+      BETTER_AUTH_SECRET: "a-test-only-secret-that-is-long-enough-for-auth",
+    });
+    const response = await secureAuth.handler(
+      new Request(`${secureOrigin}/api/auth/sign-in/email`, {
+        method: "POST",
+        headers: {
+          origin: secureOrigin,
+          "content-type": "application/json",
+          "x-forwarded-for": "192.0.2.50",
+        },
+        body: JSON.stringify({ email: "writer@example.com", password }),
+      }),
+    );
+    expect(response.status).toBe(200);
+    const header = response.headers.get("set-cookie")!;
+    expect(header).toContain("__Secure-livedocs.session_token=");
+    expect(header).toContain("; Secure");
+    expect(header).not.toMatch(/; Domain=/i);
+    const secureCookie = header.split(";")[0];
+    const sessionRequest = () =>
+      secureAuth.handler(
+        new Request(`${secureOrigin}/api/auth/get-session`, { headers: { cookie: secureCookie } }),
+      );
+    expect((await (await sessionRequest()).json()).user.id).toBe(userId);
+    await db
+      .update(session)
+      .set({ expiresAt: new Date(0) })
+      .where(eq(session.userId, userId));
+    expect(await (await sessionRequest()).json()).toBeNull();
   });
 
   it("logs in successfully, signs out, and invalidates a replayed session cookie", async () => {
