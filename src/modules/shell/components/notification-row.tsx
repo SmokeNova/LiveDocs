@@ -12,8 +12,7 @@ const KIND_BADGE: Record<NotificationKind, { glyph: string; className: string; l
   mention: {
     glyph: "@",
     label: "Mention",
-    className:
-      "bg-violet/92 text-paper shadow-[0_0_0_2px_var(--color-obsidian),0_0_10px_-2px_--alpha(var(--color-violet)/95%)]",
+    className: "bg-violet/92 text-paper shadow-[0_0_0_2px_var(--color-obsidian)]",
   },
   comment: {
     glyph: "”",
@@ -23,14 +22,12 @@ const KIND_BADGE: Record<NotificationKind, { glyph: string; className: string; l
   invite: {
     glyph: "+",
     label: "Invite",
-    className:
-      "bg-info/90 text-void shadow-[0_0_0_2px_var(--color-obsidian),0_0_10px_-2px_--alpha(var(--color-info)/90%)]",
+    className: "bg-info/90 text-void shadow-[0_0_0_2px_var(--color-obsidian)]",
   },
   resolved: {
     glyph: "✓",
     label: "Resolved thread",
-    className:
-      "bg-success/90 text-void shadow-[0_0_0_2px_var(--color-obsidian),0_0_10px_-2px_--alpha(var(--color-success)/90%)]",
+    className: "bg-success/90 text-void shadow-[0_0_0_2px_var(--color-obsidian)]",
   },
 };
 
@@ -89,10 +86,7 @@ function NotificationRow({ notification }: { notification: WorkspaceNotification
         {notification.read ? null : (
           <span
             aria-hidden="true"
-            className={cn(
-              "from-violet-glint to-violet-sink size-1.5 rounded-full bg-linear-to-b",
-              "shadow-[0_0_9px_0_--alpha(var(--color-violet)/95%)]",
-            )}
+            className={cn("from-violet-glint to-violet-sink size-1.5 rounded-full bg-linear-to-b")}
           />
         )}
       </span>

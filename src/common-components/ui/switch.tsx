@@ -15,7 +15,7 @@ function Switch({ className, ...props }: SwitchPrimitive.Root.Props) {
         "transition-[background,box-shadow] duration-(--duration-base) ease-(--ease-out)",
         "data-unchecked:bg-graphite",
         "data-checked:from-violet-lift data-checked:to-violet-sink data-checked:bg-linear-to-b",
-        "data-checked:shadow-[0_0_0_1px_--alpha(var(--color-violet)/50%),0_0_12px_-2px_--alpha(var(--color-violet)/95%)]",
+        "data-checked:shadow-[0_0_0_1px_--alpha(var(--color-violet)/42%)]",
         "data-disabled:cursor-not-allowed data-disabled:opacity-50",
         className,
       )}

@@ -27,10 +27,10 @@ function AppTopBar() {
     <header
       className={cn(
         "bg-carbon border-graphite sticky top-0 z-20 flex h-(--topbar-height) items-center",
-        "justify-between gap-4 border-b px-4",
+        "justify-between gap-2 border-b px-3 sm:gap-4 sm:px-4",
       )}
     >
-      <div className="flex items-center gap-5">
+      <div className="flex min-w-0 items-center gap-2 sm:gap-5">
         <Link href="/articles" className="rounded-md" aria-label="LiveDocs home">
           <BrandMark withWordmark />
         </Link>
@@ -47,6 +47,7 @@ function AppTopBar() {
                 className={cn(
                   "text-caption rounded-lg px-2.5 py-1.5 font-medium",
                   "transition-[color,background,box-shadow] duration-(--duration-fast)",
+                  item.href === "/settings" && "hidden sm:inline-flex",
                   active
                     ? "text-paper from-violet/30 to-violet/14 shadow-selected bg-linear-to-b"
                     : "text-fog hover:text-mist hover:bg-white/5",
@@ -59,7 +60,7 @@ function AppTopBar() {
         </nav>
       </div>
 
-      <div className="flex min-w-0 flex-1 items-center justify-end gap-2.5">
+      <div className="flex min-w-0 flex-1 items-center justify-end gap-1.5 sm:gap-2.5">
         <GlobalSearchTrigger />
         <InboxMenu />
         <AccountMenu />

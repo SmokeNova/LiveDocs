@@ -157,31 +157,28 @@
   --shadow-md: rgba(0, 0, 0, 0.2) 0 0 12px 0 inset;
   --shadow-xl: rgba(8, 9, 10, 0.6) 0 4px 32px 0;
 
-  /* Floating layers that also carry a violet bloom. */
-  --shadow-menu: rgba(8, 9, 10, 0.7) 0 12px 40px 0, 0 0 48px -20px rgba(134, 47, 231, 0.6);
-  --shadow-panel: rgba(8, 9, 10, 0.72) 0 12px 48px 0, 0 0 64px -26px rgba(134, 47, 231, 0.7);
-  --shadow-palette: rgba(8, 9, 10, 0.72) 0 20px 60px 0, 0 0 90px -28px rgba(134, 47, 231, 0.8);
+  /* Floating layers use neutral depth; only the palette keeps a faint bloom. */
+  --shadow-menu: rgba(0, 0, 0, 0.5) 0 12px 32px -8px;
+  --shadow-panel: rgba(0, 0, 0, 0.58) 0 16px 40px -10px;
+  --shadow-palette: rgba(0, 0, 0, 0.64) 0 24px 56px -12px, 0 0 36px -28px rgba(134, 47, 231, 0.35);
 
   /* The primary action's shadow stack — the one chrome element allowed one. */
   --shadow-action:
-    inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 0 0 1px rgba(134, 47, 231, 0.5),
-    0 6px 20px -6px rgba(134, 47, 231, 0.7), 0 1px 2px rgba(0, 0, 0, 0.5);
+    inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 0 0 1px rgba(134, 47, 231, 0.42),
+    0 5px 14px -9px rgba(134, 47, 231, 0.48), 0 1px 2px rgba(0, 0, 0, 0.5);
   --shadow-action-hover:
-    inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 0 0 1px rgba(134, 47, 231, 0.75),
-    0 10px 28px -6px rgba(134, 47, 231, 0.9), 0 1px 2px rgba(0, 0, 0, 0.5);
+    inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 0 0 1px rgba(134, 47, 231, 0.58),
+    0 7px 18px -11px rgba(134, 47, 231, 0.58), 0 1px 2px rgba(0, 0, 0, 0.5);
   /* Selected nav pills, segmented tabs — the same idea at a lower volume. */
-  --shadow-selected:
-    inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 0 0 1px rgba(134, 47, 231, 0.36),
-    0 4px 14px -6px rgba(134, 47, 231, 1);
-  --shadow-accent-ghost:
-    inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 0 16px -6px rgba(134, 47, 231, 0.9);
+  --shadow-selected: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 0 1px rgba(134, 47, 231, 0.32);
+  --shadow-accent-ghost: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 0 0 1px rgba(134, 47, 231, 0.2);
   --shadow-accent-ghost-hover:
-    inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 0 22px -4px rgba(134, 47, 231, 0.85);
+    inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 0 0 1px rgba(134, 47, 231, 0.34);
   --shadow-brand:
-    inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 0 0 1px rgba(134, 47, 231, 0.45),
-    0 0 16px -4px rgba(134, 47, 231, 0.95);
+    inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 0 0 1px rgba(134, 47, 231, 0.38),
+    0 0 10px -7px rgba(134, 47, 231, 0.5);
   /* Count pills that sit on top of chrome and need to punch out of it. */
-  --shadow-count: 0 0 0 2px var(--color-carbon), 0 0 12px -1px rgba(134, 47, 231, 0.95);
+  --shadow-count: 0 0 0 2px var(--color-carbon);
 
   /* -- Motion ------------------------------------------------------------- */
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
@@ -372,4 +369,195 @@
   font-size: var(--text-body);
   line-height: 1.7;
   letter-spacing: -0.003em;
+}
+
+/* Tiptap owns the editable DOM, so its generated elements are styled here. */
+.prose-livedocs .livedocs-editor {
+  min-height: 20rem;
+  caret-color: var(--color-violet-bright);
+  outline: none;
+}
+
+.prose-livedocs .livedocs-editor:focus-visible {
+  box-shadow: none;
+}
+
+.prose-livedocs .livedocs-editor > :first-child {
+  margin-top: 0;
+}
+
+.prose-livedocs .livedocs-editor > p {
+  margin-top: 0;
+  margin-bottom: 1rem;
+}
+
+.prose-livedocs .livedocs-editor > p[data-variant="lead"] {
+  margin-bottom: 1.5rem;
+  color: var(--color-bone);
+  font-size: var(--text-lead);
+  line-height: 1.65;
+  letter-spacing: -0.008em;
+}
+
+.prose-livedocs .livedocs-editor > h2 {
+  margin-top: 2.25rem;
+  margin-bottom: 0.625rem;
+  color: var(--color-paper);
+  font-size: var(--text-heading-lg);
+  line-height: 1.28;
+  font-weight: var(--font-weight-medium);
+  letter-spacing: -0.016em;
+}
+
+.prose-livedocs .livedocs-editor blockquote {
+  margin-block: 1.5rem;
+  border-left-color: var(--color-graphite);
+  color: var(--color-fog);
+  font-style: normal;
+  font-weight: var(--font-weight-normal);
+}
+
+.prose-livedocs .livedocs-editor pre {
+  margin-block: 1.5rem;
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-hairline);
+}
+
+.prose-livedocs .livedocs-editor a {
+  text-decoration-color: color-mix(in srgb, var(--color-violet-bright) 35%, transparent);
+  text-underline-offset: 2px;
+}
+
+.prose-livedocs .livedocs-editor img {
+  max-width: 100%;
+  border-radius: var(--radius-xl);
+}
+
+.prose-livedocs .livedocs-editor img.ProseMirror-selectednode {
+  outline: 2px solid color-mix(in srgb, var(--color-violet) 55%, transparent);
+  outline-offset: 3px;
+}
+
+.prose-livedocs .livedocs-editor table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.prose-livedocs .livedocs-editor th,
+.prose-livedocs .livedocs-editor td {
+  position: relative;
+  min-width: 6rem;
+  border: 1px solid var(--color-graphite);
+  padding: 0.625rem 0.75rem;
+  vertical-align: top;
+}
+
+.prose-livedocs .livedocs-editor .tableWrapper {
+  overflow-x: auto;
+}
+
+.prose-livedocs .livedocs-editor th {
+  background: color-mix(in srgb, var(--color-paper) 4%, transparent);
+  color: var(--color-bone);
+  font-weight: var(--font-weight-medium);
+  text-align: left;
+}
+
+.prose-livedocs .livedocs-editor .selectedCell::after {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--color-violet) 12%, transparent);
+  content: "";
+}
+
+.prose-livedocs .livedocs-editor ul[data-type="taskList"] {
+  padding-left: 0;
+  list-style: none;
+}
+
+.prose-livedocs .livedocs-editor ul[data-type="taskList"] li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+}
+
+.prose-livedocs .livedocs-editor ul[data-type="taskList"] label {
+  margin-top: 0.3rem;
+}
+
+.prose-livedocs .livedocs-editor ul[data-type="taskList"] li > div > p {
+  margin: 0;
+}
+
+.prose-livedocs .livedocs-editor p.is-editor-empty:first-child::before {
+  float: left;
+  height: 0;
+  pointer-events: none;
+  color: var(--color-ash);
+  content: attr(data-placeholder);
+}
+
+.prose-livedocs [data-comment-thread] {
+  cursor: pointer;
+  transition-property: background-color, border-color;
+  transition-duration: var(--duration-fast);
+}
+
+.prose-livedocs [data-comment-status="default"] {
+  border-bottom: 2px solid color-mix(in srgb, var(--color-violet) 50%, transparent);
+  background: color-mix(in srgb, var(--color-violet) 16%, transparent);
+}
+
+.prose-livedocs [data-comment-status="default"]:hover,
+.prose-livedocs [data-comment-status="active"] {
+  border-bottom: 2px solid var(--color-violet);
+  background: color-mix(in srgb, var(--color-violet) 24%, transparent);
+}
+
+.prose-livedocs [data-comment-status="resolved"] {
+  border-bottom: 1px dotted var(--color-smoke);
+  background: color-mix(in srgb, var(--color-paper) 5%, transparent);
+}
+
+.prose-livedocs [data-comment-status="hidden"] {
+  border-bottom-color: transparent;
+  background: transparent;
+}
+
+.prose-livedocs [data-presence-highlight] {
+  background: color-mix(in srgb, var(--presence) 24%, transparent);
+}
+
+.prose-livedocs [data-remote-caret] {
+  position: relative;
+  display: inline-block;
+  width: 2px;
+  height: 1.15em;
+  margin-inline: 1px;
+  background: var(--presence);
+  vertical-align: text-bottom;
+}
+
+.prose-livedocs [data-remote-caret-label] {
+  position: absolute;
+  top: -21px;
+  left: -1px;
+  border-radius: var(--radius-sm) var(--radius-sm) var(--radius-sm) 0;
+  background: var(--presence);
+  padding: 3px 6px;
+  color: var(--color-void);
+  font-size: var(--text-label);
+  line-height: 1;
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+}
+
+.prose-livedocs[data-presence-visible="false"] [data-remote-caret] {
+  display: none;
+}
+
+.prose-livedocs[data-presence-visible="false"] [data-presence-highlight] {
+  background: transparent;
 }

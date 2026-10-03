@@ -1,6 +1,7 @@
 "use client";
 
-import * as React from "react";
+import type { Editor } from "@tiptap/react";
+import { useEditorState } from "@tiptap/react";
 import {
   AlignCenterIcon,
   AlignLeftIcon,
@@ -38,10 +39,8 @@ const BLOCK_TYPES = [
   "Code block",
 ] as const;
 
-/**
- * Inline marks. An applied mark is shown with a violet underline bar rather
- * than a violet fill — a filled toggle would compete with the primary action.
- */
+type BlockType = (typeof BLOCK_TYPES)[number];
+
 const MARKS = [
   { id: "bold", label: "B", aria: "Bold", className: "font-strong text-caption" },
   { id: "italic", label: "I", aria: "Italic", className: "italic text-caption" },
@@ -50,32 +49,121 @@ const MARKS = [
   { id: "code", label: "</>", aria: "Inline code", className: "font-mono text-[11px]" },
 ] as const;
 
-const LIST_TOOLS = [
-  { icon: ListIcon, label: "Bulleted list" },
-  { icon: ListOrderedIcon, label: "Ordered list" },
-  { icon: ListTodoIcon, label: "Task list" },
-] as const;
+const EMPTY_TOOLBAR_STATE = {
+  block: "Paragraph" as BlockType,
+  canRedo: false,
+  canUndo: false,
+  isBold: false,
+  isBulletList: false,
+  isCode: false,
+  isItalic: false,
+  isLink: false,
+  isOrderedList: false,
+  isStrike: false,
+  isTable: false,
+  isTaskList: false,
+  isUnderline: false,
+  textAlign: "left" as "center" | "left" | "right",
+};
 
-const ALIGN_TOOLS = [
-  { icon: AlignLeftIcon, label: "Align left" },
-  { icon: AlignCenterIcon, label: "Align centre" },
-  { icon: AlignRightIcon, label: "Align right" },
-] as const;
-
-const INSERT_TOOLS = [
-  { icon: LinkIcon, label: "Link" },
-  { icon: ImageIcon, label: "Image" },
-  { icon: TableIcon, label: "Table" },
-  { icon: MinusIcon, label: "Horizontal rule" },
-] as const;
+function getBlockType(editor: Editor): BlockType {
+  if (editor.isActive("heading", { level: 1 })) return "Heading 1";
+  if (editor.isActive("heading", { level: 2 })) return "Heading 2";
+  if (editor.isActive("heading", { level: 3 })) return "Heading 3";
+  if (editor.isActive("blockquote")) return "Quote";
+  if (editor.isActive("codeBlock")) return "Code block";
+  return "Paragraph";
+}
 
 function ToolbarDivider() {
   return <Separator orientation="vertical" className="bg-graphite mx-2 h-5" />;
 }
 
-function EditorToolbar() {
-  const [block, setBlock] = React.useState<string>("Paragraph");
-  const [activeMarks, setActiveMarks] = React.useState<Record<string, boolean>>({});
+function EditorToolbar({ editor }: { editor: Editor | null }) {
+  const toolbarState =
+    useEditorState({
+      editor,
+      selector: ({ editor: currentEditor }) => {
+        if (!currentEditor) return EMPTY_TOOLBAR_STATE;
+
+        return {
+          block: getBlockType(currentEditor),
+          canRedo: currentEditor.can().redo(),
+          canUndo: currentEditor.can().undo(),
+          isBold: currentEditor.isActive("bold"),
+          isBulletList: currentEditor.isActive("bulletList"),
+          isCode: currentEditor.isActive("code"),
+          isItalic: currentEditor.isActive("italic"),
+          isLink: currentEditor.isActive("link"),
+          isOrderedList: currentEditor.isActive("orderedList"),
+          isStrike: currentEditor.isActive("strike"),
+          isTable: currentEditor.isActive("table"),
+          isTaskList: currentEditor.isActive("taskList"),
+          isUnderline: currentEditor.isActive("underline"),
+          textAlign: currentEditor.isActive({ textAlign: "center" })
+            ? ("center" as const)
+            : currentEditor.isActive({ textAlign: "right" })
+              ? ("right" as const)
+              : ("left" as const),
+        };
+      },
+    }) ?? EMPTY_TOOLBAR_STATE;
+
+  const setBlockType = (block: BlockType) => {
+    if (!editor) return;
+
+    if (block === "Heading 1") editor.chain().focus().setHeading({ level: 1 }).run();
+    else if (block === "Heading 2") editor.chain().focus().setHeading({ level: 2 }).run();
+    else if (block === "Heading 3") editor.chain().focus().setHeading({ level: 3 }).run();
+    else if (block === "Quote") editor.chain().focus().setBlockquote().run();
+    else if (block === "Code block") editor.chain().focus().setCodeBlock().run();
+    else editor.chain().focus().setParagraph().run();
+  };
+
+  const toggleMark = (mark: (typeof MARKS)[number]["id"]) => {
+    if (!editor) return;
+
+    if (mark === "bold") editor.chain().focus().toggleBold().run();
+    else if (mark === "italic") editor.chain().focus().toggleItalic().run();
+    else if (mark === "underline") editor.chain().focus().toggleUnderline().run();
+    else if (mark === "strike") editor.chain().focus().toggleStrike().run();
+    else editor.chain().focus().toggleCode().run();
+  };
+
+  const editLink = () => {
+    if (!editor) return;
+
+    const currentHref = String(editor.getAttributes("link").href ?? "");
+    const href = window.prompt("Enter a link URL", currentHref || "https://");
+    if (href === null) return;
+
+    if (!href.trim()) {
+      editor.chain().focus().extendMarkRange("link").unsetLink().run();
+      return;
+    }
+
+    editor.chain().focus().extendMarkRange("link").setLink({ href: href.trim() }).run();
+  };
+
+  const insertImage = () => {
+    if (!editor) return;
+
+    const src = window.prompt("Enter an image URL", "https://");
+    if (!src?.trim()) return;
+
+    const alt = window.prompt("Describe the image for screen readers");
+    if (!alt?.trim()) return;
+
+    editor.chain().focus().setImage({ src: src.trim(), alt: alt.trim() }).run();
+  };
+
+  const markIsActive = (mark: (typeof MARKS)[number]["id"]) => {
+    if (mark === "bold") return toolbarState.isBold;
+    if (mark === "italic") return toolbarState.isItalic;
+    if (mark === "underline") return toolbarState.isUnderline;
+    if (mark === "strike") return toolbarState.isStrike;
+    return toolbarState.isCode;
+  };
 
   return (
     <div
@@ -83,14 +171,26 @@ function EditorToolbar() {
       aria-label="Formatting"
       className={cn(
         "bg-carbon border-graphite z-15 flex h-(--toolbar-height) shrink-0 items-center",
-        "justify-center border-b px-2",
+        "justify-center overflow-x-auto overscroll-x-contain border-b px-2",
       )}
     >
-      <div className="flex w-full max-w-[776px] items-center justify-center gap-0.5">
-        <Button variant="subtle" size="icon-toolbar" aria-label="Undo">
+      <div className="mx-auto flex w-full max-w-[776px] min-w-max items-center justify-center gap-0.5">
+        <Button
+          variant="subtle"
+          size="icon-toolbar"
+          aria-label="Undo"
+          disabled={!editor || !toolbarState.canUndo}
+          onClick={() => editor?.chain().focus().undo().run()}
+        >
           <Undo2Icon aria-hidden="true" />
         </Button>
-        <Button variant="subtle" size="icon-toolbar" aria-label="Redo" disabled>
+        <Button
+          variant="subtle"
+          size="icon-toolbar"
+          aria-label="Redo"
+          disabled={!editor || !toolbarState.canRedo}
+          onClick={() => editor?.chain().focus().redo().run()}
+        >
           <Redo2Icon aria-hidden="true" />
         </Button>
 
@@ -98,14 +198,19 @@ function EditorToolbar() {
 
         <DropdownMenu>
           <DropdownMenuTrigger
-            render={<Button variant="outline" className="w-30 justify-between" />}
+            render={
+              <Button variant="outline" className="w-30 justify-between" disabled={!editor} />
+            }
             aria-label="Block type"
           >
-            {block}
+            {toolbarState.block}
             <ChevronDownIcon aria-hidden="true" className="size-2.5" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="w-40">
-            <DropdownMenuRadioGroup value={block} onValueChange={setBlock}>
+            <DropdownMenuRadioGroup
+              value={toolbarState.block}
+              onValueChange={(value) => setBlockType(value as BlockType)}
+            >
               {BLOCK_TYPES.map((type) => (
                 <DropdownMenuRadioItem key={type} value={type}>
                   {type}
@@ -118,7 +223,7 @@ function EditorToolbar() {
         <ToolbarDivider />
 
         {MARKS.map((mark) => {
-          const active = activeMarks[mark.id] ?? false;
+          const active = markIsActive(mark.id);
 
           return (
             <Button
@@ -127,10 +232,9 @@ function EditorToolbar() {
               size="icon-toolbar"
               aria-label={mark.aria}
               aria-pressed={active}
+              disabled={!editor}
               className={cn("relative", active && "text-paper")}
-              onClick={() =>
-                setActiveMarks((current) => ({ ...current, [mark.id]: !current[mark.id] }))
-              }
+              onClick={() => toggleMark(mark.id)}
             >
               <span className={cn("leading-none", mark.className)}>{mark.label}</span>
               <span
@@ -146,31 +250,121 @@ function EditorToolbar() {
 
         <ToolbarDivider />
 
-        {LIST_TOOLS.map(({ icon: Icon, label }) => (
-          <Button key={label} variant="subtle" size="icon-toolbar" aria-label={label}>
-            <Icon aria-hidden="true" />
-          </Button>
-        ))}
+        <Button
+          variant="subtle"
+          size="icon-toolbar"
+          aria-label="Bulleted list"
+          aria-pressed={toolbarState.isBulletList}
+          disabled={!editor}
+          onClick={() => editor?.chain().focus().toggleBulletList().run()}
+        >
+          <ListIcon aria-hidden="true" />
+        </Button>
+        <Button
+          variant="subtle"
+          size="icon-toolbar"
+          aria-label="Ordered list"
+          aria-pressed={toolbarState.isOrderedList}
+          disabled={!editor}
+          onClick={() => editor?.chain().focus().toggleOrderedList().run()}
+        >
+          <ListOrderedIcon aria-hidden="true" />
+        </Button>
+        <Button
+          variant="subtle"
+          size="icon-toolbar"
+          aria-label="Task list"
+          aria-pressed={toolbarState.isTaskList}
+          disabled={!editor}
+          onClick={() => editor?.chain().focus().toggleTaskList().run()}
+        >
+          <ListTodoIcon aria-hidden="true" />
+        </Button>
 
         <ToolbarDivider />
 
-        {ALIGN_TOOLS.map(({ icon: Icon, label }) => (
-          <Button key={label} variant="subtle" size="icon-toolbar" aria-label={label}>
-            <Icon aria-hidden="true" />
-          </Button>
-        ))}
+        <Button
+          variant="subtle"
+          size="icon-toolbar"
+          aria-label="Align left"
+          aria-pressed={toolbarState.textAlign === "left"}
+          disabled={!editor}
+          onClick={() => editor?.chain().focus().setTextAlign("left").run()}
+        >
+          <AlignLeftIcon aria-hidden="true" />
+        </Button>
+        <Button
+          variant="subtle"
+          size="icon-toolbar"
+          aria-label="Align centre"
+          aria-pressed={toolbarState.textAlign === "center"}
+          disabled={!editor}
+          onClick={() => editor?.chain().focus().setTextAlign("center").run()}
+        >
+          <AlignCenterIcon aria-hidden="true" />
+        </Button>
+        <Button
+          variant="subtle"
+          size="icon-toolbar"
+          aria-label="Align right"
+          aria-pressed={toolbarState.textAlign === "right"}
+          disabled={!editor}
+          onClick={() => editor?.chain().focus().setTextAlign("right").run()}
+        >
+          <AlignRightIcon aria-hidden="true" />
+        </Button>
 
         <ToolbarDivider />
 
-        {INSERT_TOOLS.map(({ icon: Icon, label }) => (
-          <Button key={label} variant="subtle" size="icon-toolbar" aria-label={label}>
-            <Icon aria-hidden="true" />
-          </Button>
-        ))}
+        <Button
+          variant="subtle"
+          size="icon-toolbar"
+          aria-label="Edit link"
+          aria-pressed={toolbarState.isLink}
+          disabled={!editor}
+          onClick={editLink}
+        >
+          <LinkIcon aria-hidden="true" />
+        </Button>
+        <Button
+          variant="subtle"
+          size="icon-toolbar"
+          aria-label="Insert image from URL"
+          disabled={!editor}
+          onClick={insertImage}
+        >
+          <ImageIcon aria-hidden="true" />
+        </Button>
+        <Button
+          variant="subtle"
+          size="icon-toolbar"
+          aria-label="Insert table"
+          aria-pressed={toolbarState.isTable}
+          disabled={!editor}
+          onClick={() =>
+            editor?.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()
+          }
+        >
+          <TableIcon aria-hidden="true" />
+        </Button>
+        <Button
+          variant="subtle"
+          size="icon-toolbar"
+          aria-label="Insert horizontal rule"
+          disabled={!editor}
+          onClick={() => editor?.chain().focus().setHorizontalRule().run()}
+        >
+          <MinusIcon aria-hidden="true" />
+        </Button>
 
         <ToolbarDivider />
 
-        <Button variant="subtle" size="icon-toolbar" aria-label="More tools">
+        <Button
+          variant="subtle"
+          size="icon-toolbar"
+          aria-label="More tools (coming later)"
+          disabled
+        >
           <MoreHorizontalIcon aria-hidden="true" />
         </Button>
       </div>

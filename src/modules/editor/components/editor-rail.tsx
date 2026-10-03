@@ -1,6 +1,6 @@
 "use client";
 
-import { MessageSquareIcon, XIcon } from "lucide-react";
+import { MessageSquareIcon } from "lucide-react";
 
 import { Button } from "@/common-components/ui/button";
 import { EmptyState } from "@/common-components/feedback/empty-state";
@@ -13,38 +13,31 @@ import { InsightsPanel } from "./insights-panel";
 import { useEditorRoom } from "../state/editor-room";
 
 /**
- * The right rail. It takes the right margin rather than pushing the prose, so
- * the writing column never reflows when a thread opens or resolves.
+ * The right rail sits beside the document on larger screens and becomes a
+ * drawer on narrow screens so the writing surface is never squeezed away.
  */
 function EditorRail({ hasContent }: { hasContent: boolean }) {
-  const {
-    threads,
-    showResolved,
-    setShowResolved,
-    railTab,
-    setRailTab,
-    setRailOpen,
-    unresolvedCount,
-  } = useEditorRoom();
+  const { threads, showResolved, setShowResolved, railTab, setRailTab, unresolvedCount } =
+    useEditorRoom();
 
   const visibleThreads = threads.filter((thread) => showResolved || !thread.resolved);
 
   return (
     <aside
+      id="editor-rail"
       aria-label="Article panel"
-      className={cn("bg-carbon border-graphite w-(--rail-width) shrink-0 overflow-y-auto border-l")}
+      className={cn(
+        "bg-carbon border-graphite shadow-panel absolute inset-y-0 right-0 z-20",
+        "w-[calc(100%_-_2rem)] max-w-(--rail-width) overflow-y-auto border-l",
+        "md:static md:z-auto md:w-(--rail-width) md:shrink-0 md:shadow-none",
+      )}
     >
       <Tabs
         value={railTab}
         onValueChange={(value) => setRailTab(value as "comments" | "insights")}
         className="gap-0"
       >
-        <div
-          className={cn(
-            "bg-carbon border-graphite sticky top-0 z-4 flex items-center gap-2",
-            "border-b px-3 py-2.5",
-          )}
-        >
+        <div className="bg-carbon border-graphite sticky top-0 z-4 flex items-center border-b py-2.5 pr-3 pl-5">
           <TabsList className="flex-1">
             <TabsTrigger value="comments" className="flex-1">
               Comments
@@ -62,15 +55,6 @@ function EditorRail({ hasContent }: { hasContent: boolean }) {
               Insights
             </TabsTrigger>
           </TabsList>
-
-          <Button
-            variant="subtle"
-            size="icon-xs"
-            aria-label="Close panel"
-            onClick={() => setRailOpen(false)}
-          >
-            <XIcon aria-hidden="true" />
-          </Button>
         </div>
 
         <TabsContent value="comments">

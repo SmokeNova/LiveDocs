@@ -43,10 +43,7 @@ function InsightsPanel({ hasContent }: { hasContent: boolean }) {
         <div className="flex items-center justify-between">
           <SectionLabel>Overview</SectionLabel>
           <span className="text-label text-fog inline-flex items-center gap-1.5">
-            <span
-              aria-hidden="true"
-              className="bg-success size-[5px] rounded-full shadow-[0_0_8px_0_--alpha(var(--color-success)/80%)]"
-            />
+            <span aria-hidden="true" className="bg-success size-[5px] rounded-full" />
             Saved
           </span>
         </div>
@@ -82,7 +79,6 @@ function InsightsPanel({ hasContent }: { hasContent: boolean }) {
             style={fillWidth(targetPercentage)}
             className={cn(
               "from-violet-sink to-violet-pale h-full w-(--fill) rounded-full bg-linear-to-r",
-              "shadow-[0_0_14px_-1px_--alpha(var(--color-violet)/95%)]",
             )}
           />
         </div>
@@ -162,10 +158,7 @@ function InsightsPanel({ hasContent }: { hasContent: boolean }) {
                 <span className="mt-1.5 block h-1 overflow-hidden rounded-full bg-white/5">
                   <span
                     style={fillWidth(percentage)}
-                    className={cn(
-                      "block h-full w-(--fill) rounded-full bg-(--presence)",
-                      "shadow-[0_0_8px_-1px_var(--presence)]",
-                    )}
+                    className={cn("block h-full w-(--fill) rounded-full bg-(--presence)")}
                   />
                 </span>
               </span>
@@ -191,10 +184,7 @@ function InsightsPanel({ hasContent }: { hasContent: boolean }) {
                   : "[--presence:var(--color-ash)]",
               )}
             >
-              <span
-                aria-hidden="true"
-                className="mt-1.5 size-1.5 rounded-full bg-(--presence) shadow-[0_0_8px_-1px_var(--presence)]"
-              />
+              <span aria-hidden="true" className="mt-1.5 size-1.5 rounded-full bg-(--presence)" />
               <span className="min-w-0">
                 <span className="text-meta text-fog block leading-normal">
                   <span className="text-mist font-medium">{entry.actor}</span>

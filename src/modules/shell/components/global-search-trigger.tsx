@@ -14,20 +14,22 @@ function GlobalSearchTrigger() {
   return (
     <button
       type="button"
+      aria-label="Search articles, people, commands"
       onClick={() => setPaletteOpen(true)}
       className={cn(
-        "border-graphite text-ash flex h-8 min-w-[170px] flex-1 cursor-pointer items-center gap-2",
-        "max-w-[420px] rounded-lg border bg-white/2 pr-2 pl-2.5",
+        "border-graphite text-ash flex h-8 w-8 flex-none cursor-pointer items-center justify-center",
+        "gap-2 rounded-lg border bg-white/2 px-0 sm:max-w-[420px] sm:min-w-[170px] sm:flex-1",
+        "sm:justify-start sm:pr-2 sm:pl-2.5",
         "transition-[border-color,background,box-shadow,color] duration-(--duration-fast)",
         "hover:border-violet/45 hover:bg-violet/6 hover:text-violet-bright",
-        "hover:shadow-[0_0_0_3px_--alpha(var(--color-violet)/10%),0_0_22px_-10px_var(--color-violet)]",
+        "hover:shadow-[0_0_0_3px_--alpha(var(--color-violet)/8%)]",
       )}
     >
       <SearchIcon aria-hidden="true" className="size-3.5 shrink-0" />
-      <span className="text-caption text-fog min-w-0 flex-1 truncate text-left">
+      <span className="text-caption text-fog hidden min-w-0 flex-1 truncate text-left sm:block">
         Search articles, people, commands…
       </span>
-      <Kbd className="shrink-0">⌘&nbsp;K</Kbd>
+      <Kbd className="hidden shrink-0 sm:block">⌘&nbsp;K</Kbd>
     </button>
   );
 }
