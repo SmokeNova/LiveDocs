@@ -241,7 +241,7 @@ function EditorToolbar({ editor }: { editor: Editor | null }) {
                 aria-hidden="true"
                 className={cn(
                   "absolute right-1.5 bottom-0.5 left-1.5 h-0.5 rounded-full",
-                  active ? "bg-violet" : "bg-transparent",
+                  active ? "bg-signal" : "bg-transparent",
                 )}
               />
             </Button>

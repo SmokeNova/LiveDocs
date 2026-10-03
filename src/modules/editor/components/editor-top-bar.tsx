@@ -14,7 +14,8 @@ import { BrandMark } from "@/common-components/brand/brand-mark";
 import { Button } from "@/common-components/ui/button";
 import { AvatarStack } from "@/modules/collaboration/components/avatar-stack";
 import { InboxMenu } from "@/modules/shell/components/inbox-menu";
-import { CURRENT_USER } from "@/modules/shell/data/session";
+import { useAccount } from "@/modules/account/components/account-provider";
+import { accountPerson } from "@/modules/account/data/account-person";
 import { cn } from "@/lib/utils";
 
 import { COLLABORATORS } from "../data/room";
@@ -28,6 +29,7 @@ type EditorTopBarProps = {
 };
 
 function EditorTopBar({ title, showPresence }: EditorTopBarProps) {
+  const self = accountPerson(useAccount());
   const { railOpen, railTab, setRailOpen, setRailTab, openInsights, unresolvedCount } =
     useEditorRoom();
   const [shareOpen, setShareOpen] = React.useState(false);
@@ -38,7 +40,7 @@ function EditorTopBar({ title, showPresence }: EditorTopBarProps) {
   return (
     <header
       className={cn(
-        "bg-carbon border-graphite z-20 flex h-(--topbar-height) shrink-0 items-center",
+        "bg-carbon bg-surface-wash border-graphite z-20 flex h-(--topbar-height) shrink-0 items-center",
         "justify-between gap-2 border-b px-3 sm:gap-4 sm:px-4",
       )}
     >
@@ -58,14 +60,14 @@ function EditorTopBar({ title, showPresence }: EditorTopBarProps) {
         {showPresence && livePeople.length > 0 ? (
           <AvatarStack
             people={livePeople}
-            self={CURRENT_USER}
+            self={self}
             surface="carbon"
             className="mr-1 hidden sm:flex"
           />
         ) : null}
 
         <Button
-          variant="violet-ghost"
+          variant="accent-ghost"
           aria-label="Share article"
           onClick={() => setShareOpen(true)}
         >
@@ -79,7 +81,7 @@ function EditorTopBar({ title, showPresence }: EditorTopBarProps) {
           aria-label="Article insights"
           aria-pressed={insightsActive}
           onClick={openInsights}
-          className={insightsActive ? "bg-violet/14 text-violet-tint" : undefined}
+          className={insightsActive ? "bg-signal/14 text-signal-tint" : undefined}
         >
           <BarChart3Icon aria-hidden="true" />
         </Button>
@@ -103,8 +105,8 @@ function EditorTopBar({ title, showPresence }: EditorTopBarProps) {
           {unresolvedCount > 0 ? (
             <span
               className={cn(
-                "from-violet-glint to-violet-sink shadow-count absolute top-px right-px grid",
-                "text-paper h-[15px] min-w-[15px] place-items-center rounded-full",
+                "from-signal-glint to-signal-sink shadow-count absolute top-px right-px grid",
+                "text-void h-[15px] min-w-[15px] place-items-center rounded-full",
                 "font-strong bg-linear-to-b px-[3px] text-[9px] leading-none tabular-nums",
               )}
             >

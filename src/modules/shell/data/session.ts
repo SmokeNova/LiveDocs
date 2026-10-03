@@ -1,9 +1,9 @@
 import type { Person } from "@/modules/collaboration/types";
 
 /**
- * Design-phase fixtures. These stand in for the signed-in session and the
- * workspace directory until Better Auth and the Postgres schema land; nothing
- * outside `data/` may assume they exist.
+ * People used only in the article, comments and sharing demonstration.
+ * Real signed-in identity comes from the account module; CURRENT_USER is the
+ * historical demo author, not an authenticated session.
  */
 export const CURRENT_USER: Person = {
   id: "u-sam",

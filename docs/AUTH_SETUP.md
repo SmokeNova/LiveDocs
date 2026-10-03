@@ -1,0 +1,113 @@
+# Authentication, Neon and Vercel setup
+
+This slice implements email/password registration, login and logout, database-backed sessions,
+route protection, account identity, name changes and editor preferences. It uses Better Auth
+1.7.7 and Noom's Argon2id policy: 19 MiB, two iterations, one lane, a random salt per password,
+12–128 character passwords. Verification and password recovery are intentionally deferred.
+
+Article content, collaboration, sharing and notifications are still demo data. Do not enter
+content you need to retain: local editor changes are not saved to Postgres yet. Email changes,
+photos and account deletion are unavailable until their functional slice.
+
+## 1. Create the database
+
+Create a Neon Postgres project and database. Choose a region near your Vercel function region.
+Use separate Neon branches/databases for development/preview and production.
+
+In Neon's connection dialog, copy both connection strings, retaining `sslmode=require`:
+
+| Variable                 | Value                                                                             | Where needed                           |
+| ------------------------ | --------------------------------------------------------------------------------- | -------------------------------------- |
+| `DATABASE_URL`           | Neon **pooled** URL; hostname includes `-pooler`                                  | Local app and Vercel runtime           |
+| `DATABASE_MIGRATION_URL` | Neon **direct/unpooled** URL                                                      | Local migration command or release job |
+| `BETTER_AUTH_SECRET`     | Fresh random secret, at least 32 characters                                       | Local app and Vercel runtime           |
+| `BETTER_AUTH_URL`        | Exact app origin: local `http://localhost:3000`, deployment `https://your-domain` | Local app and Vercel runtime           |
+
+These are server variables. None should have a `NEXT_PUBLIC_` prefix. No Resend, OAuth,
+Liveblocks, Redis or separate backend URL is required for this slice.
+
+## 2. Configure locally
+
+Use Node.js 24 and the pinned pnpm version. Copy `.env.example` to `.env.local` and replace all
+placeholders. Both files live at the repository root. `.env.local` is gitignored.
+
+Generate a secret with:
+
+```bash
+node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"
+```
+
+Then run:
+
+```bash
+pnpm install
+pnpm db:migrate
+pnpm db:check
+pnpm dev
+```
+
+Visit `/signup`, create an account, and refresh `/articles`. The Account menu should show the
+actual account details. Change your name and preferences in `/settings`, save, and reload to
+verify persistence. Sign out and confirm `/articles` and `/settings` return to `/login`.
+
+Registration signs in immediately and stores `emailVerified=false`. There is no email delivery
+or recovery workflow yet. Keep credentials you can remember; the application cannot reset them.
+
+## 3. Configure Vercel
+
+Import the repository with the repository root as the project directory. Use Node.js **24.x**,
+the Next.js preset, and the normal `pnpm build` command. Set the runtime variables in the table
+for the intended environment, then redeploy. Vercel's build may run without secrets, but the
+app's auth routes and authenticated pages need valid runtime configuration and migrated tables.
+
+Run `pnpm db:migrate` against the production direct URL **before** allowing users onto that
+deployment. Do this explicitly from your local environment or a controlled release job; the
+build and request handlers never apply migrations automatically. The migration URL does not
+need to be supplied to the running Vercel app.
+
+`BETTER_AUTH_URL` must match the domain used to log in. It is a single canonical origin, with no
+path, query or fragment. If testing a Vercel preview, give that deployment its own correct origin
+and a development Neon branch. A preview configured with the production origin cannot perform
+same-origin authentication correctly. Do not wildcard all `*.vercel.app` origins. Moving to a
+custom domain requires updating this value and redeploying.
+
+The app uses host-only HttpOnly, SameSite=Lax cookies, Secure on HTTPS. Sessions expire after
+30 days and refresh at most once daily. Session checks read Postgres; logout revokes the stored
+session rather than only hiding the UI. The Vercel pool lifecycle uses `attachDatabasePool`.
+
+Database-backed rate limits apply across instances: five login attempts and three registrations
+per minute per IP. Vercel uses its trusted `x-vercel-forwarded-for` header. Local development
+uses `x-forwarded-for`; a self-hosted proxy would need an explicitly trusted header policy.
+
+## 4. Schema changes and verification
+
+The committed initial migration creates `user`, `session`, `account`, `verification`,
+`rate_limit` and `user_profile`. Better Auth requires `verification` even though email flows
+are deferred. Auth schema generation uses a nonconnecting configuration and a random ephemeral
+secret; it never needs or copies live credentials.
+
+After changing Better Auth configuration that affects schema:
+
+```bash
+pnpm auth:generate
+pnpm db:generate
+pnpm test
+```
+
+Review and commit generated SQL and snapshots, then apply with `pnpm db:migrate`. Avoid schema
+push commands against production. Existing migration files are append-only once applied.
+
+`pnpm test` applies the committed SQL to embedded PostgreSQL and exercises registration,
+Argon2id, sessions, invalid credentials, CSRF, rate limits, account isolation and action guards.
+It requires no Neon account. A local browser test can optionally use the development-only
+PGlite socket CLI; this is an isolated test fixture, never the production database.
+
+Missing environment settings fail validation with variable names without exposing secret
+values. Auth service failures return a safe 503 message; workspace failures have a retry screen.
+`pnpm db:check` verifies runtime settings, connection and all required tables. If it fails,
+check the URLs and apply the migrations before trying to register.
+
+Implementation references: [Better Auth Next.js integration](https://better-auth.com/docs/integrations/next),
+[Drizzle adapter](https://better-auth.com/docs/adapters/drizzle),
+[database rate limiting](https://better-auth.com/docs/concepts/rate-limit),
+[Vercel pool management](https://vercel.com/kb/guide/connection-pooling-with-functions).

@@ -1,5 +1,3 @@
-import { CheckIcon } from "lucide-react";
-
 function SampleArticleHeader({ title }: { title: string }) {
   return (
     <>
@@ -11,10 +9,7 @@ function SampleArticleHeader({ title }: { title: string }) {
         <span aria-hidden="true">·</span>
         <span className="font-mono tracking-[-0.013em] tabular-nums">742 words</span>
         <span aria-hidden="true">·</span>
-        <span className="inline-flex items-center gap-1">
-          <CheckIcon aria-hidden="true" className="text-success size-2.5" strokeWidth={2.5} />
-          Saved
-        </span>
+        <span>Demo · Changes aren’t saved</span>
       </p>
     </>
   );

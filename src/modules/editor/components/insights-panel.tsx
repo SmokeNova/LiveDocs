@@ -78,7 +78,7 @@ function InsightsPanel({ hasContent }: { hasContent: boolean }) {
           <div
             style={fillWidth(targetPercentage)}
             className={cn(
-              "from-violet-sink to-violet-pale h-full w-(--fill) rounded-full bg-linear-to-r",
+              "from-signal-sink to-signal-pale h-full w-(--fill) rounded-full bg-linear-to-r",
             )}
           />
         </div>
@@ -97,14 +97,14 @@ function InsightsPanel({ hasContent }: { hasContent: boolean }) {
               href="#"
               className={cn(
                 "flex items-center gap-2 rounded-md p-1.5",
-                "hover:bg-violet/9 transition-colors duration-(--duration-instant)",
+                "hover:bg-signal/9 transition-colors duration-(--duration-instant)",
                 item.depth > 0 && "ml-4.5",
               )}
             >
               <span
                 className={cn(
                   "shrink-0 rounded-sm px-1 py-0.5 font-mono text-[9px] font-medium",
-                  item.depth === 0 ? "bg-violet/18 text-violet-tint" : "text-fog bg-white/5",
+                  item.depth === 0 ? "bg-signal/18 text-signal-tint" : "text-fog bg-white/5",
                 )}
               >
                 {item.tag}
@@ -138,7 +138,7 @@ function InsightsPanel({ hasContent }: { hasContent: boolean }) {
               className={cn(
                 "grid grid-cols-[22px_minmax(0,1fr)_34px] items-center gap-2.5",
                 isSelf
-                  ? "[--presence:var(--color-violet)]"
+                  ? "[--presence:var(--color-signal)]"
                   : PRESENCE_COLOR_CLASS[person.colorIndex],
               )}
             >
@@ -189,7 +189,7 @@ function InsightsPanel({ hasContent }: { hasContent: boolean }) {
                 <span className="text-meta text-fog block leading-normal">
                   <span className="text-mist font-medium">{entry.actor}</span>
                   {entry.action}
-                  {entry.target ? <span className="text-violet-bright">{entry.target}</span> : null}
+                  {entry.target ? <span className="text-signal-bright">{entry.target}</span> : null}
                 </span>
                 <span className="text-label text-ash mt-0.5 block">
                   {formatRelativeTime(entry.at, FIXTURE_NOW)}

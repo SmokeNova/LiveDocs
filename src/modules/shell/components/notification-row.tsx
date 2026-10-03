@@ -1,4 +1,11 @@
 import Link from "next/link";
+import {
+  AtSignIcon,
+  MessageSquareIcon,
+  UserPlusIcon,
+  CheckIcon,
+  type LucideIcon,
+} from "lucide-react";
 
 import { PresenceAvatar } from "@/modules/collaboration/components/presence-avatar";
 import { FIXTURE_NOW } from "@/modules/articles/data/articles";
@@ -7,29 +14,30 @@ import { cn } from "@/lib/utils";
 
 import type { NotificationKind, WorkspaceNotification } from "../types";
 
-/** Each kind carries a glyph as well as a colour — never colour alone. */
-const KIND_BADGE: Record<NotificationKind, { glyph: string; className: string; label: string }> = {
-  mention: {
-    glyph: "@",
-    label: "Mention",
-    className: "bg-violet/92 text-paper shadow-[0_0_0_2px_var(--color-obsidian)]",
-  },
-  comment: {
-    glyph: "”",
-    label: "Comment",
-    className: "bg-graphite-strong text-mist shadow-[0_0_0_2px_var(--color-obsidian)]",
-  },
-  invite: {
-    glyph: "+",
-    label: "Invite",
-    className: "bg-info/90 text-void shadow-[0_0_0_2px_var(--color-obsidian)]",
-  },
-  resolved: {
-    glyph: "✓",
-    label: "Resolved thread",
-    className: "bg-success/90 text-void shadow-[0_0_0_2px_var(--color-obsidian)]",
-  },
-};
+/** Each kind carries an icon and accessible label as well as a color. */
+const KIND_BADGE: Record<NotificationKind, { Icon: LucideIcon; className: string; label: string }> =
+  {
+    mention: {
+      Icon: AtSignIcon,
+      label: "Mention",
+      className: "bg-signal/92 text-void shadow-[0_0_0_2px_var(--color-obsidian)]",
+    },
+    comment: {
+      Icon: MessageSquareIcon,
+      label: "Comment",
+      className: "bg-graphite-strong text-mist shadow-[0_0_0_2px_var(--color-obsidian)]",
+    },
+    invite: {
+      Icon: UserPlusIcon,
+      label: "Invite",
+      className: "bg-info/90 text-void shadow-[0_0_0_2px_var(--color-obsidian)]",
+    },
+    resolved: {
+      Icon: CheckIcon,
+      label: "Resolved thread",
+      className: "bg-success/90 text-void shadow-[0_0_0_2px_var(--color-obsidian)]",
+    },
+  };
 
 function NotificationRow({ notification }: { notification: WorkspaceNotification }) {
   const badge = KIND_BADGE[notification.kind];
@@ -38,12 +46,10 @@ function NotificationRow({ notification }: { notification: WorkspaceNotification
     <Link
       href={`/articles/${notification.articleId}`}
       className={cn(
-        "border-graphite-soft grid grid-cols-[32px_minmax(0,1fr)_46px] items-start gap-x-3",
-        "border-b px-3.5 py-3 transition-colors duration-(--duration-instant)",
+        "border-graphite-soft grid grid-cols-[32px_minmax(0,1fr)_32px] items-start gap-x-3",
+        "border-b px-4 py-4 transition-colors duration-(--duration-fast) last:border-b-0 motion-reduce:transition-none",
         "hover:bg-white/[0.045]",
-        notification.read
-          ? "bg-transparent"
-          : "bg-violet/5 shadow-[inset_2px_0_0_0_var(--color-violet)]",
+        notification.read ? "bg-transparent" : "bg-white/2",
       )}
     >
       <span className="relative size-8">
@@ -55,23 +61,23 @@ function NotificationRow({ notification }: { notification: WorkspaceNotification
             badge.className,
           )}
         >
-          <span aria-hidden="true">{badge.glyph}</span>
+          <badge.Icon aria-hidden="true" className="size-2.5" strokeWidth={2} />
           <span className="sr-only">{badge.label}</span>
         </span>
       </span>
 
       <span className="min-w-0">
-        <span className="text-caption text-fog block">
+        <span className="text-ui text-fog block">
           <span className={cn("font-medium", notification.read ? "text-fog" : "text-bone")}>
             {notification.actor.name}
           </span>
           {notification.action}
-          <span className="text-violet-bright">{notification.articleTitle}</span>
+          <span className="text-mist font-medium">{notification.articleTitle}</span>
         </span>
         {notification.quote ? (
           <span
             className={cn(
-              "text-meta text-fog border-violet/38 mt-[7px] block truncate border-l-2 pl-2",
+              "text-caption text-ash border-graphite-strong mt-2 line-clamp-2 block border-l pl-2",
             )}
           >
             {notification.quote}
@@ -80,13 +86,13 @@ function NotificationRow({ notification }: { notification: WorkspaceNotification
       </span>
 
       <span className="flex flex-col items-end gap-[7px] pt-px">
-        <span className="text-label text-ash tabular-nums">
+        <span className="text-meta text-ash tabular-nums">
           {formatRelativeTimeShort(notification.createdAt, FIXTURE_NOW)}
         </span>
         {notification.read ? null : (
           <span
             aria-hidden="true"
-            className={cn("from-violet-glint to-violet-sink size-1.5 rounded-full bg-linear-to-b")}
+            className={cn("from-signal-glint to-signal-sink size-1.5 rounded-full bg-linear-to-b")}
           />
         )}
       </span>

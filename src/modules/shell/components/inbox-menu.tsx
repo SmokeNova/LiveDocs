@@ -38,16 +38,16 @@ function InboxMenu({ indicator = "count" }: InboxMenuProps) {
   return (
     <Popover>
       <PopoverTrigger
-        render={<Button variant="subtle" size="icon" className="relative" />}
+        render={<Button variant="subtle" size="icon" className="relative size-10" />}
         aria-label={unreadCount > 0 ? `Inbox, ${unreadCount} unread` : "Inbox"}
       >
         <BellIcon aria-hidden="true" />
         {unreadCount > 0 && indicator === "count" ? (
           <span
             className={cn(
-              "from-violet-glint to-violet-sink absolute top-px right-px grid h-[15px] min-w-[15px]",
+              "from-signal-glint to-signal-sink absolute top-0.5 right-0.5 grid h-4 min-w-4",
               "shadow-count place-items-center rounded-full bg-linear-to-b px-[3px]",
-              "text-paper font-strong text-[9px] leading-none tabular-nums",
+              "text-void text-micro leading-none font-medium tabular-nums",
             )}
           >
             {unreadCount}
@@ -56,33 +56,34 @@ function InboxMenu({ indicator = "count" }: InboxMenuProps) {
         {unreadCount > 0 && indicator === "dot" ? (
           <span
             aria-hidden="true"
-            className="bg-violet ring-carbon absolute top-1.5 right-1.5 size-1.5 rounded-full ring-1"
+            className="bg-signal ring-carbon absolute top-1.5 right-1.5 size-1.5 rounded-full ring-1"
           />
         ) : null}
       </PopoverTrigger>
 
-      <PopoverContent className="max-h-[520px] w-[400px] overflow-y-auto" sideOffset={8}>
+      <PopoverContent
+        className="max-h-[min(520px,var(--available-height))] w-[420px]"
+        sideOffset={10}
+      >
         <PopoverHeader>
           <PopoverTitle>Inbox</PopoverTitle>
           {unreadCount > 0 ? (
-            <span
-              className={cn(
-                "from-violet/34 to-violet/16 text-violet-tint grid h-[18px] min-w-[18px]",
-                "font-strong place-items-center rounded-full bg-linear-to-b px-1.5 text-[10px]",
-                "tabular-nums shadow-[inset_0_0_0_1px_--alpha(var(--color-violet)/42%)]",
-              )}
-            >
-              {unreadCount}
-            </span>
+            <span className="text-caption text-ash tabular-nums">{unreadCount} unread</span>
           ) : null}
           <span className="flex-1" />
-          <Button variant="subtle" size="sm" onClick={() => setReadAll(true)}>
+          <Button
+            variant="subtle"
+            size="sm"
+            className="h-8"
+            disabled={unreadCount === 0}
+            onClick={() => setReadAll(true)}
+          >
             Mark All Read
           </Button>
         </PopoverHeader>
 
         {notifications.length > 0 ? (
-          <div aria-live="polite">
+          <div aria-live="polite" className="min-h-0 overflow-y-auto">
             {notifications.map((notification) => (
               <NotificationRow key={notification.id} notification={notification} />
             ))}

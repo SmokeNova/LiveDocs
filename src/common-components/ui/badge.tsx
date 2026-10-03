@@ -17,8 +17,8 @@ const badgeVariants = cva(
         neutral: "text-fog bg-white/5 shadow-[inset_0_0_0_1px_var(--color-graphite)]",
         strong: "text-mist bg-white/5 shadow-[inset_0_0_0_1px_var(--color-graphite-strong)]",
         /** Reserved for `Owner` — the one role that earns brand colour. */
-        violet:
-          "text-violet-tint bg-violet/14 shadow-[inset_0_0_0_1px_--alpha(var(--color-violet)/34%)]",
+        accent:
+          "text-signal-tint bg-signal/8 shadow-[inset_0_0_0_1px_--alpha(var(--color-signal)/18%)]",
         success:
           "text-success bg-success/12 shadow-[inset_0_0_0_1px_--alpha(var(--color-success)/24%)]",
         danger:

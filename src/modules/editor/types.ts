@@ -33,7 +33,7 @@ export type OutlineItem = {
 export type Contribution = {
   person: Person;
   percentage: number;
-  /** Self is rendered in violet; collaborators keep their presence colour. */
+  /** Self is rendered in signal; collaborators keep their presence colour. */
   isSelf: boolean;
 };
 

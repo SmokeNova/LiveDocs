@@ -1,28 +1,32 @@
+import Image from "next/image";
+
 import { cn } from "@/lib/utils";
 
 type BrandMarkProps = {
   /** Renders the "LiveDocs" wordmark next to the glyph. */
   withWordmark?: boolean;
-  size?: "sm" | "md";
+  size?: "sm" | "md" | "auth";
   className?: string;
 };
 
 /**
- * The violet glyph is the brand mark. It is the one place a violet gradient
- * appears outside a primary action.
+ * The canonical supplied golden-layers logo, shared by every app surface.
  */
 function BrandMark({ withWordmark = false, size = "md", className }: BrandMarkProps) {
   return (
     <span className={cn("flex items-center gap-2", className)}>
-      <span
-        aria-hidden="true"
+      <Image
+        src="/brand/livedocs-logo.png"
+        alt={withWordmark ? "" : "LiveDocs"}
+        width={1272}
+        height={1237}
+        sizes={size === "auth" ? "112px" : "28px"}
+        preload={size === "auth"}
         className={cn(
-          "from-violet-glint to-violet-sink grid shrink-0 place-items-center rounded-md bg-linear-[140deg,var(--tw-gradient-stops)]",
-          size === "md" ? "shadow-brand size-5" : "size-[18px]",
+          "shrink-0 object-contain",
+          size === "auth" ? "size-28" : size === "md" ? "size-7" : "size-6",
         )}
-      >
-        <span className="bg-paper size-1.5 rounded-full" />
-      </span>
+      />
       {withWordmark ? <span className="text-body-sm text-paper font-medium">LiveDocs</span> : null}
     </span>
   );

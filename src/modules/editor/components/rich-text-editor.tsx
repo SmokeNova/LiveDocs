@@ -12,6 +12,7 @@ import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 
 import { Button } from "@/common-components/ui/button";
 import { cn } from "@/lib/utils";
+import { useAccount } from "@/modules/account/components/account-provider";
 
 import { BlankArticleHeader } from "./blank-article";
 import { EditorRail } from "./editor-rail";
@@ -61,6 +62,7 @@ function RichTextEditor({
   readOnly: boolean;
   showPresence: boolean;
 }) {
+  const account = useAccount();
   const { activeThreadId, focusThread, railOpen, setRailOpen, showResolved, threads } =
     useEditorRoom();
 
@@ -78,7 +80,7 @@ function RichTextEditor({
           "aria-multiline": "true",
           class: "livedocs-editor",
           role: "textbox",
-          spellcheck: "true",
+          spellcheck: String(account.spellcheck),
         },
         handleClick: (_view, _position, event) => {
           const target = event.target;
@@ -93,7 +95,7 @@ function RichTextEditor({
         },
       },
     },
-    [focusThread, initialContent, readOnly],
+    [focusThread, initialContent, readOnly, account.spellcheck],
   );
 
   React.useEffect(() => {
@@ -135,7 +137,12 @@ function RichTextEditor({
 
       <div className="relative flex min-h-0 flex-1">
         <div className="min-w-0 flex-1 overflow-y-auto">
-          <article className="mx-auto max-w-(--prose-measure) px-6 pt-16 pb-60 sm:px-12">
+          <article
+            className={cn(
+              "mx-auto px-6 pt-16 pb-60 sm:px-12",
+              account.editorWidth === "wide" ? "max-w-190" : "max-w-(--prose-measure)",
+            )}
+          >
             {hasContent ? (
               <SampleArticleHeader title={title} />
             ) : (

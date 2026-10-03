@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { FileTextIcon, SearchIcon } from "lucide-react";
+import { FileTextIcon, SearchIcon, PlusIcon, SettingsIcon, XIcon } from "lucide-react";
 
 import { Dialog, DialogOverlay, DialogPortal } from "@/common-components/ui/dialog";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
@@ -28,8 +28,15 @@ function CommandPalette() {
   const router = useRouter();
   const { paletteOpen, setPaletteOpen, notify } = useWorkspaceChrome();
   const [query, setQuery] = React.useState("");
+  const [activeIndex, setActiveIndex] = React.useState(0);
+  const listId = React.useId();
+  const listRef = React.useRef<HTMLDivElement>(null);
 
-  const close = React.useCallback(() => setPaletteOpen(false), [setPaletteOpen]);
+  const close = React.useCallback(() => {
+    setPaletteOpen(false);
+    setQuery("");
+    setActiveIndex(0);
+  }, [setPaletteOpen]);
 
   const rows = React.useMemo<CommandRow[]>(() => {
     const needle = query.trim().toLowerCase();
@@ -74,79 +81,132 @@ function CommandPalette() {
     return [...articles, ...actions];
   }, [close, query, notify, router]);
 
+  function handleKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
+    if (!rows.length) return;
+    let next = activeIndex;
+    if (event.key === "ArrowDown") next = (activeIndex + 1) % rows.length;
+    else if (event.key === "ArrowUp") next = (activeIndex - 1 + rows.length) % rows.length;
+    else if (event.key === "Enter") {
+      event.preventDefault();
+      rows[activeIndex]?.run();
+      return;
+    } else return;
+    event.preventDefault();
+    setActiveIndex(next);
+    listRef.current?.children[next]?.scrollIntoView({ block: "nearest" });
+  }
+
   return (
     <Dialog
       open={paletteOpen}
       onOpenChange={(open) => {
-        setPaletteOpen(open);
-        if (!open) setQuery("");
+        if (open) setPaletteOpen(true);
+        else close();
       }}
     >
       <DialogPortal>
-        <DialogOverlay className="bg-void/60" />
+        <DialogOverlay className="bg-void/75 motion-reduce:animate-none" />
         <DialogPrimitive.Popup
           aria-label="Search articles and commands"
+          finalFocus={() =>
+            document.querySelector<HTMLButtonElement>("[data-global-search-trigger]") ?? true
+          }
           className={cn(
-            "bg-obsidian border-graphite shadow-palette fixed top-[20vh] left-1/2 z-50",
-            "w-[560px] max-w-[calc(100vw-48px)] -translate-x-1/2 overflow-hidden",
-            "rounded-2xl border duration-(--duration-fast) ease-(--ease-out) outline-none",
-            "data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95",
-            "data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+            "fixed top-[min(16vh,160px)] left-1/2 z-50 flex w-[640px] max-w-[calc(100vw-32px)] -translate-x-1/2 flex-col gap-3 bg-transparent outline-none",
+            "data-open:animate-in data-open:fade-in-0 duration-(--duration-fast) ease-(--ease-out)",
+            "data-closed:animate-out data-closed:fade-out-0 motion-reduce:animate-none",
           )}
         >
-          <div
-            aria-hidden="true"
-            className="h-0.5 bg-[linear-gradient(90deg,transparent,--alpha(var(--color-violet-glint)/95%),transparent)]"
-          />
-
-          <div className="border-graphite flex h-12 items-center gap-2.5 border-b px-4">
-            <SearchIcon aria-hidden="true" className="text-violet-bright size-4 shrink-0" />
+          <div className="bg-obsidian border-signal/45 shadow-search focus-within:border-signal/75 focus-within:shadow-search-focus flex h-16 shrink-0 items-center gap-3 rounded-2xl border pr-3 pl-5 transition-[box-shadow,border-color] duration-(--duration-base) motion-reduce:transition-none">
+            <SearchIcon aria-hidden="true" className="text-signal-bright size-5 shrink-0" />
             <input
               autoFocus
               value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setActiveIndex(0);
+              }}
+              onKeyDown={handleKeyDown}
               placeholder="Search articles and commands…"
               spellCheck={false}
               autoComplete="off"
               aria-label="Search articles and commands"
-              className="text-body-sm text-mist placeholder:text-ash min-w-0 flex-1 bg-transparent outline-none"
+              role="combobox"
+              aria-autocomplete="list"
+              aria-expanded={true}
+              aria-controls={listId}
+              aria-activedescendant={rows.length ? `${listId}-${activeIndex}` : undefined}
+              className="text-body text-bone placeholder:text-ash min-w-0 flex-1 bg-transparent outline-none focus-visible:shadow-none"
             />
-            <Kbd>esc</Kbd>
+            <button
+              type="button"
+              onClick={close}
+              aria-label="Close search"
+              className="text-fog hover:text-paper grid size-10 shrink-0 cursor-pointer place-items-center rounded-lg transition-colors duration-(--duration-fast) hover:bg-white/5 motion-reduce:transition-none"
+            >
+              <XIcon aria-hidden="true" className="size-4" />
+            </button>
           </div>
 
-          <div className="max-h-[320px] overflow-y-auto p-1">
-            {rows.length > 0 ? (
-              rows.map((row) => (
-                <button
-                  key={row.id}
-                  type="button"
-                  onClick={row.run}
-                  className={cn(
-                    "flex h-[42px] w-full cursor-pointer items-center gap-2.5 rounded-lg px-2 text-left",
-                    "transition-[background,box-shadow] duration-(--duration-instant)",
-                    "hover:bg-violet/12 hover:shadow-[inset_0_0_0_1px_--alpha(var(--color-violet)/24%)]",
-                    "focus-visible:bg-violet/12",
-                  )}
-                >
-                  <span
-                    className={cn(
-                      "bg-violet/10 text-violet-bright grid size-6.5 shrink-0 place-items-center",
-                      "rounded-md shadow-[inset_0_0_0_1px_--alpha(var(--color-violet)/24%)]",
-                    )}
-                  >
-                    <FileTextIcon aria-hidden="true" className="size-3.5" />
-                  </span>
-                  <span className="text-caption text-mist min-w-0 flex-1 truncate">
-                    {row.label}
-                  </span>
-                  <span className="text-micro text-ash tracking-[0.05em] uppercase">
-                    {row.kind}
-                  </span>
-                </button>
-              ))
-            ) : (
-              <p className="text-caption text-ash p-6 text-center">No results</p>
-            )}
+          <div className="bg-obsidian bg-menu-sheen shadow-palette overflow-hidden rounded-2xl">
+            <div
+              id={listId}
+              ref={listRef}
+              role="listbox"
+              aria-label="Search results"
+              className="max-h-[min(400px,50dvh)] overflow-y-auto p-2"
+            >
+              {rows.length > 0 ? (
+                rows.map((row, index) => {
+                  const Icon =
+                    row.kind === "Article"
+                      ? FileTextIcon
+                      : row.id === "action-new"
+                        ? PlusIcon
+                        : SettingsIcon;
+                  return (
+                    <button
+                      key={row.id}
+                      id={`${listId}-${index}`}
+                      role="option"
+                      aria-selected={index === activeIndex}
+                      tabIndex={-1}
+                      type="button"
+                      onClick={row.run}
+                      onMouseMove={() => setActiveIndex(index)}
+                      className={cn(
+                        "flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-left",
+                        "transition-colors duration-(--duration-fast) motion-reduce:transition-none",
+                        "hover:bg-white/5 focus-visible:bg-white/5",
+                        index === activeIndex && "bg-white/6",
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          "text-fog grid size-8 shrink-0 place-items-center rounded-lg bg-white/4",
+                        )}
+                      >
+                        <Icon aria-hidden="true" className="size-4" />
+                      </span>
+                      <span className="text-ui text-bone min-w-0 flex-1 truncate">{row.label}</span>
+                      <span className="text-meta text-ash hidden sm:block">{row.kind}</span>
+                    </button>
+                  );
+                })
+              ) : (
+                <p role="status" className="text-ui text-fog p-8 text-center">
+                  No results. Try another article title or command.
+                </p>
+              )}
+            </div>
+            <div className="border-graphite-soft text-meta text-ash flex items-center justify-between gap-4 border-t px-5 py-3">
+              <span className="flex items-center gap-2">
+                <Kbd>↑ ↓</Kbd> Navigate <Kbd>↵</Kbd> Open
+              </span>
+              <span className="hidden items-center gap-2 sm:flex">
+                <Kbd>esc</Kbd> Close
+              </span>
+            </div>
           </div>
         </DialogPrimitive.Popup>
       </DialogPortal>

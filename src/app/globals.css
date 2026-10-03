@@ -10,7 +10,7 @@
    2. `:root`   -> tokens consumed as raw values only (layout sizes, motion
                    durations, alpha layers used inside other tokens).
    3. Alpha variants are expressed with Tailwind's opacity modifier
-      (`bg-violet/12`, `bg-white/4`) rather than hand-rolled rgba tokens.
+      (`bg-signal/12`, `bg-white/4`) rather than hand-rolled rgba tokens.
    4. `@layer base` holds the handful of global resets the design system
       genuinely needs. Nothing else may add global CSS.
    ========================================================================== */
@@ -23,51 +23,68 @@
    1. Theme tokens (generate utilities)
    ------------------------------------------------------------------------ */
 @theme {
-  /* -- Neutral ramp (Linear, canon) --------------------------------------- */
-  --color-void: #08090a; /* page canvas, editor writing surface */
-  --color-carbon: #0f1011; /* level 1: chrome, cards, rails */
-  --color-obsidian: #161718; /* level 2: menus, dialogs, popovers */
-  --color-graphite: #23252a; /* hairline borders, level 3 tint */
-  --color-smoke: #383b3f; /* stronger hairlines, hovered borders */
-  --color-ash: #62666d; /* disabled text, placeholders, metadata */
-  --color-fog: #8a8f98; /* tertiary text, icon fills */
-  --color-mist: #d0d6e0; /* body text, button labels */
-  --color-bone: #e5e5e6; /* near-white fills, high-contrast labels */
-  --color-paper: #ffffff; /* headings, max-contrast text */
+  /* -- Charcoal surfaces and clear, gently warm text ---------------------- */
+  --color-void: #070809; /* page canvas, editor writing surface */
+  --color-carbon: #0d0e10; /* level 1: chrome, cards, rails */
+  --color-obsidian: #15171a; /* level 2: menus, dialogs, popovers */
+  --color-graphite: #2b2e31; /* hairline borders, level 3 tint */
+  --color-smoke: #45494c; /* stronger hairlines, hovered borders */
+  --color-ash: #90948f; /* readable placeholders and secondary metadata */
+  --color-fog: #a7aba5; /* tertiary text, icon fills */
+  --color-mist: #d3d6d0; /* body text, button labels */
+  --color-bone: #eceee8; /* high-contrast labels */
+  --color-paper: #fafbf7; /* headings, max-contrast text */
 
-  /* Hairline used inside row borders where #23252a reads too strong. */
-  --color-graphite-soft: #1a1c1e;
-  --color-graphite-strong: #2b2e33;
+  /* Quieter row separators and stronger outlines on pills. */
+  --color-graphite-soft: #232629;
+  --color-graphite-strong: #373b3e;
 
-  /* -- Brand violet (Supahub Voltage Violet, the one import) --------------- */
-  --color-violet-deep: #5f259e;
-  --color-violet-pressed: #7629cb;
-  --color-violet: #862fe7; /* fills, rings, focus — never text on dark */
-  --color-violet-hover: #9548ea;
-  --color-violet-bright: #ad6df4; /* violet as text */
-  --color-violet-pale: #bd8ff0; /* violet as small text */
-  --color-violet-tint: #c39cf5; /* label on violet-tinted surfaces */
+  /* -- Signal yellow: warm, bright, with a restrained tonal gradient ------ */
+  --color-signal-deep: #b69d2d;
+  --color-signal-pressed: #d7bd37;
+  --color-signal: #f2d94e;
+  --color-signal-hover: #f6e16d;
+  --color-signal-bright: #f2d94e; /* links and active icons on dark */
+  --color-signal-pale: #f5e7a0;
+  --color-signal-tint: #efdf8c; /* quiet accent labels */
 
   /* Gradient stops for the primary action and brand marks. */
-  --color-violet-lift: #9b46ec;
-  --color-violet-sink: #7a27db;
-  --color-violet-glint: #a45ff0;
+  --color-signal-lift: #f5df65;
+  --color-signal-sink: #e5ca42;
+  --color-signal-glint: #f5df65;
+
+  /* Quiet washes and opaque, neutral sheens for workspace chrome. */
+  --background-image-surface-wash: linear-gradient(
+    115deg,
+    --alpha(var(--color-signal) / 4%),
+    transparent 55%
+  );
+  --background-image-header-sheen: linear-gradient(
+    180deg,
+    --alpha(var(--color-paper) / 5%),
+    transparent 85%
+  );
+  --background-image-menu-sheen: linear-gradient(
+    180deg,
+    --alpha(var(--color-paper) / 3%),
+    transparent 120px
+  );
 
   /* -- Semantic ----------------------------------------------------------- */
-  --color-success: #27a644;
+  --color-success: #62cc8d;
   --color-danger: #eb5757;
   --color-warning: #f59e0b;
   --color-info: #02b8cc;
 
-  /* -- Collaboration presence (deliberately violet-free) ------------------ */
+  /* -- Collaboration presence (deliberately signal-free) ------------------ */
   --color-collab-1: #02b8cc;
   --color-collab-2: #eb5757;
   --color-collab-3: #35d07f;
-  --color-collab-4: #f2b544;
+  --color-collab-4: #bb9cfa;
   --color-collab-5: #4d9bf5;
   --color-collab-6: #f2589f;
-  --color-collab-7: #a6d945;
-  --color-collab-8: #d9a066;
+  --color-collab-7: #75c9de;
+  --color-collab-8: #ef9c83;
 
   /* -- Type scale ---------------------------------------------------------
      Sizes carry their own line-height and tracking via Tailwind v4's paired
@@ -157,26 +174,25 @@
   --shadow-md: rgba(0, 0, 0, 0.2) 0 0 12px 0 inset;
   --shadow-xl: rgba(8, 9, 10, 0.6) 0 4px 32px 0;
 
-  /* Floating layers use neutral depth; only the palette keeps a faint bloom. */
+  /* Floating layers use neutral depth; search has the requested yellow light. */
   --shadow-menu: rgba(0, 0, 0, 0.5) 0 12px 32px -8px;
   --shadow-panel: rgba(0, 0, 0, 0.58) 0 16px 40px -10px;
-  --shadow-palette: rgba(0, 0, 0, 0.64) 0 24px 56px -12px, 0 0 36px -28px rgba(134, 47, 231, 0.35);
+  --shadow-palette: rgba(0, 0, 0, 0.64) 0 24px 56px -12px;
+  --shadow-header: 0 4px 16px -8px rgba(0, 0, 0, 0.6);
+  --shadow-search: 0 4px 28px -8px --alpha(var(--color-signal) / 28%);
+  --shadow-search-focus: 0 4px 32px -8px --alpha(var(--color-signal) / 40%);
 
-  /* The primary action's shadow stack — the one chrome element allowed one. */
-  --shadow-action:
-    inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 0 0 1px rgba(134, 47, 231, 0.42),
-    0 5px 14px -9px rgba(134, 47, 231, 0.48), 0 1px 2px rgba(0, 0, 0, 0.5);
-  --shadow-action-hover:
-    inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 0 0 1px rgba(134, 47, 231, 0.58),
-    0 7px 18px -11px rgba(134, 47, 231, 0.58), 0 1px 2px rgba(0, 0, 0, 0.5);
+  /* A quiet edge and neutral lift: the gradient, not a halo, carries yellow. */
+  --shadow-action: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 2px 5px rgba(0, 0, 0, 0.22);
+  --shadow-action-hover: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 3px 7px rgba(0, 0, 0, 0.28);
+  /* Auth-only feedback: the requested warm hover light stays beneath the action. */
+  --shadow-auth-action-hover:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 6px 24px -8px --alpha(var(--color-signal) / 35%);
   /* Selected nav pills, segmented tabs — the same idea at a lower volume. */
-  --shadow-selected: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 0 1px rgba(134, 47, 231, 0.32);
-  --shadow-accent-ghost: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 0 0 1px rgba(134, 47, 231, 0.2);
-  --shadow-accent-ghost-hover:
-    inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 0 0 1px rgba(134, 47, 231, 0.34);
-  --shadow-brand:
-    inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 0 0 1px rgba(134, 47, 231, 0.38),
-    0 0 10px -7px rgba(134, 47, 231, 0.5);
+  --shadow-selected: inset 0 0 0 1px --alpha(var(--color-signal) / 22%);
+  --shadow-accent-ghost: inset 0 1px 0 --alpha(var(--color-signal) / 5%);
+  --shadow-accent-ghost-hover: inset 0 1px 0 --alpha(var(--color-signal) / 8%);
+  --shadow-brand: inset 0 1px 0 rgba(255, 255, 255, 0.12);
   /* Count pills that sit on top of chrome and need to punch out of it. */
   --shadow-count: 0 0 0 2px var(--color-carbon);
 
@@ -222,10 +238,11 @@
   color-scheme: dark;
 
   /* Layout — consumed as `w-(--rail-width)`, `h-(--topbar-height)`, … */
-  --page-max-width: 1040px;
+  --page-max-width: 1280px;
   --prose-measure: 680px;
   --rail-width: 340px;
   --topbar-height: 48px;
+  --workspace-topbar-height: 64px;
   --toolbar-height: 44px;
 
   /* Motion — consumed as `duration-(--duration-fast)`. */
@@ -253,8 +270,8 @@
   --card-foreground: var(--color-mist);
   --popover: var(--color-obsidian);
   --popover-foreground: var(--color-mist);
-  --primary: var(--color-violet);
-  --primary-foreground: var(--color-paper);
+  --primary: var(--color-signal);
+  --primary-foreground: var(--color-void);
   --secondary: var(--color-graphite);
   --secondary-foreground: var(--color-mist);
   --muted: var(--layer-hover);
@@ -262,10 +279,10 @@
   --accent: var(--layer-active);
   --accent-foreground: var(--color-paper);
   --destructive: var(--color-danger);
-  --destructive-foreground: var(--color-paper);
+  --destructive-foreground: var(--color-void);
   --border: var(--color-graphite);
   --input: var(--border-hairline);
-  --ring: var(--color-violet);
+  --ring: var(--color-signal);
 }
 
 @theme inline {
@@ -307,16 +324,16 @@
   }
 
   ::selection {
-    background: --alpha(var(--color-violet) / 40%);
+    background: --alpha(var(--color-signal) / 24%);
   }
 
-  /* Focus is violet everywhere, with an inner void ring so the halo separates
+  /* Focus is signal everywhere, with an inner void ring so the halo separates
      from the element on any surface. Never remove it. */
   :focus-visible {
     outline: none;
     box-shadow:
       0 0 0 2px var(--color-void),
-      0 0 0 4px --alpha(var(--color-violet) / 40%);
+      0 0 0 4px --alpha(var(--color-signal) / 65%);
   }
 
   ::-webkit-scrollbar {
@@ -345,13 +362,13 @@
    4. Prose — the article body
    ------------------------------------------------------------------------
    Applied as `prose prose-livedocs`. The editor is the only place in the app
-   where text reaches #ffffff at body size.
+   where text reaches Paper at body size.
    ------------------------------------------------------------------------ */
 @utility prose-livedocs {
   --tw-prose-body: var(--color-mist);
   --tw-prose-headings: var(--color-paper);
   --tw-prose-lead: var(--color-bone);
-  --tw-prose-links: var(--color-violet-bright);
+  --tw-prose-links: var(--color-signal-bright);
   --tw-prose-bold: var(--color-paper);
   --tw-prose-counters: var(--color-ash);
   --tw-prose-bullets: var(--color-ash);
@@ -374,7 +391,7 @@
 /* Tiptap owns the editable DOM, so its generated elements are styled here. */
 .prose-livedocs .livedocs-editor {
   min-height: 20rem;
-  caret-color: var(--color-violet-bright);
+  caret-color: var(--color-signal-bright);
   outline: none;
 }
 
@@ -424,7 +441,7 @@
 }
 
 .prose-livedocs .livedocs-editor a {
-  text-decoration-color: color-mix(in srgb, var(--color-violet-bright) 35%, transparent);
+  text-decoration-color: color-mix(in srgb, var(--color-signal-bright) 35%, transparent);
   text-underline-offset: 2px;
 }
 
@@ -434,7 +451,7 @@
 }
 
 .prose-livedocs .livedocs-editor img.ProseMirror-selectednode {
-  outline: 2px solid color-mix(in srgb, var(--color-violet) 55%, transparent);
+  outline: 2px solid color-mix(in srgb, var(--color-signal) 55%, transparent);
   outline-offset: 3px;
 }
 
@@ -468,7 +485,7 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: color-mix(in srgb, var(--color-violet) 12%, transparent);
+  background: color-mix(in srgb, var(--color-signal) 12%, transparent);
   content: "";
 }
 
@@ -506,14 +523,14 @@
 }
 
 .prose-livedocs [data-comment-status="default"] {
-  border-bottom: 2px solid color-mix(in srgb, var(--color-violet) 50%, transparent);
-  background: color-mix(in srgb, var(--color-violet) 16%, transparent);
+  border-bottom: 2px solid color-mix(in srgb, var(--color-signal) 50%, transparent);
+  background: color-mix(in srgb, var(--color-signal) 16%, transparent);
 }
 
 .prose-livedocs [data-comment-status="default"]:hover,
 .prose-livedocs [data-comment-status="active"] {
-  border-bottom: 2px solid var(--color-violet);
-  background: color-mix(in srgb, var(--color-violet) 24%, transparent);
+  border-bottom: 2px solid var(--color-signal);
+  background: color-mix(in srgb, var(--color-signal) 24%, transparent);
 }
 
 .prose-livedocs [data-comment-status="resolved"] {

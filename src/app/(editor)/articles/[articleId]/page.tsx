@@ -4,11 +4,9 @@ import { notFound } from "next/navigation";
 import { EditorPage } from "@/modules/editor/components/editor-page";
 import { EditorRoomProvider } from "@/modules/editor/state/editor-room";
 import { WorkspaceChrome } from "@/modules/shell/components/workspace-chrome";
-import { ARTICLES, FEATURED_ARTICLE_ID, findArticle } from "@/modules/articles/data/articles";
-
-export function generateStaticParams() {
-  return ARTICLES.map((article) => ({ articleId: article.id }));
-}
+import { FEATURED_ARTICLE_ID, findArticle } from "@/modules/articles/data/articles";
+import { getAccount } from "@/modules/account/data/account";
+import { requireSession } from "@/server/auth/session";
 
 export async function generateMetadata({
   params,
@@ -19,6 +17,8 @@ export async function generateMetadata({
 
 export default async function Page({ params }: PageProps<"/articles/[articleId]">) {
   const { articleId } = await params;
+  await requireSession(`/articles/${articleId}`);
+  const account = await getAccount();
   const article = findArticle(articleId);
 
   if (!article) notFound();
@@ -32,7 +32,7 @@ export default async function Page({ params }: PageProps<"/articles/[articleId]"
   const readOnly = article.role === "Viewer";
 
   return (
-    <WorkspaceChrome>
+    <WorkspaceChrome account={account}>
       <EditorRoomProvider initialRailOpen={hasContent} seedThreads={hasContent ? undefined : []}>
         <EditorPage
           articleId={article.id}

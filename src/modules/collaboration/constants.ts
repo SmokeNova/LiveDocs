@@ -6,7 +6,7 @@ import type { PresenceColorIndex } from "./types";
  * class that assigns `--presence` — consumers then stay in Tailwind
  * (`bg-(--presence)`, `shadow-[0_0_0_2px_var(--presence)]`).
  *
- * The palette is deliberately violet-free: a collaborator's colour must never
+ * The palette is deliberately signal-free: a collaborator's colour must never
  * be mistaken for an action.
  */
 export const PRESENCE_COLOR_CLASS: Record<PresenceColorIndex, string> = {
