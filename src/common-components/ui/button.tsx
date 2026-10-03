@@ -15,7 +15,7 @@ const buttonVariants = cva(
     "inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap",
     "border border-transparent bg-clip-padding font-medium select-none",
     "transition-[background-color,border-color,box-shadow,color,filter]",
-    "duration-(--duration-fast) ease-(--ease-out)",
+    "duration-(--duration-fast) ease-(--ease-out) motion-reduce:transition-none",
     "disabled:pointer-events-none disabled:cursor-not-allowed",
     "[&_svg]:pointer-events-none [&_svg]:shrink-0",
   ],
@@ -51,9 +51,9 @@ const buttonVariants = cva(
       size: {
         xs: "text-meta h-6 rounded-md px-2 [&_svg:not([class*='size-'])]:size-3",
         sm: "text-meta h-7 rounded-md px-2.5 [&_svg:not([class*='size-'])]:size-3.5",
-        default: "text-caption h-8 rounded-md px-3 [&_svg:not([class*='size-'])]:size-3.5",
-        lg: "text-ui h-9 rounded-lg px-4 [&_svg:not([class*='size-'])]:size-3.5",
-        icon: "size-8 rounded-md [&_svg:not([class*='size-'])]:size-4",
+        default: "text-ui h-9 rounded-lg px-3 [&_svg:not([class*='size-'])]:size-3.5",
+        lg: "text-ui h-10 rounded-lg px-4 [&_svg:not([class*='size-'])]:size-4",
+        icon: "size-9 rounded-lg [&_svg:not([class*='size-'])]:size-4",
         "icon-sm": "size-7 rounded-md [&_svg:not([class*='size-'])]:size-3.5",
         "icon-xs": "size-6 rounded-md [&_svg:not([class*='size-'])]:size-3",
         /** 28×28 — the editor toolbar's one permitted sub-32px target. */

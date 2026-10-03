@@ -48,10 +48,10 @@ function ArticlesPage() {
 
   return (
     <>
-      <div className="mb-5.5 flex items-end justify-between gap-4">
+      <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-heading text-paper font-normal">Articles</h1>
-          <p className="text-caption text-ash mt-1.5">
+          <h1 className="text-heading-xl text-paper font-medium">Articles</h1>
+          <p className="text-ui text-fog mt-2">
             {articles.length} articles ·{" "}
             {liveCount > 0
               ? `${liveCount} with people editing right now`

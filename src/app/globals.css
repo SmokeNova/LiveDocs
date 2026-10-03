@@ -24,9 +24,9 @@
    ------------------------------------------------------------------------ */
 @theme {
   /* -- Charcoal surfaces and clear, gently warm text ---------------------- */
-  --color-void: #0c0d0e; /* page canvas, editor writing surface */
-  --color-carbon: #121416; /* level 1: chrome, cards, rails */
-  --color-obsidian: #1b1d20; /* level 2: menus, dialogs, popovers */
+  --color-void: #070809; /* page canvas, editor writing surface */
+  --color-carbon: #0d0e10; /* level 1: chrome, cards, rails */
+  --color-obsidian: #15171a; /* level 2: menus, dialogs, popovers */
   --color-graphite: #2b2e31; /* hairline borders, level 3 tint */
   --color-smoke: #45494c; /* stronger hairlines, hovered borders */
   --color-ash: #90948f; /* readable placeholders and secondary metadata */
@@ -53,11 +53,21 @@
   --color-signal-sink: #e5ca42;
   --color-signal-glint: #f5df65;
 
-  /* Small surface wash; confined to chrome and the article table header. */
+  /* Quiet washes and opaque, neutral sheens for workspace chrome. */
   --background-image-surface-wash: linear-gradient(
     115deg,
     --alpha(var(--color-signal) / 4%),
     transparent 55%
+  );
+  --background-image-header-sheen: linear-gradient(
+    180deg,
+    --alpha(var(--color-paper) / 5%),
+    transparent 85%
+  );
+  --background-image-menu-sheen: linear-gradient(
+    180deg,
+    --alpha(var(--color-paper) / 3%),
+    transparent 120px
   );
 
   /* -- Semantic ----------------------------------------------------------- */
@@ -164,10 +174,13 @@
   --shadow-md: rgba(0, 0, 0, 0.2) 0 0 12px 0 inset;
   --shadow-xl: rgba(8, 9, 10, 0.6) 0 4px 32px 0;
 
-  /* Floating layers use neutral depth. No colored bloom or neon glow. */
+  /* Floating layers use neutral depth; search has the requested yellow light. */
   --shadow-menu: rgba(0, 0, 0, 0.5) 0 12px 32px -8px;
   --shadow-panel: rgba(0, 0, 0, 0.58) 0 16px 40px -10px;
   --shadow-palette: rgba(0, 0, 0, 0.64) 0 24px 56px -12px;
+  --shadow-header: 0 4px 16px -8px rgba(0, 0, 0, 0.6);
+  --shadow-search: 0 4px 28px -8px --alpha(var(--color-signal) / 28%);
+  --shadow-search-focus: 0 4px 32px -8px --alpha(var(--color-signal) / 40%);
 
   /* A quiet edge and neutral lift: the gradient, not a halo, carries yellow. */
   --shadow-action: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 2px 5px rgba(0, 0, 0, 0.22);
@@ -225,10 +238,11 @@
   color-scheme: dark;
 
   /* Layout — consumed as `w-(--rail-width)`, `h-(--topbar-height)`, … */
-  --page-max-width: 1040px;
+  --page-max-width: 1280px;
   --prose-measure: 680px;
   --rail-width: 340px;
   --topbar-height: 48px;
+  --workspace-topbar-height: 64px;
   --toolbar-height: 44px;
 
   /* Motion — consumed as `duration-(--duration-fast)`. */

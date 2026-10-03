@@ -22,7 +22,7 @@
       "void": {
         "role": "neutral",
         "displayName": "Void",
-        "canonical": "#0c0d0e",
+        "canonical": "#070809",
         "tonalRamp": [
           "oklch(15% 0.0027 248.00)",
           "oklch(26% 0.0027 248.00)",
@@ -37,7 +37,7 @@
       "carbon": {
         "role": "neutral",
         "displayName": "Carbon",
-        "canonical": "#121416",
+        "canonical": "#0d0e10",
         "tonalRamp": [
           "oklch(15% 0.0051 248.10)",
           "oklch(26% 0.0051 248.10)",
@@ -52,7 +52,7 @@
       "obsidian": {
         "role": "neutral",
         "displayName": "Obsidian",
-        "canonical": "#1b1d20",
+        "canonical": "#15171a",
         "tonalRamp": [
           "oklch(15% 0.0065 258.36)",
           "oklch(26% 0.0065 258.36)",
@@ -568,6 +568,21 @@
         "purpose": "Quiet inset edge or neutral depth, per DESIGN.md Elevation & Depth."
       },
       {
+        "name": "header",
+        "value": "0 4px 16px -8px rgba(0, 0, 0, 0.6)",
+        "purpose": "Neutral lift beneath opaque sticky workspace chrome."
+      },
+      {
+        "name": "search",
+        "value": "0 4px 28px -8px --alpha(var(--color-signal) / 28%)",
+        "purpose": "User-requested yellow light beneath the disconnected search strip."
+      },
+      {
+        "name": "search-focus",
+        "value": "0 4px 32px -8px --alpha(var(--color-signal) / 40%)",
+        "purpose": "Focused search strip light, with reduced-motion-aware transition."
+      },
+      {
         "name": "action",
         "value": "inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 2px 5px rgba(0, 0, 0, 0.22)",
         "purpose": "Quiet inset edge or neutral depth, per DESIGN.md Elevation & Depth."
@@ -579,22 +594,22 @@
       },
       {
         "name": "auth-action-hover",
-        "value": "inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 6px 24px -8px color-mix(in srgb, var(--color-signal) 35%, transparent)",
-        "purpose": "User-requested warm hover light beneath auth primary actions only; shared workspace controls retain neutral shadows."
+        "value": "inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 6px 24px -8px --alpha(var(--color-signal) / 35%)",
+        "purpose": "Auth-only warm action hover feedback."
       },
       {
         "name": "selected",
-        "value": "inset 0 0 0 1px color-mix(in srgb, var(--color-signal) 22%, transparent)",
+        "value": "inset 0 0 0 1px --alpha(var(--color-signal) / 22%)",
         "purpose": "Quiet inset edge or neutral depth, per DESIGN.md Elevation & Depth."
       },
       {
         "name": "accent-ghost",
-        "value": "inset 0 1px 0 color-mix(in srgb, var(--color-signal) 5%, transparent)",
+        "value": "inset 0 1px 0 --alpha(var(--color-signal) / 5%)",
         "purpose": "Quiet inset edge or neutral depth, per DESIGN.md Elevation & Depth."
       },
       {
         "name": "accent-ghost-hover",
-        "value": "inset 0 1px 0 color-mix(in srgb, var(--color-signal) 8%, transparent)",
+        "value": "inset 0 1px 0 --alpha(var(--color-signal) / 8%)",
         "purpose": "Quiet inset edge or neutral depth, per DESIGN.md Elevation & Depth."
       },
       {
@@ -648,8 +663,25 @@
       {
         "name": "md",
         "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
       }
-    ]
+    ],
+    "workspace": {
+      "surfaceBrief": "surfaces/workspace.md",
+      "pageMaxWidth": "1280px",
+      "headerHeight": "64px",
+      "searchGap": "12px",
+      "searchWidth": "640px",
+      "sourceFiles": [
+        "../src/modules/articles/components/articles-table.tsx",
+        "../src/modules/shell/components/command-palette.tsx",
+        "../src/common-components/ui/dropdown-menu.tsx",
+        "../src/lib/utils.ts"
+      ]
+    }
   },
   "components": [
     {
@@ -658,7 +690,7 @@
       "refersTo": "button-primary",
       "description": "Existing LiveDocs button variant; preserve its role in the action hierarchy.",
       "html": "<button class=\"ds-btn-primary\">New Article</button>",
-      "css": ".ds-btn-primary{display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;white-space:nowrap;font-family:var(--font-sans,Inter,sans-serif);font-size:13px;font-weight:510;height:32px;padding:0 12px;border:1px solid transparent;border-radius:6px;transition:background-color 140ms,border-color 140ms,color 140ms,filter 140ms,box-shadow 140ms;background:linear-gradient(180deg,var(--color-signal-lift,#f5df65),var(--color-signal,#f2d94e) 55%,var(--color-signal-sink,#e5ca42));color:var(--color-void,#0c0d0e);border-color:rgba(242,217,78,.5);height:36px;padding:0 16px;border-radius:8px;font-size:14px;box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 2px 5px rgba(0,0,0,.22);}.ds-btn-primary:hover{filter:brightness(1.05);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 3px 7px rgba(0,0,0,.28);}.ds-btn-primary:focus-visible{outline:none;box-shadow:0 0 0 2px var(--color-void,#0c0d0e),0 0 0 4px rgba(242,217,78,.65)}.ds-btn-primary:active{filter:brightness(.95);}.ds-btn-primary:disabled{background:var(--color-graphite,#2b2e31);border-color:var(--color-graphite,#2b2e31);color:var(--color-ash,#90948f);box-shadow:none;pointer-events:none;}"
+      "css": ".ds-btn-primary{display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;white-space:nowrap;font-family:var(--font-sans,Inter,sans-serif);font-size:14px;font-weight:510;height:36px;padding:0 12px;border:1px solid transparent;border-radius:8px;transition:background-color 140ms,border-color 140ms,color 140ms,filter 140ms,box-shadow 140ms;background:linear-gradient(180deg,var(--color-signal-lift,#f5df65),var(--color-signal,#f2d94e) 55%,var(--color-signal-sink,#e5ca42));color:var(--color-void,#070809);border-color:rgba(242,217,78,.5);height:40px;padding:0 16px;border-radius:8px;font-size:14px;box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 2px 5px rgba(0,0,0,.22);}.ds-btn-primary:hover{filter:brightness(1.05);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 3px 7px rgba(0,0,0,.28);}.ds-btn-primary:focus-visible{outline:none;box-shadow:0 0 0 2px var(--color-void,#070809),0 0 0 4px rgba(242,217,78,.65)}.ds-btn-primary:active{filter:brightness(.95);}.ds-btn-primary:disabled{background:var(--color-graphite,#2b2e31);border-color:var(--color-graphite,#2b2e31);color:var(--color-ash,#90948f);box-shadow:none;pointer-events:none;}"
     },
     {
       "name": "Accent Ghost Button",
@@ -666,7 +698,7 @@
       "refersTo": "button-accent-ghost",
       "description": "Existing LiveDocs button variant; preserve its role in the action hierarchy.",
       "html": "<button class=\"ds-btn-accent-ghost\">Share</button>",
-      "css": ".ds-btn-accent-ghost{display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;white-space:nowrap;font-family:var(--font-sans,Inter,sans-serif);font-size:13px;font-weight:510;height:32px;padding:0 12px;border:1px solid transparent;border-radius:6px;transition:background-color 140ms,border-color 140ms,color 140ms,filter 140ms,box-shadow 140ms;background:linear-gradient(180deg,rgba(242,217,78,.1),rgba(242,217,78,.05));color:var(--color-signal-tint,#efdf8c);border-color:rgba(242,217,78,.24);box-shadow:inset 0 1px 0 rgba(242,217,78,.05);}.ds-btn-accent-ghost:hover{border-color:rgba(242,217,78,.4);color:var(--color-signal-pale,#f5e7a0);box-shadow:inset 0 1px 0 rgba(242,217,78,.08);}.ds-btn-accent-ghost:focus-visible{outline:none;box-shadow:0 0 0 2px var(--color-void,#0c0d0e),0 0 0 4px rgba(242,217,78,.65)}"
+      "css": ".ds-btn-accent-ghost{display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;white-space:nowrap;font-family:var(--font-sans,Inter,sans-serif);font-size:14px;font-weight:510;height:36px;padding:0 12px;border:1px solid transparent;border-radius:8px;transition:background-color 140ms,border-color 140ms,color 140ms,filter 140ms,box-shadow 140ms;background:linear-gradient(180deg,rgba(242,217,78,.1),rgba(242,217,78,.05));color:var(--color-signal-tint,#efdf8c);border-color:rgba(242,217,78,.24);box-shadow:inset 0 1px 0 rgba(242,217,78,.05);}.ds-btn-accent-ghost:hover{border-color:rgba(242,217,78,.4);color:var(--color-signal-pale,#f5e7a0);box-shadow:inset 0 1px 0 rgba(242,217,78,.08);}.ds-btn-accent-ghost:focus-visible{outline:none;box-shadow:0 0 0 2px var(--color-void,#070809),0 0 0 4px rgba(242,217,78,.65)}"
     },
     {
       "name": "Outline Button",
@@ -674,35 +706,35 @@
       "refersTo": "button-outline",
       "description": "Existing LiveDocs button variant; preserve its role in the action hierarchy.",
       "html": "<button class=\"ds-btn-outline\">Cancel</button>",
-      "css": ".ds-btn-outline{display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;white-space:nowrap;font-family:var(--font-sans,Inter,sans-serif);font-size:13px;font-weight:510;height:32px;padding:0 12px;border:1px solid transparent;border-radius:6px;transition:background-color 140ms,border-color 140ms,color 140ms,filter 140ms,box-shadow 140ms;background:transparent;color:var(--color-mist,#d3d6d0);border-color:var(--color-graphite,#2b2e31);}.ds-btn-outline:hover{background:rgba(255,255,255,.04);border-color:var(--color-smoke,#45494c);}.ds-btn-outline:focus-visible{outline:none;box-shadow:0 0 0 2px var(--color-void,#0c0d0e),0 0 0 4px rgba(242,217,78,.65)}"
+      "css": ".ds-btn-outline{display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;white-space:nowrap;font-family:var(--font-sans,Inter,sans-serif);font-size:14px;font-weight:510;height:36px;padding:0 12px;border:1px solid transparent;border-radius:8px;transition:background-color 140ms,border-color 140ms,color 140ms,filter 140ms,box-shadow 140ms;background:transparent;color:var(--color-mist,#d3d6d0);border-color:var(--color-graphite,#2b2e31);}.ds-btn-outline:hover{background:rgba(255,255,255,.04);border-color:var(--color-smoke,#45494c);}.ds-btn-outline:focus-visible{outline:none;box-shadow:0 0 0 2px var(--color-void,#070809),0 0 0 4px rgba(242,217,78,.65)}"
     },
     {
       "name": "Subtle Button",
       "kind": "button",
       "description": "Existing LiveDocs button variant; preserve its role in the action hierarchy.",
       "html": "<button class=\"ds-btn-subtle\">Mark All Read</button>",
-      "css": ".ds-btn-subtle{display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;white-space:nowrap;font-family:var(--font-sans,Inter,sans-serif);font-size:13px;font-weight:510;height:32px;padding:0 12px;border:1px solid transparent;border-radius:6px;transition:background-color 140ms,border-color 140ms,color 140ms,filter 140ms,box-shadow 140ms;background:transparent;color:var(--color-fog,#a7aba5);}.ds-btn-subtle:hover{background:rgba(255,255,255,.04);color:var(--color-mist,#d3d6d0);}.ds-btn-subtle:focus-visible{outline:none;box-shadow:0 0 0 2px var(--color-void,#0c0d0e),0 0 0 4px rgba(242,217,78,.65)}"
+      "css": ".ds-btn-subtle{display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;white-space:nowrap;font-family:var(--font-sans,Inter,sans-serif);font-size:14px;font-weight:510;height:36px;padding:0 12px;border:1px solid transparent;border-radius:8px;transition:background-color 140ms,border-color 140ms,color 140ms,filter 140ms,box-shadow 140ms;background:transparent;color:var(--color-fog,#a7aba5);}.ds-btn-subtle:hover{background:rgba(255,255,255,.04);color:var(--color-mist,#d3d6d0);}.ds-btn-subtle:focus-visible{outline:none;box-shadow:0 0 0 2px var(--color-void,#070809),0 0 0 4px rgba(242,217,78,.65)}"
     },
     {
       "name": "Destructive Button",
       "kind": "button",
       "description": "Existing LiveDocs button variant; preserve its role in the action hierarchy.",
       "html": "<button class=\"ds-btn-destructive\">Delete</button>",
-      "css": ".ds-btn-destructive{display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;white-space:nowrap;font-family:var(--font-sans,Inter,sans-serif);font-size:13px;font-weight:510;height:32px;padding:0 12px;border:1px solid transparent;border-radius:6px;transition:background-color 140ms,border-color 140ms,color 140ms,filter 140ms,box-shadow 140ms;background:var(--color-danger,#eb5757);color:var(--color-void,#0c0d0e);}.ds-btn-destructive:hover{filter:brightness(1.1);}.ds-btn-destructive:focus-visible{outline:none;box-shadow:0 0 0 2px var(--color-void,#0c0d0e),0 0 0 4px rgba(242,217,78,.65)}.ds-btn-destructive:active{filter:brightness(.95);}"
+      "css": ".ds-btn-destructive{display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;white-space:nowrap;font-family:var(--font-sans,Inter,sans-serif);font-size:14px;font-weight:510;height:36px;padding:0 12px;border:1px solid transparent;border-radius:8px;transition:background-color 140ms,border-color 140ms,color 140ms,filter 140ms,box-shadow 140ms;background:var(--color-danger,#eb5757);color:var(--color-void,#070809);}.ds-btn-destructive:hover{filter:brightness(1.1);}.ds-btn-destructive:focus-visible{outline:none;box-shadow:0 0 0 2px var(--color-void,#070809),0 0 0 4px rgba(242,217,78,.65)}.ds-btn-destructive:active{filter:brightness(.95);}"
     },
     {
       "name": "Destructive Outline Button",
       "kind": "button",
       "description": "Existing LiveDocs button variant; preserve its role in the action hierarchy.",
       "html": "<button class=\"ds-btn-destructive-outline\">Delete article</button>",
-      "css": ".ds-btn-destructive-outline{display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;white-space:nowrap;font-family:var(--font-sans,Inter,sans-serif);font-size:13px;font-weight:510;height:32px;padding:0 12px;border:1px solid transparent;border-radius:6px;transition:background-color 140ms,border-color 140ms,color 140ms,filter 140ms,box-shadow 140ms;background:transparent;color:var(--color-danger,#eb5757);border-color:rgba(235,87,87,.4);}.ds-btn-destructive-outline:hover{background:rgba(235,87,87,.12);}.ds-btn-destructive-outline:focus-visible{outline:none;box-shadow:0 0 0 2px var(--color-void,#0c0d0e),0 0 0 4px rgba(242,217,78,.65)}"
+      "css": ".ds-btn-destructive-outline{display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;white-space:nowrap;font-family:var(--font-sans,Inter,sans-serif);font-size:14px;font-weight:510;height:36px;padding:0 12px;border:1px solid transparent;border-radius:8px;transition:background-color 140ms,border-color 140ms,color 140ms,filter 140ms,box-shadow 140ms;background:transparent;color:var(--color-danger,#eb5757);border-color:rgba(235,87,87,.4);}.ds-btn-destructive-outline:hover{background:rgba(235,87,87,.12);}.ds-btn-destructive-outline:focus-visible{outline:none;box-shadow:0 0 0 2px var(--color-void,#070809),0 0 0 4px rgba(242,217,78,.65)}"
     },
     {
       "name": "Link Button",
       "kind": "button",
       "description": "Existing LiveDocs button variant; preserve its role in the action hierarchy.",
       "html": "<button class=\"ds-btn-link\">Open article</button>",
-      "css": ".ds-btn-link{display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;white-space:nowrap;font-family:var(--font-sans,Inter,sans-serif);font-size:13px;font-weight:510;height:32px;padding:0 12px;border:1px solid transparent;border-radius:6px;transition:background-color 140ms,border-color 140ms,color 140ms,filter 140ms,box-shadow 140ms;background:transparent;color:var(--color-signal-bright,#f2d94e);text-underline-offset:2px;}.ds-btn-link:hover{text-decoration:underline;}.ds-btn-link:focus-visible{outline:none;box-shadow:0 0 0 2px var(--color-void,#0c0d0e),0 0 0 4px rgba(242,217,78,.65)}"
+      "css": ".ds-btn-link{display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;white-space:nowrap;font-family:var(--font-sans,Inter,sans-serif);font-size:14px;font-weight:510;height:36px;padding:0 12px;border:1px solid transparent;border-radius:8px;transition:background-color 140ms,border-color 140ms,color 140ms,filter 140ms,box-shadow 140ms;background:transparent;color:var(--color-signal-bright,#f2d94e);text-underline-offset:2px;}.ds-btn-link:hover{text-decoration:underline;}.ds-btn-link:focus-visible{outline:none;box-shadow:0 0 0 2px var(--color-void,#070809),0 0 0 4px rgba(242,217,78,.65)}"
     },
     {
       "name": "Form Input",
@@ -710,20 +742,20 @@
       "refersTo": "input",
       "description": "Quiet 40px form field with a readable placeholder and local focus ring.",
       "html": "<input class=\"ds-input\" aria-label=\"Invite by email\" placeholder=\"Email address\" type=\"email\">",
-      "css": ".ds-input{height:40px;width:240px;padding:0 12px;border:1px solid rgba(255,255,255,.08);border-radius:6px;background:rgba(255,255,255,.02);color:var(--color-mist,#d3d6d0);font:400 14px/1.5 var(--font-sans,Inter,sans-serif);transition:border-color 140ms,box-shadow 140ms;}.ds-input::placeholder{color:var(--color-ash,#90948f)}.ds-input:hover{border-color:var(--color-smoke,#45494c)}.ds-input:focus-visible{outline:none;border-color:var(--color-signal,#f2d94e);box-shadow:0 0 0 3px rgba(242,217,78,.16)}"
+      "css": ".ds-input{height:40px;width:240px;padding:0 12px;border:1px solid var(--color-graphite,#2b2e31);border-radius:8px;background:rgba(255,255,255,.02);color:var(--color-mist,#d3d6d0);font:400 14px/1.5 var(--font-sans,Inter,sans-serif);transition:border-color 140ms,box-shadow 140ms;}.ds-input::placeholder{color:var(--color-ash,#90948f)}.ds-input:hover{border-color:var(--color-smoke,#45494c)}.ds-input:focus-visible{outline:none;border-color:var(--color-signal,#f2d94e);box-shadow:0 0 0 3px rgba(242,217,78,.16)}"
     },
     {
       "name": "Workspace Navigation",
       "kind": "nav",
-      "description": "Selected navigation uses a small tonal wash and an inset edge.",
+      "description": "Selected navigation uses Tint text on a neutral fill.",
       "html": "<nav class=\"ds-nav\" aria-label=\"Primary\"><a href=\"#\" aria-current=\"page\">Articles</a><a href=\"#\">Settings</a></nav>",
-      "css": ".ds-nav{display:flex;gap:4px;font:510 13px/1.5 var(--font-sans,Inter,sans-serif)}.ds-nav a{display:inline-flex;padding:6px 10px;border-radius:8px;color:var(--color-fog,#a7aba5);text-decoration:none;transition:color 140ms,background-color 140ms}.ds-nav a:hover{background:rgba(255,255,255,.05);color:var(--color-mist,#d3d6d0)}.ds-nav a[aria-current=\"page\"]{color:var(--color-signal-tint,#efdf8c);background:linear-gradient(180deg,rgba(242,217,78,.12),rgba(242,217,78,.05));box-shadow:inset 0 0 0 1px rgba(242,217,78,.22)}.ds-nav a:focus-visible{outline:none;box-shadow:0 0 0 2px var(--color-void,#0c0d0e),0 0 0 4px rgba(242,217,78,.65)}"
+      "css": ".ds-nav{display:flex;gap:4px;font:510 14px/1.5 var(--font-sans,Inter,sans-serif)}.ds-nav a{display:inline-flex;height:40px;align-items:center;padding:0 12px;border-radius:8px;color:var(--color-fog,#a7aba5);text-decoration:none;transition:color 140ms,background-color 140ms}.ds-nav a:hover{background:rgba(255,255,255,.05);color:var(--color-mist,#d3d6d0)}.ds-nav a[aria-current=\"page\"]{color:var(--color-signal-tint,#efdf8c);background:rgba(255,255,255,.05)}.ds-nav a:focus-visible{outline:none;box-shadow:0 0 0 2px var(--color-void,#070809),0 0 0 4px rgba(242,217,78,.65)}"
     },
     {
       "name": "Owner Badge",
       "kind": "chip",
       "refersTo": "badge-owner",
-      "description": "The only role with a brand tint; the label spells out access.",
+      "description": "Reusable accent role badge; article-table badges now use the neutral variant.",
       "html": "<span class=\"ds-owner\">Owner</span>",
       "css": ".ds-owner{display:inline-flex;align-items:center;height:20px;padding:0 6px;border-radius:4px;background:rgba(242,217,78,.08);color:var(--color-signal-tint,#efdf8c);box-shadow:inset 0 0 0 1px rgba(242,217,78,.18);font:510 12px/1.4 var(--font-sans,Inter,sans-serif)}"
     },
@@ -733,12 +765,12 @@
       "refersTo": "card",
       "description": "Carbon card defined by a hairline, with no decorative glow.",
       "html": "<section class=\"ds-card\"><p>Articles</p><span>Your writing workspace</span></section>",
-      "css": ".ds-card{padding:24px;border-radius:12px;background:var(--color-carbon,#121416);color:var(--color-mist,#d3d6d0);box-shadow:inset 0 0 0 1px var(--color-graphite,#2b2e31);font:400 14px/1.5 var(--font-sans,Inter,sans-serif)}.ds-card p{margin:0 0 8px;color:var(--color-paper,#fafbf7);font-size:24px;font-weight:400}.ds-card span{color:var(--color-ash,#90948f);font-size:12px}"
+      "css": ".ds-card{padding:24px;border-radius:12px;background:var(--color-carbon,#0d0e10);color:var(--color-mist,#d3d6d0);box-shadow:inset 0 0 0 1px var(--color-graphite,#2b2e31);font:400 14px/1.5 var(--font-sans,Inter,sans-serif)}.ds-card p{margin:0 0 8px;color:var(--color-paper,#fafbf7);font-size:24px;font-weight:400}.ds-card span{color:var(--color-ash,#90948f);font-size:12px}"
     }
   ],
   "narrative": {
     "northStar": "Quiet workspace, clear signal",
-    "overview": "LiveDocs is a collaborative article workspace. Its visual identity focuses attention on writing\nand the people writing together: charcoal surfaces, clear Inter typography, precise hairlines,\nand warm Signal Yellow for actions and selected states. The bright yellow is a useful guide\nthrough dense controls; the document stays visually dominant.\n\nThis is a refinement of the existing app, dated **3 October 2026**, preserving its top navigation,\narticle table, editor, comments, inbox, sharing dialog and Insights rail. Primary buttons carry a\nsmall tonal gradient. Occasional local background washes add warmth to chrome without a luminous\nor shiny finish. Modest corners and the existing compact spacing keep the product recognizable.",
+    "overview": "LiveDocs preserves its Inter and Signal Yellow identity on deeper black surfaces. The workspace has an opaque glossy header, a wider article table with neutral sorting cues, and a glowing global-search strip separated from its results by 12px. Auth keeps its centered canonical logo and local hover light. Article, inbox and collaboration data remain demonstration fixtures.",
     "keyCharacteristics": [
       "Dark charcoal canvas with gently warm, readable neutral text.",
       "Restrained Signal Yellow actions and selections, with dark labels on filled controls.",
@@ -769,7 +801,7 @@
       },
       {
         "name": "The Border First Rule",
-        "body": "Use a surface step and hairline to establish structure before adding a shadow. Colored halos are not part of the revised identity.",
+        "body": "Use a surface step and hairline to establish structure before adding a shadow. Yellow light is confined to the user-requested global-search strip and auth action hover feedback.",
         "section": "elevation"
       }
     ],
@@ -784,7 +816,7 @@
       "Do implement visual styles through Tailwind v4 tokens in the single global stylesheet."
     ],
     "donts": [
-      "Don't restore purple action tokens, neon halos or shiny gradients. The user-requested auth hover light is a local exception; workspace controls retain neutral depth.",
+      "Don't restore purple action tokens, neon halos or shiny gradients. The user-requested auth hover light and global-search strip glow are local exceptions; other controls retain neutral depth.",
       "Don't spread gradient washes across the page or use gradient display text.",
       "Don't use white labels on yellow filled actions or recolor remote collaborators yellow.",
       "Don't introduce italic display type, unrelated decorative fonts or oversized rounded cards.",

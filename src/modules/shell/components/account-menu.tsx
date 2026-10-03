@@ -45,36 +45,36 @@ function AccountMenu() {
       <DropdownMenuTrigger
         aria-label="Account"
         className={cn(
-          "grid size-8 shrink-0 cursor-pointer place-items-center rounded-full",
-          "transition-colors duration-(--duration-fast) hover:bg-white/6",
+          "grid size-10 shrink-0 cursor-pointer place-items-center rounded-full",
+          "transition-colors duration-(--duration-fast) hover:bg-white/6 motion-reduce:transition-none",
         )}
       >
         <span
           className={cn(
-            "bg-signal/8 text-signal-tint border-signal/24 grid size-6.5 place-items-center",
+            "bg-signal/8 text-signal-tint border-signal/24 grid size-8 place-items-center",
             "rounded-full border",
-            "text-micro font-strong",
+            "text-meta font-medium",
           )}
         >
           {toInitials(account.name)}
         </span>
       </DropdownMenuTrigger>
 
-      <DropdownMenuContent align="end" className="w-[232px]" sideOffset={8}>
-        <div className="flex items-center gap-2.5 px-2 pt-2.5 pb-3">
+      <DropdownMenuContent align="end" className="w-[272px]" sideOffset={8}>
+        <div className="flex items-center gap-3 px-3 pt-3 pb-4">
           <span
             className={cn(
-              "bg-signal/8 text-signal-tint border-signal/24 grid size-8 shrink-0 place-items-center",
-              "font-strong rounded-full border text-[11px]",
+              "bg-signal/8 text-signal-tint border-signal/24 grid size-10 shrink-0 place-items-center",
+              "text-caption rounded-full border font-medium",
             )}
           >
             {toInitials(account.name)}
           </span>
           <span className="min-w-0">
-            <span className="text-caption text-bone block truncate font-medium">
+            <span className="text-body-sm text-bone block truncate font-medium">
               {account.name}
             </span>
-            <span className="text-meta text-ash block truncate">{account.email}</span>
+            <span className="text-caption text-ash block truncate">{account.email}</span>
           </span>
         </div>
 

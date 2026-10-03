@@ -11,12 +11,12 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       <AppTopBar />
       <main
         id="main-content"
-        className="mx-auto w-full max-w-(--page-max-width) flex-1 scroll-mt-16 px-6 pt-10 pb-24"
+        className="mx-auto w-full max-w-(--page-max-width) flex-1 scroll-mt-20 px-4 pt-8 pb-24 sm:px-8 sm:pt-10"
       >
-        <p className="text-meta text-ash mb-5">
+        {children}
+        <p className="text-meta text-ash mt-6">
           Workspace preview · Articles, sharing and collaboration still use demo data.
         </p>
-        {children}
       </main>
     </WorkspaceChrome>
   );

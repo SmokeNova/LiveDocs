@@ -24,29 +24,36 @@ function SortableHeader({
   active,
   direction,
   onClick,
+  className,
 }: {
   label: string;
   active: boolean;
   direction: "ascending" | "descending";
   onClick: () => void;
+  className?: string;
 }) {
   return (
-    <th scope="col" aria-sort={active ? direction : undefined} className="group/sort p-0 text-left">
+    <th
+      scope="col"
+      aria-sort={active ? direction : undefined}
+      className={cn("group/sort p-0 text-left", className)}
+    >
       <button
         type="button"
         onClick={onClick}
         aria-label={`Sort by ${label}`}
         className={cn(
-          "text-caption flex h-12 w-full cursor-pointer items-center gap-1.5 px-4",
+          "text-caption flex h-12 w-full cursor-pointer items-center gap-2 px-5",
           "font-medium transition-[background-color,color] duration-(--duration-fast)",
-          active ? "text-bone bg-signal/8" : "text-fog hover:text-mist hover:bg-white/3",
+          "hover:bg-white/3 motion-reduce:transition-none",
+          active ? "text-bone" : "text-fog hover:text-mist",
         )}
       >
         {label}
         <ArrowDownIcon
           aria-hidden="true"
           className={cn(
-            "size-3 transition-opacity duration-(--duration-fast)",
+            "size-3.5 transition-opacity duration-(--duration-fast) motion-reduce:transition-none",
             active
               ? "text-signal-bright opacity-100"
               : "opacity-0 group-focus-within/sort:opacity-60 group-hover/sort:opacity-60",
@@ -73,22 +80,10 @@ function ArticlesTable({
 
   return (
     <Surface className="overflow-hidden">
-      <div
-        role="region"
-        aria-label="Articles table"
-        tabIndex={0}
-        className="overflow-x-auto outline-none"
-      >
-        <table className="w-full min-w-[720px] table-fixed border-collapse">
+      <div role="region" aria-label="Articles table" className="overflow-x-auto">
+        <table className="w-full table-fixed border-collapse">
           <caption className="sr-only">Articles in the current filter</caption>
-          <colgroup>
-            <col />
-            <col className="w-28" />
-            <col className="w-26" />
-            <col className="w-29" />
-            <col className="w-13" />
-          </colgroup>
-          <thead className="bg-surface-wash border-graphite border-b bg-white/2">
+          <thead className="border-graphite border-b bg-white/2">
             <tr>
               <SortableHeader
                 label="Article"
@@ -98,23 +93,24 @@ function ArticlesTable({
               />
               <th
                 scope="col"
-                className="text-caption text-fog px-4 text-left align-middle font-medium"
+                className="text-caption text-fog hidden w-36 px-5 text-left align-middle font-medium md:table-cell"
               >
                 People
               </th>
               <th
                 scope="col"
-                className="text-caption text-fog px-4 text-left align-middle font-medium"
+                className="text-caption text-fog hidden w-28 px-5 text-left align-middle font-medium sm:table-cell"
               >
                 Access
               </th>
               <SortableHeader
                 label="Updated"
+                className="hidden w-36 lg:table-cell"
                 active={sort === "updated"}
                 direction="descending"
                 onClick={() => onSortChange("updated")}
               />
-              <th scope="col" className="relative">
+              <th scope="col" className="relative w-16">
                 <span className="sr-only">Actions</span>
               </th>
             </tr>
@@ -132,23 +128,21 @@ function ArticlesTable({
                   />
                 ))}
               </tbody>
-              <tfoot>
-                <tr>
-                  <td colSpan={5} className="bg-white/[0.015] px-4 py-2.5">
-                    <div className="flex items-center justify-between gap-4">
-                      <span className="text-label text-ash tabular-nums">{countLabel}</span>
-                      <span className="text-label text-ash flex items-center gap-1.5">
-                        Jump to any article with
-                        <Kbd className="text-[10px]">⌘&nbsp;K</Kbd>
-                      </span>
-                    </div>
-                  </td>
-                </tr>
-              </tfoot>
             </>
           ) : null}
         </table>
       </div>
+
+      {articles.length > 0 ? (
+        <div className="border-graphite-soft text-caption text-ash flex items-center justify-between gap-4 border-t px-5 py-3">
+          <span className="tabular-nums" aria-live="polite">
+            {countLabel}
+          </span>
+          <span className="hidden items-center gap-2 sm:flex">
+            Jump to any article <Kbd>Ctrl / ⌘ K</Kbd>
+          </span>
+        </div>
+      ) : null}
 
       {articles.length === 0 ? (
         <EmptyState

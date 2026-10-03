@@ -267,9 +267,10 @@ revised on 3 October 2026; the existing layout and functionality are preserved.
   Filled yellow controls use `text-void`, never white labels.
 - Yellow text uses `signal-bright`, `signal-tint` or `signal-pale` on dark surfaces.
 - One primary yellow action per view. Other actions use `accent-ghost`, `outline` or `subtle`.
-- Tonal gradients are small and matte: filled controls, selected states and a 4% chrome wash.
-  Login/sign-up primary actions have a requested soft warm hover shadow beneath the control;
-  workspace controls retain their neutral shadows. No large ambient gradients or gradient text.
+- Tonal gradients stay local: filled controls, selected states and neutral chrome sheens.
+  The opaque workspace header uses deeper Carbon beneath a neutral glossy sheen. The global
+  search strip has the requested yellow glow; auth actions retain their warm hover shadow.
+  Other controls use neutral depth. No large ambient gradients or gradient text.
 - **Presence colours are yellow-free** and never fill a button. Collaborator carets, selections
   and live avatar rings use their stable presence colour and a visible name.
 - Presence colour is set through a static class that assigns `--presence`
@@ -294,7 +295,9 @@ The canonical logo is the user-supplied golden-layers PNG at `public/brand/lived
 rendered through `common-components/brand/brand-mark.tsx` in auth, workspace and editor chrome.
 The browser favicon is derived from the same asset; provenance is in `public/brand/README.md`.
 Login and sign-up center a larger mark directly above their headings and use 48px controls with
-16px input text. These local auth refinements do not change shared control defaults.
+16px input text. Shared controls now use 36px default buttons, 40px large buttons and 8px input corners; compact
+editor toolbar sizes remain available. The workspace refinements are recorded in
+[WORKSPACE_DESIGN_REVIEW.md](docs/WORKSPACE_DESIGN_REVIEW.md).
 
 ### Spacing
 
@@ -319,7 +322,8 @@ Borders first: `shadow-hairline` (`inset 0 0 0 1px graphite`) is the default car
 shadows are reserved for layers that genuinely float — `shadow-xl` (dialogs), `shadow-menu`
 (dropdowns), `shadow-panel` (popovers), `shadow-palette` (⌘K). The control shadows — `shadow-action`,
 `shadow-action-hover`, `shadow-selected`, `shadow-accent-ghost`, `shadow-brand`, `shadow-count` —
-belong to the action and selection language only.
+belong to the action and selection language only. `shadow-header` gives opaque sticky chrome
+a short neutral lift; `shadow-search` / `shadow-search-focus` are confined to global search.
 
 > Shadow tokens are deliberately **not** named after colours (`shadow-action`, not
 > `shadow-signal`), because `shadow-<colour>` is Tailwind's shadow-_colour_ syntax and the two
@@ -334,10 +338,15 @@ Decorative motion must degrade under `prefers-reduced-motion` (`motion-reduce:an
 
 ### Layout
 
-`--page-max-width` 1040 · `--prose-measure` 680 · `--rail-width` 340 · `--topbar-height` 48 ·
-`--toolbar-height` 44, used as `max-w-(--page-max-width)`, `w-(--rail-width)`, etc.
+`--page-max-width` 1280 · `--prose-measure` 680 · `--rail-width` 340 · `--topbar-height` 48 ·
+`--workspace-topbar-height` 64 · `--toolbar-height` 44, used as `max-w-(--page-max-width)`, `w-(--rail-width)`, etc.
 
 ---
+
+The article table progressively shows Access (640px), People (768px), and Updated (1024px).
+Phone rows show access and time under their titles. Global search keeps its glowing input strip
+12px apart from its results, supports arrow-key selection, and restores focus on dismissal.
+Register custom image tokens in `src/lib/utils.ts` so `cn` preserves their solid background.
 
 ## Component rules
 

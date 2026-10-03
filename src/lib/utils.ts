@@ -1,10 +1,11 @@
 import { clsx, type ClassValue } from "clsx";
 import { extendTailwindMerge } from "tailwind-merge";
 
-// Keep our type-scale utilities distinct from text-color utilities.
+// Register custom images and type sizes so solid surfaces and text colors survive merging.
 const twMerge = extendTailwindMerge({
   extend: {
     classGroups: {
+      "bg-image": [{ bg: ["surface-wash", "header-sheen", "menu-sheen"] }],
       "font-size": [
         {
           text: [
