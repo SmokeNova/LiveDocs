@@ -241,7 +241,7 @@
   --page-max-width: 1280px;
   --prose-measure: 680px;
   --rail-width: 340px;
-  --topbar-height: 48px;
+  --topbar-height: 64px;
   --workspace-topbar-height: 64px;
   --toolbar-height: 44px;
 
@@ -514,33 +514,6 @@
   pointer-events: none;
   color: var(--color-ash);
   content: attr(data-placeholder);
-}
-
-.prose-livedocs [data-comment-thread] {
-  cursor: pointer;
-  transition-property: background-color, border-color;
-  transition-duration: var(--duration-fast);
-}
-
-.prose-livedocs [data-comment-status="default"] {
-  border-bottom: 2px solid color-mix(in srgb, var(--color-signal) 50%, transparent);
-  background: color-mix(in srgb, var(--color-signal) 16%, transparent);
-}
-
-.prose-livedocs [data-comment-status="default"]:hover,
-.prose-livedocs [data-comment-status="active"] {
-  border-bottom: 2px solid var(--color-signal);
-  background: color-mix(in srgb, var(--color-signal) 24%, transparent);
-}
-
-.prose-livedocs [data-comment-status="resolved"] {
-  border-bottom: 1px dotted var(--color-smoke);
-  background: color-mix(in srgb, var(--color-paper) 5%, transparent);
-}
-
-.prose-livedocs [data-comment-status="hidden"] {
-  border-bottom-color: transparent;
-  background: transparent;
 }
 
 .prose-livedocs [data-presence-highlight] {

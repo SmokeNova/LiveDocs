@@ -13,9 +13,10 @@ import type { ArticleListItem, ArticleSort } from "../types";
 type ArticlesTableProps = {
   articles: ArticleListItem[];
   totalCount: number;
+  referenceTime: number;
   sort: ArticleSort;
+  direction: "asc" | "desc";
   onSortChange: (sort: ArticleSort) => void;
-  onShare: (article: ArticleListItem) => void;
   onDelete: (article: ArticleListItem) => void;
 };
 
@@ -68,14 +69,15 @@ function SortableHeader({
 function ArticlesTable({
   articles,
   totalCount,
+  referenceTime,
   sort,
+  direction,
   onSortChange,
-  onShare,
   onDelete,
 }: ArticlesTableProps) {
   const countLabel =
     articles.length === totalCount
-      ? `${totalCount} articles`
+      ? `${totalCount} ${totalCount === 1 ? "article" : "articles"}`
       : `${articles.length} of ${totalCount} articles`;
 
   return (
@@ -88,7 +90,7 @@ function ArticlesTable({
               <SortableHeader
                 label="Article"
                 active={sort === "title"}
-                direction="ascending"
+                direction={direction === "asc" ? "ascending" : "descending"}
                 onClick={() => onSortChange("title")}
               />
               <th
@@ -107,7 +109,7 @@ function ArticlesTable({
                 label="Updated"
                 className="hidden w-36 lg:table-cell"
                 active={sort === "updated"}
-                direction="descending"
+                direction={direction === "asc" ? "ascending" : "descending"}
                 onClick={() => onSortChange("updated")}
               />
               <th scope="col" className="relative w-16">
@@ -123,7 +125,7 @@ function ArticlesTable({
                   <ArticleRow
                     key={article.id}
                     article={article}
-                    onShare={onShare}
+                    referenceTime={referenceTime}
                     onDelete={onDelete}
                   />
                 ))}

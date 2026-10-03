@@ -1,7 +1,7 @@
 import type { Person, PresenceColorIndex } from "@/modules/collaboration/types";
 
 /** Mirrors the sharing model in the implementation plan. */
-export type ArticleRole = "Owner" | "Editor" | "Commenter" | "Viewer";
+export type ArticleRole = "Owner" | "Editor" | "Viewer";
 
 export type ArticleScope = "all" | "mine" | "shared";
 
@@ -19,4 +19,34 @@ export type ArticleListItem = {
   collaborators: Person[];
   /** Set while someone is in the room right now. */
   livePresence: PresenceColorIndex | null;
+};
+
+export type ArticleListOptions = {
+  scope: ArticleScope;
+  q: string;
+  sort: ArticleSort;
+  direction: "asc" | "desc";
+  page: number;
+  pageSize: 10 | 25 | 50;
+};
+
+export type ArticleList = {
+  /** Shared server/client clock for hydration-safe relative timestamps. */
+  asOf: string;
+  items: ArticleListItem[];
+  total: number;
+  ownedTotal: number;
+  page: number;
+  pageSize: number;
+  pageCount: number;
+};
+
+export type ArticleDetail = {
+  id: string;
+  title: string;
+  revision: number;
+  createdAt: string;
+  updatedAt: string;
+  content: import("@tiptap/core").JSONContent;
+  documentMode: "local" | "collaborative";
 };

@@ -11,16 +11,15 @@ import { AvatarStack } from "@/modules/collaboration/components/avatar-stack";
 import { LiveBadge } from "@/modules/collaboration/components/live-badge";
 
 import { ArticleRowActions } from "./article-row-actions";
-import { FIXTURE_NOW } from "../data/articles";
 import type { ArticleListItem } from "../types";
 
 type ArticleRowProps = {
   article: ArticleListItem;
-  onShare: (article: ArticleListItem) => void;
+  referenceTime: number;
   onDelete: (article: ArticleListItem) => void;
 };
 
-function ArticleRow({ article, onShare, onDelete }: ArticleRowProps) {
+function ArticleRow({ article, referenceTime, onDelete }: ArticleRowProps) {
   const router = useRouter();
   const href = `/articles/${article.id}`;
 
@@ -59,7 +58,7 @@ function ArticleRow({ article, onShare, onDelete }: ArticleRowProps) {
             </span>
             <span className="text-caption text-ash mt-1 block truncate">{article.snippet}</span>
             <span className="text-meta text-fog mt-1 block sm:hidden">
-              {article.role} · {formatRelativeTime(article.updatedAt, FIXTURE_NOW)}
+              {article.role} · {formatRelativeTime(article.updatedAt, referenceTime)}
             </span>
           </span>
         </div>
@@ -83,7 +82,7 @@ function ArticleRow({ article, onShare, onDelete }: ArticleRowProps) {
 
       <td className="text-caption text-fog hidden px-5 py-4 align-middle tabular-nums lg:table-cell">
         <time dateTime={article.updatedAt}>
-          {formatRelativeTime(article.updatedAt, FIXTURE_NOW)}
+          {formatRelativeTime(article.updatedAt, referenceTime)}
         </time>
       </td>
 
@@ -91,7 +90,6 @@ function ArticleRow({ article, onShare, onDelete }: ArticleRowProps) {
         <ArticleRowActions
           title={article.title}
           onOpen={() => router.push(href)}
-          onShare={() => onShare(article)}
           onDelete={() => onDelete(article)}
         />
       </td>

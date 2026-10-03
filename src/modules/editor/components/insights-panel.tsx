@@ -1,206 +1,67 @@
 "use client";
-
-import type * as React from "react";
-import { BarChart3Icon } from "lucide-react";
-
-import { EmptyState } from "@/common-components/feedback/empty-state";
-import { SectionLabel } from "@/common-components/ui/section-label";
-import { Surface } from "@/common-components/ui/surface";
-import { PRESENCE_COLOR_CLASS } from "@/modules/collaboration/constants";
-import { FIXTURE_NOW } from "@/modules/articles/data/articles";
-import { formatCount, formatRelativeTime } from "@/lib/format";
+import type { Insights } from "@/modules/editor/types";
 import { cn } from "@/lib/utils";
 
-import { ACTIVITY, CONTRIBUTIONS, DOCUMENT_STATS, OUTLINE, WORD_TARGET } from "../data/room";
-
-/**
- * Bar widths are genuinely data-driven, so the percentage is handed to CSS as
- * a custom property and the utility stays in Tailwind (`w-(--fill)`). This is
- * the only place the design uses an inline style, and it carries a value, not
- * a rule.
- */
-function fillWidth(percentage: number) {
-  return { "--fill": `${percentage}%` } as React.CSSProperties;
-}
-
-function InsightsPanel({ hasContent }: { hasContent: boolean }) {
-  if (!hasContent) {
-    return (
-      <EmptyState
-        icon={BarChart3Icon}
-        size="sm"
-        title="Nothing to measure yet"
-        description="Structure, length and contributions appear as soon as you start writing."
-      />
-    );
-  }
-
-  const targetPercentage = Math.round((WORD_TARGET.current / WORD_TARGET.target) * 100);
-
+export function InsightsPanel({
+  insights,
+  onHeadingClick,
+}: {
+  insights: Insights;
+  onHeadingClick: (index: number) => void;
+}) {
+  const stats = [
+    ["Words", insights.words],
+    ["Characters", insights.characters],
+    ["Paragraphs", insights.paragraphs],
+    ["Headings", insights.headings],
+    ["Links", insights.links],
+    ["Code blocks", insights.codeBlocks],
+    ["Images", insights.images],
+  ];
   return (
-    <div className="flex flex-col gap-2.5 p-3">
-      <Surface level="panel" padding="sm">
-        <div className="flex items-center justify-between">
-          <SectionLabel>Overview</SectionLabel>
-          <span className="text-label text-fog inline-flex items-center gap-1.5">
-            <span aria-hidden="true" className="bg-success size-[5px] rounded-full" />
-            Saved
-          </span>
+    <div className="p-6">
+      <p className="text-ui text-fog">A live view of your document’s structure.</p>
+      <dl className="border-graphite-soft mt-6 border-b pb-6">
+        <div className="mb-5 flex items-center justify-between">
+          <dt className="text-ui text-mist">Reading time</dt>
+          <dd className="text-ui text-bone font-medium tabular-nums">
+            {insights.readingMinutes ? `${insights.readingMinutes} min` : "—"}
+          </dd>
         </div>
-
-        <dl className="mt-2.5 grid grid-cols-3 gap-1.5">
-          {DOCUMENT_STATS.map((stat) => (
-            <div key={stat.key} className="border-graphite rounded-lg border bg-white/2 p-2">
-              <dd className="text-paper font-mono text-sm tracking-[-0.013em] tabular-nums">
-                {stat.value}
-              </dd>
-              <dt className="text-ash mt-1 text-[9px] font-medium tracking-[0.07em] uppercase">
-                {stat.label}
-              </dt>
-            </div>
-          ))}
-        </dl>
-
-        <div className="text-label text-fog mt-3.5 flex items-center justify-between">
-          <span>Length target</span>
-          <span className="text-ash font-mono tabular-nums">
-            {formatCount(WORD_TARGET.current)} / {formatCount(WORD_TARGET.target)}
-          </span>
-        </div>
-        <div
-          role="progressbar"
-          aria-valuenow={WORD_TARGET.current}
-          aria-valuemin={0}
-          aria-valuemax={WORD_TARGET.target}
-          aria-label="Length target"
-          className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/5"
-        >
-          <div
-            style={fillWidth(targetPercentage)}
-            className={cn(
-              "from-signal-sink to-signal-pale h-full w-(--fill) rounded-full bg-linear-to-r",
-            )}
-          />
-        </div>
-      </Surface>
-
-      <Surface level="panel" padding="sm">
-        <div className="flex items-center justify-between">
-          <SectionLabel>Structure</SectionLabel>
-          <span className="text-label text-ash">{OUTLINE.length} headings</span>
-        </div>
-
-        <nav aria-label="Article outline" className="mt-2 flex flex-col gap-px">
-          {OUTLINE.map((item) => (
-            <a
-              key={item.id}
-              href="#"
-              className={cn(
-                "flex items-center gap-2 rounded-md p-1.5",
-                "hover:bg-signal/9 transition-colors duration-(--duration-instant)",
-                item.depth > 0 && "ml-4.5",
-              )}
-            >
-              <span
+        {stats.map(([label, value]) => (
+          <div key={label} className="flex items-center justify-between py-2">
+            <dt className="text-caption text-fog">{label}</dt>
+            <dd className="text-ui text-bone tabular-nums">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <section className="mt-6">
+        <h3 className="text-body-sm text-bone font-medium">Outline</h3>
+        <p className="text-caption text-ash mt-1">Navigate by heading.</p>
+        {insights.outline.length ? (
+          <nav aria-label="Document outline" className="mt-4 flex flex-col gap-1">
+            {insights.outline.map((heading) => (
+              <button
+                key={heading.index}
+                type="button"
+                onClick={() => onHeadingClick(heading.index)}
                 className={cn(
-                  "shrink-0 rounded-sm px-1 py-0.5 font-mono text-[9px] font-medium",
-                  item.depth === 0 ? "bg-signal/18 text-signal-tint" : "text-fog bg-white/5",
+                  "text-caption text-fog hover:text-paper flex min-h-10 cursor-pointer items-start gap-3 rounded-lg px-3 py-2.5 text-left transition-colors duration-(--duration-fast) hover:bg-white/4 motion-reduce:transition-none",
+                  heading.level === 2 && "ml-3",
+                  heading.level === 3 && "ml-6",
                 )}
               >
-                {item.tag}
-              </span>
-              <span
-                className={cn(
-                  "text-meta min-w-0 flex-1 truncate",
-                  item.depth === 0 ? "text-paper" : "text-mist",
-                )}
-              >
-                {item.text}
-              </span>
-              <span className="text-ash shrink-0 font-mono text-[10px] tabular-nums">
-                {item.words}w
-              </span>
-            </a>
-          ))}
-        </nav>
-      </Surface>
-
-      <Surface level="panel" padding="sm">
-        <div className="flex items-center justify-between">
-          <SectionLabel>Contributions</SectionLabel>
-          <span className="text-label text-ash">this version</span>
-        </div>
-
-        <ul className="mt-3 flex flex-col gap-3">
-          {CONTRIBUTIONS.map(({ person, percentage, isSelf }) => (
-            <li
-              key={person.id}
-              className={cn(
-                "grid grid-cols-[22px_minmax(0,1fr)_34px] items-center gap-2.5",
-                isSelf
-                  ? "[--presence:var(--color-signal)]"
-                  : PRESENCE_COLOR_CLASS[person.colorIndex],
-              )}
-            >
-              <span
-                className={cn(
-                  "bg-graphite text-mist grid size-5.5 place-items-center rounded-full",
-                  "font-strong text-[8px] shadow-[0_0_0_1.5px_var(--presence)]",
-                )}
-              >
-                {person.name
-                  .split(" ")
-                  .map((part) => part[0])
-                  .join("")}
-              </span>
-              <span className="min-w-0">
-                <span className="text-meta text-mist block truncate">{person.name}</span>
-                <span className="mt-1.5 block h-1 overflow-hidden rounded-full bg-white/5">
-                  <span
-                    style={fillWidth(percentage)}
-                    className={cn("block h-full w-(--fill) rounded-full bg-(--presence)")}
-                  />
-                </span>
-              </span>
-              <span className="text-label text-fog text-right font-mono tabular-nums">
-                {percentage}%
-              </span>
-            </li>
-          ))}
-        </ul>
-      </Surface>
-
-      <Surface level="panel" padding="sm">
-        <SectionLabel>Recent activity</SectionLabel>
-
-        <ul className="mt-3 flex flex-col gap-3">
-          {ACTIVITY.map((entry) => (
-            <li
-              key={entry.id}
-              className={cn(
-                "grid grid-cols-[6px_minmax(0,1fr)] items-start gap-2.5",
-                entry.colorIndex
-                  ? PRESENCE_COLOR_CLASS[entry.colorIndex]
-                  : "[--presence:var(--color-ash)]",
-              )}
-            >
-              <span aria-hidden="true" className="mt-1.5 size-1.5 rounded-full bg-(--presence)" />
-              <span className="min-w-0">
-                <span className="text-meta text-fog block leading-normal">
-                  <span className="text-mist font-medium">{entry.actor}</span>
-                  {entry.action}
-                  {entry.target ? <span className="text-signal-bright">{entry.target}</span> : null}
-                </span>
-                <span className="text-label text-ash mt-0.5 block">
-                  {formatRelativeTime(entry.at, FIXTURE_NOW)}
-                </span>
-              </span>
-            </li>
-          ))}
-        </ul>
-      </Surface>
+                <span className="text-meta text-ash shrink-0 tabular-nums">H{heading.level}</span>
+                <span className="min-w-0 break-words">{heading.text || "Untitled heading"}</span>
+              </button>
+            ))}
+          </nav>
+        ) : (
+          <p className="text-ui text-fog mt-4">
+            Add headings to organize your article. They’ll appear here as you write.
+          </p>
+        )}
+      </section>
     </div>
   );
 }
-
-export { InsightsPanel };

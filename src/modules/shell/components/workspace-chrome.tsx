@@ -5,6 +5,7 @@ import * as React from "react";
 import { TooltipProvider } from "@/common-components/ui/tooltip";
 import { AccountProvider } from "@/modules/account/components/account-provider";
 import type { Account } from "@/modules/account/types";
+import { ArticleQueryProvider } from "@/modules/articles/components/article-query-provider";
 
 import { CommandPalette } from "./command-palette";
 import { ToastViewport } from "./toast-viewport";
@@ -17,15 +18,17 @@ import { WorkspaceChromeProvider } from "../state/workspace-chrome";
  */
 function WorkspaceChrome({ children, account }: { children: React.ReactNode; account: Account }) {
   return (
-    <AccountProvider account={account}>
-      <WorkspaceChromeProvider>
-        <TooltipProvider>
-          {children}
-          <CommandPalette />
-          <ToastViewport />
-        </TooltipProvider>
-      </WorkspaceChromeProvider>
-    </AccountProvider>
+    <ArticleQueryProvider key={account.id}>
+      <AccountProvider account={account}>
+        <WorkspaceChromeProvider>
+          <TooltipProvider>
+            {children}
+            <CommandPalette />
+            <ToastViewport />
+          </TooltipProvider>
+        </WorkspaceChromeProvider>
+      </AccountProvider>
+    </ArticleQueryProvider>
   );
 }
 

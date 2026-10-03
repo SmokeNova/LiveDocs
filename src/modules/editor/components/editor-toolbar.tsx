@@ -13,7 +13,6 @@ import {
   ListOrderedIcon,
   ListTodoIcon,
   MinusIcon,
-  MoreHorizontalIcon,
   Redo2Icon,
   TableIcon,
   Undo2Icon,
@@ -29,6 +28,8 @@ import {
 } from "@/common-components/ui/dropdown-menu";
 import { Separator } from "@/common-components/ui/separator";
 import { cn } from "@/lib/utils";
+import { safeDocumentUrl } from "@/modules/editor/utils/document-url";
+import { useWorkspaceChrome } from "@/modules/shell/state/workspace-chrome";
 
 const BLOCK_TYPES = [
   "Paragraph",
@@ -80,6 +81,7 @@ function ToolbarDivider() {
 }
 
 function EditorToolbar({ editor }: { editor: Editor | null }) {
+  const { notify } = useWorkspaceChrome();
   const toolbarState =
     useEditorState({
       editor,
@@ -142,6 +144,10 @@ function EditorToolbar({ editor }: { editor: Editor | null }) {
       return;
     }
 
+    if (!safeDocumentUrl(href.trim())) {
+      notify("Use an HTTP, HTTPS, email or telephone link.");
+      return;
+    }
     editor.chain().focus().extendMarkRange("link").setLink({ href: href.trim() }).run();
   };
 
@@ -150,6 +156,10 @@ function EditorToolbar({ editor }: { editor: Editor | null }) {
 
     const src = window.prompt("Enter an image URL", "https://");
     if (!src?.trim()) return;
+    if (!safeDocumentUrl(src.trim(), true)) {
+      notify("Use an HTTPS image URL.");
+      return;
+    }
 
     const alt = window.prompt("Describe the image for screen readers");
     if (!alt?.trim()) return;
@@ -171,10 +181,10 @@ function EditorToolbar({ editor }: { editor: Editor | null }) {
       aria-label="Formatting"
       className={cn(
         "bg-carbon border-graphite z-15 flex h-(--toolbar-height) shrink-0 items-center",
-        "justify-center overflow-x-auto overscroll-x-contain border-b px-2",
+        "justify-start overflow-x-auto overscroll-x-contain border-b px-2 sm:justify-center",
       )}
     >
-      <div className="mx-auto flex w-full max-w-[776px] min-w-max items-center justify-center gap-0.5">
+      <div className="mx-0 flex w-full max-w-[776px] min-w-max items-center justify-start gap-0.5 sm:mx-auto sm:justify-center">
         <Button
           variant="subtle"
           size="icon-toolbar"
@@ -355,17 +365,6 @@ function EditorToolbar({ editor }: { editor: Editor | null }) {
           onClick={() => editor?.chain().focus().setHorizontalRule().run()}
         >
           <MinusIcon aria-hidden="true" />
-        </Button>
-
-        <ToolbarDivider />
-
-        <Button
-          variant="subtle"
-          size="icon-toolbar"
-          aria-label="More tools (coming later)"
-          disabled
-        >
-          <MoreHorizontalIcon aria-hidden="true" />
         </Button>
       </div>
     </div>

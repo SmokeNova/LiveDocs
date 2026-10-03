@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 
 import type { Toast, ToastTone } from "../types";
 
@@ -10,6 +11,9 @@ type WorkspaceChromeValue = {
   toasts: Toast[];
   /** Fire-and-forget confirmation. Design-phase stand-in for `sonner`. */
   notify: (message: string, tone?: ToastTone) => void;
+  setNavigationGuard: (guard: (() => Promise<boolean>) | null) => void;
+  navigate: (href: string) => Promise<void>;
+  canLeave: () => Promise<boolean>;
 };
 
 const WorkspaceChromeContext = React.createContext<WorkspaceChromeValue | null>(null);
@@ -23,6 +27,21 @@ const TOAST_DURATION = 2600;
  * open state inside the primitive that renders it.
  */
 export function WorkspaceChromeProvider({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
+  const navigationGuard = React.useRef<(() => Promise<boolean>) | null>(null);
+  const setNavigationGuard = React.useCallback((guard: (() => Promise<boolean>) | null) => {
+    navigationGuard.current = guard;
+  }, []);
+  const canLeave = React.useCallback(
+    async () => (navigationGuard.current ? navigationGuard.current() : true),
+    [],
+  );
+  const navigate = React.useCallback(
+    async (href: string) => {
+      if (!navigationGuard.current || (await navigationGuard.current())) router.push(href);
+    },
+    [router],
+  );
   const [paletteOpen, setPaletteOpen] = React.useState(false);
   const [toasts, setToasts] = React.useState<Toast[]>([]);
   const timers = React.useRef<Map<number, ReturnType<typeof setTimeout>>>(new Map());
@@ -60,8 +79,8 @@ export function WorkspaceChromeProvider({ children }: { children: React.ReactNod
   }, []);
 
   const value = React.useMemo<WorkspaceChromeValue>(
-    () => ({ paletteOpen, setPaletteOpen, toasts, notify }),
-    [paletteOpen, toasts, notify],
+    () => ({ paletteOpen, setPaletteOpen, toasts, notify, navigate, setNavigationGuard, canLeave }),
+    [paletteOpen, toasts, notify, navigate, setNavigationGuard, canLeave],
   );
 
   return (

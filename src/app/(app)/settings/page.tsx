@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 export default async function Page() {
   await requireSession("/settings");
   return (
-    <div className="mx-auto w-full max-w-160">
+    <div className="mx-auto w-full max-w-250">
       <SettingsPage />
     </div>
   );

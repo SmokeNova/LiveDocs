@@ -86,6 +86,9 @@ The committed initial migration creates `user`, `session`, `account`, `verificat
 are deferred. Auth schema generation uses a nonconnecting configuration and a random ephemeral
 secret; it never needs or copies live credentials.
 
+The next migration adds `articles` and `article_documents`. Apply all committed migrations,
+including this one, before using the articles list/editor. See [ARTICLES_SETUP.md](ARTICLES_SETUP.md).
+
 After changing Better Auth configuration that affects schema:
 
 ```bash

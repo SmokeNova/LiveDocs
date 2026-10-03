@@ -1,0 +1,22 @@
+# Settings
+
+Mode: Operate. Refine existing account/settings functionality within the incumbent world.
+
+THESIS: Clear account identity and writing preferences, with one dependable save action.
+
+OWN-WORLD: Inter, charcoal, shared form controls, yellow only for checked/current
+state and Save changes. Inherit the parent DESIGN.md and global tokens.
+
+FIRST VIEWPORT: Settings introduction, desktop section links alongside a deliberate
+profile/preferences column. Identity summary and aligned 44px fields; spellcheck and
+two visual width choices. Mobile section links run horizontally above stacked forms.
+The sticky save footer states whether changes are pending and offers Reset/Save.
+
+STORY: Adjust a name or writing preference, save it, return to the editor. Deferred
+email/photo/deletion operations remain explained with no pretend backend actions.
+
+FEEDBACK: Radio/switch semantics, keyboard focus, persistent errors, pending controls,
+honest saved state and responsive long text. Preserve the existing identity and theme.
+
+FINISH: Review desktop/mobile and actual preference persistence; document scope in
+the repository without replacing the established visual system.
