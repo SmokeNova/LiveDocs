@@ -75,10 +75,18 @@ but do not render synthetic people as active participants now.
 ## Visual direction
 
 Impeccable Operate refinement within the existing Inter, charcoal and Signal Yellow
-system. Editor: calm breadcrumb/account header with visible save status, familiar
-formatting toolbar, editable title and generous prose measure, Insights-only rail
-with real live statistics and navigable outline. Mobile rail uses a focus-managed
-dialog. Remove comment UI/anchors, fixture activity/contributions and demo sharing
+system. Articles, editor and settings share a full-width 64px app header with 20px
+phone / 24px desktop padding while preserving main body gutters. The editor adds a
+56px article bar with back navigation, article identity, save status and Insights,
+then the familiar formatting toolbar, editable title and generous prose measure.
+Its Insights-only rail uses a 2x2 metric panel with reading time, a separate H1/H2/H3
+structure panel with real link/image/code counts, and a navigable outline. Mobile
+rail uses a focus-managed dialog. Initial editor API/bundle loading shows a centered
+yellow spinner below the shared header; list/settings loading preserves structure,
+labels and controls, with shared subtle yellow shimmer only on dynamic data. The
+article date column stays visible at every width and shows Created for created
+sorting or Updated otherwise; title/date headers reverse direction and the sort
+menu closes on selection. Remove comment UI/anchors, fixture activity/contributions and demo sharing
 actions coherently. Settings: clear page introduction and section navigation, grouped
 identity/preferences rows, visual width choices and a durable save footer. Preserve
 existing name/preferences persistence and truthful unavailable account operations.

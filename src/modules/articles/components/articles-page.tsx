@@ -2,9 +2,10 @@
 
 import * as React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { PlusIcon, ArrowDownUpIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { PlusIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { Button } from "@/common-components/ui/button";
+import { Skeleton } from "@/common-components/ui/skeleton";
 import {
   Dialog,
   DialogContent,
@@ -26,9 +27,11 @@ import { ArticlesTable } from "./articles-table";
 export function ArticlesPage({
   initial,
   initialOptions,
+  loading = false,
 }: {
   initial: ArticleList;
   initialOptions: ArticleListOptions;
+  loading?: boolean;
 }) {
   const router = useRouter();
   const params = useSearchParams();
@@ -45,9 +48,13 @@ export function ArticlesPage({
   const setSearch = (value: string) => setSearchState({ source: options.q, value });
   const [target, setTarget] = React.useState<ArticleListItem | null>(null);
   const query = useQuery({
-    queryKey: ["articles", options],
+    // Route fallbacks must never seed the real list cache with empty placeholder data.
+    queryKey: loading ? ["articles-loading"] : ["articles", options],
+    enabled: !loading,
     queryFn: ({ signal }) => fetchArticles(options, signal),
-    initialData: JSON.stringify(options) === JSON.stringify(initialOptions) ? initial : undefined,
+    placeholderData: keepPreviousData,
+    initialData:
+      !loading && JSON.stringify(options) === JSON.stringify(initialOptions) ? initial : undefined,
   });
   const change = React.useCallback(
     (values: Partial<ArticleListOptions>) => {
@@ -80,7 +87,7 @@ export function ArticlesPage({
       await client.invalidateQueries({ queryKey: ["articles"] });
     },
   });
-  const data = query.data;
+  const data = query.data ?? initial;
   const ownedTotal = data?.ownedTotal ?? initial.ownedTotal;
   const error = create.error ?? query.error;
   return (
@@ -88,15 +95,21 @@ export function ArticlesPage({
       <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-heading-xl text-paper font-medium">Articles</h1>
-          <p className="text-ui text-fog mt-2">
-            {ownedTotal} private {ownedTotal === 1 ? "article" : "articles"} ·{" "}
-            {ownedTotal >= MAX_ARTICLES ? "Article limit reached" : "Your writing workspace"}
-          </p>
+          <div className="text-ui text-fog mt-2">
+            {loading ? (
+              <Skeleton className="h-5 w-64" />
+            ) : (
+              <>
+                {ownedTotal} private {ownedTotal === 1 ? "article" : "articles"} ·{" "}
+                {ownedTotal >= MAX_ARTICLES ? "Article limit reached" : "Your writing workspace"}
+              </>
+            )}
+          </div>
         </div>
         <Button
           variant="primary"
           size="lg"
-          disabled={create.isPending || ownedTotal >= MAX_ARTICLES}
+          disabled={loading || create.isPending || ownedTotal >= MAX_ARTICLES}
           onClick={() => create.mutate()}
         >
           <PlusIcon aria-hidden="true" />
@@ -132,98 +145,84 @@ export function ArticlesPage({
       ) : null}
       <div className="mb-3 flex items-center justify-between gap-3">
         <p role="status" className="text-caption text-ash">
-          {query.isFetching
+          {loading || query.isFetching
             ? "Loading articles…"
             : options.scope === "shared"
               ? "Shared articles will appear here when sharing is available."
               : "Private to your account"}
         </p>
-        <Button
-          variant="subtle"
-          size="sm"
-          aria-label="Reverse sort direction"
-          onClick={() =>
-            change({ direction: options.direction === "asc" ? "desc" : "asc", q: search.trim() })
-          }
-        >
-          <ArrowDownUpIcon aria-hidden="true" />
-          {options.direction === "asc" ? "Ascending" : "Descending"}
-        </Button>
       </div>
-      {data ? (
-        <ArticlesTable
-          referenceTime={Date.parse(data.asOf)}
-          articles={data.items}
-          totalCount={data.total}
-          sort={options.sort}
-          direction={options.direction}
-          onSortChange={(sort) =>
-            change({
-              sort,
-              direction:
-                sort === options.sort
-                  ? options.direction === "asc"
-                    ? "desc"
-                    : "asc"
-                  : sort === "title"
-                    ? "asc"
-                    : "desc",
-              q: search.trim(),
-            })
-          }
-          onDelete={(article) => {
-            remove.reset();
-            setTarget(article);
-          }}
-        />
-      ) : (
-        <div
-          aria-label="Loading articles"
-          aria-busy="true"
-          className="bg-carbon h-72 animate-pulse rounded-xl motion-reduce:animate-none"
-        />
-      )}
-      {data ? (
-        <nav
-          aria-label="Article pagination"
-          className="mt-4 flex flex-wrap items-center justify-between gap-4"
-        >
-          <label className="text-caption text-fog flex items-center gap-2">
-            Per page
-            <select
-              aria-label="Articles per page"
-              className="bg-carbon border-graphite text-ui h-10 rounded-lg border px-3"
-              value={options.pageSize}
-              onChange={(event) => change({ pageSize: Number(event.target.value) as 10 | 25 | 50 })}
-            >
-              {[10, 25, 50].map((size) => (
-                <option key={size}>{size}</option>
-              ))}
-            </select>
-          </label>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              aria-label="Previous page"
-              disabled={data.page <= 1 || query.isFetching}
-              onClick={() => change({ page: data.page - 1 })}
-            >
-              <ChevronLeftIcon aria-hidden="true" />
-            </Button>
-            <span className="text-caption text-fog px-2 tabular-nums">
-              Page {data.page} of {data.pageCount}
-            </span>
-            <Button
-              variant="outline"
-              aria-label="Next page"
-              disabled={data.page >= data.pageCount || query.isFetching}
-              onClick={() => change({ page: data.page + 1 })}
-            >
-              <ChevronRightIcon aria-hidden="true" />
-            </Button>
+      <ArticlesTable
+        loading={loading || query.isFetching}
+        referenceTime={Date.parse(data.asOf)}
+        articles={data.items}
+        totalCount={data.total}
+        sort={options.sort}
+        direction={options.direction}
+        onSortChange={(sort) =>
+          change({
+            sort,
+            direction:
+              sort === options.sort
+                ? options.direction === "asc"
+                  ? "desc"
+                  : "asc"
+                : sort === "title"
+                  ? "asc"
+                  : "desc",
+            q: search.trim(),
+          })
+        }
+        onDelete={(article) => {
+          remove.reset();
+          setTarget(article);
+        }}
+      />
+      <nav
+        aria-label="Article pagination"
+        className="mt-4 flex flex-wrap items-center justify-between gap-4"
+      >
+        <label className="text-caption text-fog flex items-center gap-2">
+          Per page
+          <select
+            aria-label="Articles per page"
+            className="bg-carbon border-graphite text-ui h-10 rounded-lg border px-3"
+            value={options.pageSize}
+            onChange={(event) => change({ pageSize: Number(event.target.value) as 10 | 25 | 50 })}
+          >
+            {[10, 25, 50].map((size) => (
+              <option key={size}>{size}</option>
+            ))}
+          </select>
+        </label>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            aria-label="Previous page"
+            disabled={loading || data.page <= 1 || query.isFetching}
+            onClick={() => change({ page: data.page - 1 })}
+          >
+            <ChevronLeftIcon aria-hidden="true" />
+          </Button>
+          <div className="text-caption text-fog px-2 tabular-nums">
+            {loading || query.isFetching ? (
+              <Skeleton className="h-4 w-20" />
+            ) : (
+              <>
+                Page {data.page} of {data.pageCount}
+              </>
+            )}
           </div>
-        </nav>
-      ) : null}
+          <Button
+            variant="outline"
+            aria-label="Next page"
+            disabled={loading || data.page >= data.pageCount || query.isFetching}
+            onClick={() => change({ page: data.page + 1 })}
+          >
+            <ChevronRightIcon aria-hidden="true" />
+          </Button>
+        </div>
+      </nav>
       <Dialog
         open={target !== null}
         onOpenChange={(open) => {

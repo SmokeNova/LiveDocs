@@ -5,10 +5,9 @@ import {
   CheckIcon,
   CloudUploadIcon,
   AlertCircleIcon,
+  LockKeyholeIcon,
 } from "lucide-react";
-import { BrandMark } from "@/common-components/brand/brand-mark";
 import { Button } from "@/common-components/ui/button";
-import { AccountMenu } from "@/modules/shell/components/account-menu";
 import { cn } from "@/lib/utils";
 
 export function EditorTopBar({
@@ -33,16 +32,20 @@ export function EditorTopBar({
         ? AlertCircleIcon
         : CloudUploadIcon;
   return (
-    <header className="bg-carbon bg-header-sheen border-graphite flex h-(--topbar-height) shrink-0 items-center justify-between gap-3 border-b px-4 sm:px-6">
-      <div className="flex min-w-0 items-center gap-3">
+    <div
+      role="region"
+      aria-label="Article controls"
+      className="bg-void border-graphite-soft flex h-14 shrink-0 items-center justify-between gap-2 border-b px-5 sm:gap-6 sm:px-6"
+    >
+      <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
         <Button variant="subtle" size="icon" aria-label="Back to articles" onClick={onBack}>
           <ArrowLeftIcon aria-hidden="true" />
         </Button>
-        <BrandMark size="sm" />
-        <div className="hidden min-w-0 sm:block">
-          <p className="text-ui text-bone max-w-96 truncate font-medium">{title || "Untitled"}</p>
-          <p className="text-meta text-ash">Private article</p>
-        </div>
+        <p className="text-ui text-bone max-w-96 truncate font-medium">{title || "Untitled"}</p>
+        <span className="text-meta text-ash border-graphite hidden shrink-0 items-center gap-1.5 border-l pl-3 md:flex">
+          <LockKeyholeIcon aria-hidden="true" className="size-3" />
+          Private
+        </span>
       </div>
       <div className="flex shrink-0 items-center gap-2 sm:gap-4">
         <button
@@ -70,17 +73,16 @@ export function EditorTopBar({
         </button>
         <Button
           variant="subtle"
-          size="icon"
           aria-label="Article insights"
           aria-expanded={railOpen}
           aria-controls="editor-insights"
           onClick={onToggleRail}
-          className={railOpen ? "text-signal-tint bg-white/5" : undefined}
+          className={cn("max-sm:size-10 max-sm:p-0", railOpen && "text-signal-tint bg-white/5")}
         >
           <ChartNoAxesColumnIcon aria-hidden="true" />
+          <span className="hidden sm:inline">Insights</span>
         </Button>
-        <AccountMenu />
       </div>
-    </header>
+    </div>
   );
 }

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/common-components/ui/button";
+import { LoadingSpinner } from "@/common-components/feedback/loading-spinner";
 import type { ArticleDetail } from "@/modules/articles/types";
 import { articleRequest, ArticleRequestError } from "@/modules/articles/data/articles-client";
 import { DraftSaveQueue } from "@/modules/editor/utils/draft-save-queue";
@@ -19,12 +20,7 @@ const RichTextEditor = dynamic(
   () => import("./rich-text-editor").then((module) => module.RichTextEditor),
   {
     ssr: false,
-    loading: () => (
-      <div
-        aria-label="Loading editor"
-        className="bg-carbon mx-auto mt-12 h-64 w-3/4 animate-pulse rounded-lg motion-reduce:animate-none"
-      />
-    ),
+    loading: () => <LoadingSpinner label="Preparing editor…" />,
   },
 );
 
@@ -38,33 +34,21 @@ export function EditorPage({ articleId }: { articleId: string }) {
       !(error instanceof ArticleRequestError && [401, 404].includes(error.status)) && count < 1,
   });
   if (query.data) return <ArticleWorkspace key={articleId} article={query.data} />;
+  if (!query.error) return <LoadingSpinner label="Loading article…" />;
   return (
-    <div className="flex h-dvh flex-col">
-      <div className="border-graphite bg-carbon h-16 border-b" />
-      <main className="mx-auto w-full max-w-190 px-6 py-16">
-        {query.error ? (
-          <>
-            <h1 className="text-heading-xl text-paper">Article unavailable</h1>
-            <p role="alert" className="text-body text-fog mt-4">
-              {query.error.message}
-            </p>
-            <div className="mt-6 flex gap-3">
-              <Button variant="outline" onClick={() => void query.refetch()}>
-                Try again
-              </Button>
-              <Button variant="subtle" nativeButton={false} render={<Link href="/articles" />}>
-                Back to articles
-              </Button>
-            </div>
-          </>
-        ) : (
-          <div
-            aria-label="Loading article"
-            aria-busy="true"
-            className="bg-carbon h-80 animate-pulse rounded-xl motion-reduce:animate-none"
-          />
-        )}
-      </main>
+    <div className="mx-auto w-full max-w-190 px-6 py-16">
+      <h1 className="text-heading-xl text-paper">Article unavailable</h1>
+      <p role="alert" className="text-body text-fog mt-4">
+        {query.error.message}
+      </p>
+      <div className="mt-6 flex gap-3">
+        <Button variant="outline" onClick={() => void query.refetch()}>
+          Try again
+        </Button>
+        <Button variant="subtle" nativeButton={false} render={<Link href="/articles" />}>
+          Back to articles
+        </Button>
+      </div>
     </div>
   );
 }
@@ -180,7 +164,7 @@ function ArticleWorkspace({ article }: { article: ArticleDetail }) {
     if (window.matchMedia("(max-width: 1023px)").matches) setRailOpen(false);
   }
   return (
-    <div className="flex h-dvh flex-col overflow-hidden">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <EditorTopBar
         title={state.draft.title}
         status={state.status}

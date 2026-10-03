@@ -43,6 +43,38 @@ finish review matched the incumbent visual system; its one documentation consist
 fix was resolved. See [the design review](EDITOR_SETTINGS_DESIGN_REVIEW.md).
 Screenshots stay in ignored `.impeccable/review/`; credentials are not committed.
 
+## Follow-up UI verification
+
+The requested PR revision keeps the shared application header on articles, editor
+and settings with 20px phone / 24px desktop side padding. The editor adds its own
+56px article controls below that header. Its initial API and editor-bundle loading
+use the centered yellow spinner. Table and settings fallbacks retain their static
+structure and replace only dynamic values with the shared yellow-tinted shimmer.
+The disabled listing fallback uses a separate query key to avoid populating the
+live article cache with placeholder results.
+
+Verified the real list request loading state, title sorting, and both directions
+of Created and Updated sorting through column headers at 1440px, 390px and 320px.
+The date column remains visible at all widths, displays the selected timestamp,
+and its `aria-sort` matches the URL direction. The sort menu dismisses on selection;
+there is no separate direction button. Phone pages have no horizontal overflow.
+
+Live Insights metric panels and heading navigation were checked while editing;
+temporary edits were undone and saved, preserving the original example. Desktop,
+390px and 320px loaded views and representative table/settings/editor loading
+states were captured and inspected. Temporary preview routes used to render the
+actual fallback components were removed before the production build.
+
+The 56-test suite still passes; final ESLint, TypeScript and production build pass.
+The Impeccable detector was run once for this refinement and returned `[]`.
+Independent review found one sorting issue: date direction was unavailable for
+Created and on narrow layouts. The always-visible Created/Updated column resolved
+it; the reviewer confirmed the fix and recaptures with final disposition `ship`.
+Browser verification reused the existing account. After the user reported another
+service on port 3000, it was left untouched; the verification server runs on 3001
+with a process-local auth URL override. No environment file or database migration
+was changed by this UI follow-up.
+
 ## Practical limits
 
 One transient Neon connection timeout displayed the workspace retry screen during

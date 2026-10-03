@@ -126,7 +126,8 @@ src/
 │  │  ├─ layout.tsx
 │  │  ├─ articles/page.tsx
 │  │  └─ settings/page.tsx
-│  └─ (editor)/                    # full-height editor chrome, no workspace nav
+│  └─ (editor)/                    # shared app header, full-height article workspace
+│     ├─ layout.tsx                # app header above article-specific chrome
 │     └─ articles/[articleId]/page.tsx
 │
 ├─ common-components/              # SHARED across ≥2 modules. No feature knowledge.
@@ -342,8 +343,17 @@ Decorative motion must degrade under `prefers-reduced-motion` (`motion-reduce:an
 
 ---
 
-The article table progressively shows Access (640px), People (768px), and Updated (1024px).
-Phone rows show access and time under their titles. Global search keeps its glowing input strip
+The shared 64px app header spans the viewport on articles, editor and settings, with 20px phone /
+24px desktop side padding. The main content keeps its existing gutters. The editor adds a 56px
+article bar beneath it for back navigation, article identity, save state and Insights.
+
+The article table always shows Article, date and action columns. Access appears at 640px and
+People at 768px; phone rows show access under their titles. Date labels and values show Created
+for created sorting and Updated otherwise. Title/date column headers reverse the active direction;
+the criterion menu closes on selection, with no separate direction control. List/settings loading
+keeps structure, labels and controls visible and shimmers only dynamic data with subtle yellow.
+Initial editor API and bundle loading use a centered yellow spinner below the app header.
+Global search keeps its glowing input strip
 12px apart from its results, supports arrow-key selection, and restores focus on dismissal.
 Register custom image tokens in `src/lib/utils.ts` so `cn` preserves their solid background.
 

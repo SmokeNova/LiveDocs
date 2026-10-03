@@ -13,6 +13,7 @@ import { Button } from "@/common-components/ui/button";
 import { Input } from "@/common-components/ui/input";
 import { Label } from "@/common-components/ui/label";
 import { Switch } from "@/common-components/ui/switch";
+import { Skeleton } from "@/common-components/ui/skeleton";
 import { useAccount } from "@/modules/account/components/account-provider";
 import { saveAccount } from "@/modules/account/data/account-actions";
 import { accountSchema } from "@/modules/account/schemas";
@@ -36,7 +37,7 @@ const widths = [
   { value: "wide", label: "Wide", measure: "760px", description: "More room for tables and code." },
 ] as const;
 
-export function SettingsPage() {
+export function SettingsPage({ loading = false }: { loading?: boolean } = {}) {
   const account = useAccount();
   const router = useRouter();
   const { notify } = useWorkspaceChrome();
@@ -57,7 +58,7 @@ export function SettingsPage() {
   }
   function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending) return;
+    if (pending || loading) return;
     const parsed = accountSchema.safeParse({ name, spellcheck, editorWidth });
     if (!parsed.success) {
       setError(parsed.error.issues[0].message);
@@ -106,8 +107,8 @@ export function SettingsPage() {
             </a>
           ))}
         </nav>
-        <form onSubmit={save} aria-busy={pending} className="min-w-0">
-          <fieldset disabled={pending} className="min-w-0">
+        <form onSubmit={save} aria-busy={pending || loading} className="min-w-0">
+          <fieldset disabled={pending || loading} className="min-w-0">
             <section id="profile" className="scroll-mt-24">
               <div className="mb-6">
                 <h2 className="text-subheading text-bone font-medium">Profile</h2>
@@ -115,16 +116,20 @@ export function SettingsPage() {
               </div>
               <div className="bg-carbon border-graphite overflow-hidden rounded-xl border">
                 <div className="border-graphite-soft flex items-center gap-4 border-b px-5 py-5 sm:px-6">
-                  <span
+                  <div
                     className="bg-obsidian text-mist text-lead grid size-14 shrink-0 place-items-center rounded-full font-medium"
                     aria-hidden="true"
                   >
-                    {toInitials(name || account.name)}
-                  </span>
+                    {loading ? (
+                      <Skeleton className="size-6 rounded-full" />
+                    ) : (
+                      toInitials(name || account.name)
+                    )}
+                  </div>
                   <div className="min-w-0">
-                    <p className="text-body-sm text-bone truncate font-medium">
-                      {name || "Your name"}
-                    </p>
+                    <div className="text-body-sm text-bone truncate font-medium">
+                      {loading ? <Skeleton className="h-5 w-40" /> : name || "Your name"}
+                    </div>
                     <p className="text-caption text-ash mt-1">Profile photos are coming later.</p>
                   </div>
                 </div>
@@ -133,34 +138,42 @@ export function SettingsPage() {
                     <Label htmlFor="settings-name" className="text-ui">
                       Full name
                     </Label>
-                    <Input
-                      id="settings-name"
-                      name="name"
-                      autoComplete="name"
-                      value={name}
-                      onChange={(event) => setName(event.target.value)}
-                      required
-                      maxLength={80}
-                      className="text-body h-11"
-                      aria-describedby={error ? "settings-error" : undefined}
-                    />
+                    <div className="relative">
+                      <Input
+                        id="settings-name"
+                        name="name"
+                        autoComplete="name"
+                        value={loading ? "" : name}
+                        onChange={(event) => setName(event.target.value)}
+                        required
+                        maxLength={80}
+                        className="text-body h-11"
+                        aria-describedby={error ? "settings-error" : undefined}
+                      />
+                      {loading ? <Skeleton className="absolute top-3.5 left-3 h-4 w-2/3" /> : null}
+                    </div>
                   </div>
                   <div className="grid gap-2 sm:grid-cols-[140px_minmax(0,1fr)]">
                     <Label htmlFor="settings-email" className="text-ui sm:pt-3">
                       Email address
                     </Label>
                     <div>
-                      <Input
-                        id="settings-email"
-                        name="email"
-                        type="email"
-                        autoComplete="email"
-                        spellCheck={false}
-                        value={account.email}
-                        readOnly
-                        aria-describedby="email-help"
-                        className="text-body text-fog h-11"
-                      />
+                      <div className="relative">
+                        <Input
+                          id="settings-email"
+                          name="email"
+                          type="email"
+                          autoComplete="email"
+                          spellCheck={false}
+                          value={loading ? "" : account.email}
+                          readOnly
+                          aria-describedby="email-help"
+                          className="text-body text-fog h-11"
+                        />
+                        {loading ? (
+                          <Skeleton className="absolute top-3.5 left-3 h-4 w-3/4" />
+                        ) : null}
+                      </div>
                       <p id="email-help" className="text-caption text-ash mt-2">
                         Email changes will be available with email verification.
                       </p>
@@ -186,12 +199,18 @@ export function SettingsPage() {
                       Underline misspelled words while you write.
                     </p>
                   </div>
-                  <Switch
-                    id="settings-spellcheck"
-                    checked={spellcheck}
-                    onCheckedChange={setSpellcheck}
-                    aria-describedby="spellcheck-help"
-                  />
+                  <div className="relative shrink-0">
+                    <Switch
+                      disabled={pending || loading}
+                      id="settings-spellcheck"
+                      checked={loading ? false : spellcheck}
+                      onCheckedChange={setSpellcheck}
+                      aria-describedby="spellcheck-help"
+                    />
+                    {loading ? (
+                      <Skeleton className="absolute top-1 left-1 size-4 rounded-full" />
+                    ) : null}
+                  </div>
                 </div>
                 <fieldset className="mt-6">
                   <legend className="text-body-sm text-bone font-medium">Editor width</legend>
@@ -204,7 +223,7 @@ export function SettingsPage() {
                         key={width.value}
                         className={cn(
                           "relative cursor-pointer rounded-lg border p-4 transition-[border-color,background-color] duration-(--duration-fast) motion-reduce:transition-none",
-                          editorWidth === width.value
+                          !loading && editorWidth === width.value
                             ? "border-signal/45 bg-white/3"
                             : "border-graphite hover:border-smoke",
                         )}
@@ -213,14 +232,16 @@ export function SettingsPage() {
                           type="radio"
                           name="editor-width"
                           value={width.value}
-                          checked={editorWidth === width.value}
+                          checked={!loading && editorWidth === width.value}
                           onChange={() => setEditorWidth(width.value)}
                           className="peer sr-only"
                         />
                         <span className="peer-focus-visible:outline-signal pointer-events-none absolute inset-0 rounded-lg peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2" />
                         <span className="flex items-center justify-between gap-2">
                           <span className="text-ui text-bone font-medium">{width.label}</span>
-                          {editorWidth === width.value ? (
+                          {loading ? (
+                            <Skeleton className="size-4 rounded-full" />
+                          ) : editorWidth === width.value ? (
                             <CheckIcon aria-hidden="true" className="text-signal-tint size-4" />
                           ) : (
                             <span className="size-4" />
@@ -271,17 +292,29 @@ export function SettingsPage() {
             ) : null}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p role="status" className="text-caption text-fog basis-full sm:basis-auto">
-                {pending
-                  ? "Saving your preferences…"
-                  : dirty
-                    ? "You have unsaved changes"
-                    : "All changes saved"}
+                {loading
+                  ? "Loading preferences…"
+                  : pending
+                    ? "Saving your preferences…"
+                    : dirty
+                      ? "You have unsaved changes"
+                      : "All changes saved"}
               </p>
               <div className="ml-auto flex gap-2">
-                <Button type="button" variant="subtle" disabled={pending || !dirty} onClick={reset}>
+                <Button
+                  type="button"
+                  variant="subtle"
+                  disabled={loading || pending || !dirty}
+                  onClick={reset}
+                >
                   Reset
                 </Button>
-                <Button type="submit" variant="primary" size="lg" disabled={pending || !dirty}>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="lg"
+                  disabled={loading || pending || !dirty}
+                >
                   {pending ? "Saving…" : "Save changes"}
                 </Button>
               </div>
