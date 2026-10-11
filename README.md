@@ -1,17 +1,16 @@
 # LiveDocs
 
-A real-time collaborative article editor — create, share and co-write articles with live cursors,
-presence, comments and @mentions.
+A collaborative article editor in development, with private writing and durable documents today.
 
-> **Current phase: authentication and database foundation.** Email/password accounts, sessions,
-> names and editor preferences persist in Postgres. The articles list, document content, sharing,
-> inbox and collaboration still use demo data. The local Tiptap editor has no durable saving or
-> realtime layer yet. See [Project status](#project-status) for what exists and what comes next.
+> **Current phase: persistent private articles.** Accounts, preferences, UUID articles and Tiptap
+> documents persist in Postgres. The list and command palette use authenticated APIs; the editor
+> saves revisions with conflict protection. Sharing and realtime arrive in a later slice.
 
 - **Technical plan:** `../IMPLEMENTATION_PLAN.md`
 - **Visual system:** `../DESIGN.md`
 - **Session handoff:** `../SESSION_HANDOFF.md` (the older `CURRENT_STATE.md` is historical)
-- **Current implementation scope:** [Authentication plan](docs/AUTH_IMPLEMENTATION_PLAN.md)
+- **Current implementation scope:** [Articles plan](docs/ARTICLES_IMPLEMENTATION_PLAN.md)
+- **Article API and storage:** [Articles setup](docs/ARTICLES_SETUP.md)
 - **Database and Vercel setup:** [Authentication setup](docs/AUTH_SETUP.md)
 
 ---
@@ -57,12 +56,10 @@ and authenticated pages do.
 | ----------------- | ------------------------------------------------------------------------------------------------- |
 | Design tokens     | Complete Tailwind v4 `@theme` for colour, type, radii, elevation, motion and presence             |
 | Common components | shadcn/Base UI primitives restyled onto LiveDocs tokens, plus LiveDocs-native primitives          |
-| App shell         | Top bar, primary nav, global search trigger, inbox popover, account menu, ⌘K palette, toasts      |
-| Articles list     | Filters, search, sorting, semantic data table, row actions, live badges and empty state           |
-| Editor            | Local Tiptap editor, working toolbar, read-only mode, seeded prose, demo carets and comment rail  |
-| Comments          | Thread cards, replies, mention chips, resolve/reopen, composer, resolved/unresolved highlighting  |
-| Insights          | Overview stats, length target, outline, contributions, recent activity                            |
-| Sharing           | Share dialog with invite row, collaborator roles, link access and its warning state               |
+| App shell         | Top bar, primary nav, account menu, real article search/create palette and toasts                 |
+| Articles list     | Owned UUID articles, URL filters/search/sorting, server pagination and confirmed permanent delete |
+| Editor            | Detail API, editable title, rich text, serialized autosave, revision conflicts and draft recovery |
+| Insights          | Live document statistics and navigable heading outline, desktop rail/mobile dialog                |
 | Settings          | Persisted profile/preferences; unavailable operations explained in place                          |
 | Authentication    | Login, sign-up, sign-out, Argon2id credentials, database sessions and route protection            |
 | Account data      | Real name/email in the account menu; persisted name, spellcheck and editor width preferences      |
@@ -71,45 +68,44 @@ and authenticated pages do.
 
 ### Deliberately not built yet
 
-Persistent articles, sharing permissions, Liveblocks/Yjs, uploads, email verification, password
-recovery and OAuth. Article/content/collaboration/inbox data still comes from fixture modules.
+Sharing permissions, Liveblocks/Yjs, uploads, publishing, imports, email verification, password
+recovery and OAuth. Comments and their UI are removed from the current product scope. Inbox and
+synthetic collaboration are removed from active screens; named presence primitives remain for later.
 Photos, email changes and account deletion are visibly unavailable in settings; their old demo
 controls do not perform backend operations.
 
 ### Known follow-ups
 
-- **List state is not in the URL.** Scope, search and sort are local component state. The Web
-  Interface Guidelines call for deep-linkable stateful UI; wire these to search params (`nuqs` or
-  `useSearchParams`) when the list moves to TanStack Query.
 - **Toasts are a design-phase stand-in.** `ToastViewport` exists so the visual language is defined;
   swap it for `sonner` in the functional build, keeping the same tokens.
-- **Editor changes are local only.** Tiptap owns the editable document in memory and uses
-  `prose-livedocs`; persistence and Yjs synchronization arrive with the realtime phase.
-- **Fixtures use a frozen `FIXTURE_NOW`.** Relative timestamps are computed against a fixed epoch so
-  server and client renders agree. Real data will use the actual clock.
+- **Realtime has a separate writer.** Migrate local JSON to collaborative mode before enabling Yjs;
+  the HTTP editor must never compete with a CRDT snapshot writer. See the articles plan.
+- **Draft recovery is best effort.** Session storage and unload warnings supplement acknowledged
+  API saves; they cannot guarantee recovery after a crash or a browser history navigation.
 
 ---
 
 ## Tech stack
 
-| Layer         | Choice                                      | Notes                                           |
-| ------------- | ------------------------------------------- | ----------------------------------------------- |
-| Framework     | Next.js 16 (App Router) + TypeScript strict | Turbopack build                                 |
-| Styling       | Tailwind CSS v4                             | CSS-first config, no `tailwind.config.js`       |
-| Primitives    | shadcn/ui on Base UI                        | Copied into `src/common-components/ui`, owned   |
-| Icons         | `lucide-react`                              | Import icons directly, never a barrel re-export |
-| Class merging | `clsx` + `tailwind-merge` (`cn()`)          | `src/lib/utils.ts`                              |
-| Variants      | `class-variance-authority`                  | One `cva()` per component, colocated            |
-| Editor        | Tiptap 3                                    | Local rich text editing; no persistence yet     |
-| Auth          | Better Auth 1.7.7 + Argon2id                | Email/password, database sessions               |
-| Database      | Neon Postgres + Drizzle + node-postgres     | Transaction-capable pool, explicit migrations   |
-| Validation    | Zod 4                                       | Server configuration and account input          |
-| Tests         | Vitest + PGlite                             | Committed migrations and auth/account lifecycle |
-| Prose         | `@tailwindcss/typography`                   | Styles Tiptap and rendered article HTML         |
-| Animation     | `tw-animate-css`                            | Enter/exit utilities for Base UI popups         |
-| Quality gates | ESLint, Prettier, Husky, commitlint         | Enforced pre-commit                             |
+| Layer         | Choice                                      | Notes                                                 |
+| ------------- | ------------------------------------------- | ----------------------------------------------------- |
+| Framework     | Next.js 16 (App Router) + TypeScript strict | Turbopack build                                       |
+| Styling       | Tailwind CSS v4                             | CSS-first config, no `tailwind.config.js`             |
+| Primitives    | shadcn/ui on Base UI                        | Copied into `src/common-components/ui`, owned         |
+| Icons         | `lucide-react`                              | Import icons directly, never a barrel re-export       |
+| Class merging | `clsx` + `tailwind-merge` (`cn()`)          | `src/lib/utils.ts`                                    |
+| Variants      | `class-variance-authority`                  | One `cva()` per component, colocated                  |
+| Editor        | Tiptap 3                                    | Validated JSON documents and revisioned autosave      |
+| Client data   | TanStack Query 5                            | Account-scoped article query cache                    |
+| Auth          | Better Auth 1.7.7 + Argon2id                | Email/password, database sessions                     |
+| Database      | Neon Postgres + Drizzle + node-postgres     | Transaction-capable pool, explicit migrations         |
+| Validation    | Zod 4 + shared Tiptap schema                | Configuration, account/article input, document safety |
+| Tests         | Vitest + PGlite                             | Migrations, auth, ownership, CRUD and save sequencing |
+| Prose         | `@tailwindcss/typography`                   | Styles Tiptap and rendered article HTML               |
+| Animation     | `tw-animate-css`                            | Enter/exit utilities for Base UI popups               |
+| Quality gates | ESLint, Prettier, Husky, commitlint         | Enforced pre-commit                                   |
 
-**Deferred by design** (see the implementation plan): Liveblocks/Yjs, TanStack Query, Zustand,
+**Deferred by design** (see the implementation plan): Liveblocks/Yjs, Zustand,
 Cloudinary, Resend and Playwright.
 
 ---
@@ -130,7 +126,8 @@ src/
 │  │  ├─ layout.tsx
 │  │  ├─ articles/page.tsx
 │  │  └─ settings/page.tsx
-│  └─ (editor)/                    # full-height editor chrome, no workspace nav
+│  └─ (editor)/                    # shared app header, full-height article workspace
+│     ├─ layout.tsx                # app header above article-specific chrome
 │     └─ articles/[articleId]/page.tsx
 │
 ├─ common-components/              # SHARED across ≥2 modules. No feature knowledge.
@@ -140,9 +137,9 @@ src/
 │  └─ a11y/                        # skip link
 │
 ├─ modules/                        # ONE FOLDER PER FEATURE
-│  ├─ shell/                       # top bar, palette, inbox, account, toasts
-│  ├─ articles/                    # the articles list
-│  ├─ editor/                      # document, toolbar, comments, insights, sharing
+│  ├─ shell/                       # top bar, palette, account, toasts
+│  ├─ articles/                    # CRUD service/repository, APIs, list and query provider
+│  ├─ editor/                      # document schema, save queue, toolbar and insights
 │  ├─ settings/                    # profile, preferences, danger zone
 │  └─ collaboration/               # presence: avatars, rings, carets, live badges
 │
@@ -161,7 +158,9 @@ SDK is `src/lib/auth-client.ts`.
 
 `src/proxy.ts` checks only cookie presence for early redirects. Every protected page and account
 mutation also validates the database session. A cookie-presence check never authorizes data access.
-Better Auth owns identity/session tables; application preferences live in `user_profile`.
+Better Auth owns identity/session tables; preferences live in `user_profile`. Article metadata
+and JSON document rows are separate, commit atomically, and are scoped to the session owner.
+Article HTTP handlers validate sessions and write origins independently of page guards.
 
 Every module uses the same internal shape. Create a subfolder only when it earns its place.
 
@@ -169,7 +168,7 @@ Every module uses the same internal shape. Create a subfolder only when it earns
 modules/<feature>/
 ├─ components/    # presentation, one component per file
 ├─ state/         # React context / hooks scoped to the feature
-├─ data/          # fixtures now; queries and server actions later
+├─ data/          # API clients, repositories, services and server actions
 ├─ utils/         # pure functions (filtering, sorting, derivation)
 ├─ constants.ts   # feature constants
 └─ types.ts       # the feature's public domain types
@@ -181,9 +180,10 @@ modules/<feature>/
 2. **`common-components/` never imports from `modules/`.** If a component needs feature knowledge,
    it belongs in that feature.
 3. **Cross-module imports go through the module's `types.ts`, `data/` or `components/`** — never
-   into another module's `state/` internals. Today `articles` and `editor` share the share dialog,
-   and `shell` and `editor` consume the account provider. Demo people remain in shell fixture
-   data and do not represent authenticated identity.
+   into another module's private state. The shared workspace context exposes navigation/save
+   guards to its consumers. Article validation deliberately shares the editor's pure extension,
+   URL and statistics utilities so stored documents match the client schema. Account identity
+   always comes from the authenticated account provider.
 4. **Always import by path alias `@/…`**, never `../../..` across module boundaries. Relative
    imports are for files inside the same module.
 5. **No barrel files.** Import the file you need (`@/common-components/ui/button`). Barrels defeat
@@ -338,13 +338,22 @@ Decorative motion must degrade under `prefers-reduced-motion` (`motion-reduce:an
 
 ### Layout
 
-`--page-max-width` 1280 · `--prose-measure` 680 · `--rail-width` 340 · `--topbar-height` 48 ·
+`--page-max-width` 1280 · `--prose-measure` 680 · `--rail-width` 340 · `--topbar-height` 64 ·
 `--workspace-topbar-height` 64 · `--toolbar-height` 44, used as `max-w-(--page-max-width)`, `w-(--rail-width)`, etc.
 
 ---
 
-The article table progressively shows Access (640px), People (768px), and Updated (1024px).
-Phone rows show access and time under their titles. Global search keeps its glowing input strip
+The shared 64px app header spans the viewport on articles, editor and settings, with 20px phone /
+24px desktop side padding. The main content keeps its existing gutters. The editor adds a 56px
+article bar beneath it for back navigation, article identity, save state and Insights.
+
+The article table always shows Article, date and action columns. Access appears at 640px and
+People at 768px; phone rows show access under their titles. Date labels and values show Created
+for created sorting and Updated otherwise. Title/date column headers reverse the active direction;
+the criterion menu closes on selection, with no separate direction control. List/settings loading
+keeps structure, labels and controls visible and shimmers only dynamic data with subtle yellow.
+Initial editor API and bundle loading use a centered yellow spinner below the app header.
+Global search keeps its glowing input strip
 12px apart from its results, supports arrow-key selection, and restores focus on dismissal.
 Register custom image tokens in `src/lib/utils.ts` so `cn` preserves their solid background.
 
@@ -396,8 +405,8 @@ Derived from the Vercel React/Next.js performance guidelines installed in `.agen
 7. **`ternary`, not `&&`, for conditional rendering** (`{x ? <A /> : null}`) so a falsy number can
    never leak into the DOM.
 8. **Components are never defined inside components.**
-9. **Hydration-safe by construction.** No `Date.now()` at module scope or in render; fixtures use a
-   frozen epoch.
+9. **Hydration-safe by construction.** No `Date.now()` at module scope or in render; article lists
+   return an `asOf` timestamp shared by server and client. Each fresh query advances that clock.
 10. **Types are explicit at module boundaries.** Every module exports its domain types from
     `types.ts`; components take typed props, never `any`.
 

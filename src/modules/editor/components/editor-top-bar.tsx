@@ -1,130 +1,88 @@
 "use client";
-
-import * as React from "react";
-import Link from "next/link";
 import {
-  BarChart3Icon,
-  ChevronRightIcon,
-  MessageSquareIcon,
-  MoreHorizontalIcon,
-  Share2Icon,
+  ArrowLeftIcon,
+  ChartNoAxesColumnIcon,
+  CheckIcon,
+  CloudUploadIcon,
+  AlertCircleIcon,
+  LockKeyholeIcon,
 } from "lucide-react";
-
-import { BrandMark } from "@/common-components/brand/brand-mark";
 import { Button } from "@/common-components/ui/button";
-import { AvatarStack } from "@/modules/collaboration/components/avatar-stack";
-import { InboxMenu } from "@/modules/shell/components/inbox-menu";
-import { useAccount } from "@/modules/account/components/account-provider";
-import { accountPerson } from "@/modules/account/data/account-person";
 import { cn } from "@/lib/utils";
 
-import { COLLABORATORS } from "../data/room";
-import { ShareArticleDialog } from "./share-article-dialog";
-import { useEditorRoom } from "../state/editor-room";
-
-type EditorTopBarProps = {
+export function EditorTopBar({
+  title,
+  status,
+  onSave,
+  onBack,
+  railOpen,
+  onToggleRail,
+}: {
   title: string;
-  /** Presence is a prop so the design can be reviewed with it on and off. */
-  showPresence: boolean;
-};
-
-function EditorTopBar({ title, showPresence }: EditorTopBarProps) {
-  const self = accountPerson(useAccount());
-  const { railOpen, railTab, setRailOpen, setRailTab, openInsights, unresolvedCount } =
-    useEditorRoom();
-  const [shareOpen, setShareOpen] = React.useState(false);
-
-  const livePeople = COLLABORATORS.filter((entry) => entry.live).map((entry) => entry.person);
-  const insightsActive = railOpen && railTab === "insights";
-
+  status: "saved" | "saving" | "unsaved" | "error" | "conflict";
+  onSave: () => void;
+  onBack: () => void;
+  railOpen: boolean;
+  onToggleRail: () => void;
+}) {
+  const Icon =
+    status === "saved"
+      ? CheckIcon
+      : status === "error" || status === "conflict"
+        ? AlertCircleIcon
+        : CloudUploadIcon;
   return (
-    <header
-      className={cn(
-        "bg-carbon bg-surface-wash border-graphite z-20 flex h-(--topbar-height) shrink-0 items-center",
-        "justify-between gap-2 border-b px-3 sm:gap-4 sm:px-4",
-      )}
+    <div
+      role="region"
+      aria-label="Article controls"
+      className="bg-void border-graphite-soft flex h-14 shrink-0 items-center justify-between gap-2 border-b px-5 sm:gap-6 sm:px-6"
     >
-      <div className="flex min-w-0 items-center gap-1 sm:gap-2">
-        <BrandMark size="sm" />
-        <Button variant="subtle" size="sm" nativeButton={false} render={<Link href="/articles" />}>
-          Articles
+      <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
+        <Button variant="subtle" size="icon" aria-label="Back to articles" onClick={onBack}>
+          <ArrowLeftIcon aria-hidden="true" />
         </Button>
-        <ChevronRightIcon
-          aria-hidden="true"
-          className="text-ash hidden size-2.5 shrink-0 sm:block"
-        />
-        <h1 className="text-caption text-mist hidden max-w-[320px] truncate sm:block">{title}</h1>
+        <p className="text-ui text-bone max-w-96 truncate font-medium">{title || "Untitled"}</p>
+        <span className="text-meta text-ash border-graphite hidden shrink-0 items-center gap-1.5 border-l pl-3 md:flex">
+          <LockKeyholeIcon aria-hidden="true" className="size-3" />
+          Private
+        </span>
       </div>
-
-      <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-        {showPresence && livePeople.length > 0 ? (
-          <AvatarStack
-            people={livePeople}
-            self={self}
-            surface="carbon"
-            className="mr-1 hidden sm:flex"
-          />
-        ) : null}
-
-        <Button
-          variant="accent-ghost"
-          aria-label="Share article"
-          onClick={() => setShareOpen(true)}
+      <div className="flex shrink-0 items-center gap-2 sm:gap-4">
+        <button
+          type="button"
+          onClick={onSave}
+          disabled={status === "saving" || status === "saved" || status === "conflict"}
+          aria-label={status === "saved" ? "All changes saved" : "Save article"}
+          className={cn(
+            "text-caption flex h-10 items-center gap-2 rounded-lg px-2 disabled:cursor-default",
+            status === "error" || status === "conflict" ? "text-danger" : "text-fog",
+          )}
         >
-          <Share2Icon aria-hidden="true" />
-          <span className="hidden sm:inline">Share</span>
-        </Button>
-
+          <Icon aria-hidden="true" className="size-4" />
+          <span role="status">
+            {status === "saved"
+              ? "Saved"
+              : status === "saving"
+                ? "Saving…"
+                : status === "unsaved"
+                  ? "Unsaved"
+                  : status === "conflict"
+                    ? "Conflict"
+                    : "Save failed"}
+          </span>
+        </button>
         <Button
           variant="subtle"
-          size="icon"
           aria-label="Article insights"
-          aria-pressed={insightsActive}
-          onClick={openInsights}
-          className={insightsActive ? "bg-signal/14 text-signal-tint" : undefined}
+          aria-expanded={railOpen}
+          aria-controls="editor-insights"
+          onClick={onToggleRail}
+          className={cn("max-sm:size-10 max-sm:p-0", railOpen && "text-signal-tint bg-white/5")}
         >
-          <BarChart3Icon aria-hidden="true" />
-        </Button>
-
-        <Button
-          variant="subtle"
-          size="icon"
-          className="relative"
-          aria-label={`Toggle comments, ${unresolvedCount} open`}
-          aria-pressed={railOpen && railTab === "comments"}
-          onClick={() => {
-            if (railOpen && railTab === "comments") {
-              setRailOpen(false);
-              return;
-            }
-            setRailTab("comments");
-            setRailOpen(true);
-          }}
-        >
-          <MessageSquareIcon aria-hidden="true" />
-          {unresolvedCount > 0 ? (
-            <span
-              className={cn(
-                "from-signal-glint to-signal-sink shadow-count absolute top-px right-px grid",
-                "text-void h-[15px] min-w-[15px] place-items-center rounded-full",
-                "font-strong bg-linear-to-b px-[3px] text-[9px] leading-none tabular-nums",
-              )}
-            >
-              {unresolvedCount}
-            </span>
-          ) : null}
-        </Button>
-
-        <InboxMenu indicator="dot" />
-
-        <Button variant="subtle" size="icon" aria-label="More article actions">
-          <MoreHorizontalIcon aria-hidden="true" />
+          <ChartNoAxesColumnIcon aria-hidden="true" />
+          <span className="hidden sm:inline">Insights</span>
         </Button>
       </div>
-
-      <ShareArticleDialog articleTitle={title} open={shareOpen} onOpenChange={setShareOpen} />
-    </header>
+    </div>
   );
 }
-
-export { EditorTopBar };

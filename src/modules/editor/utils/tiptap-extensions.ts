@@ -1,4 +1,4 @@
-import { Extension, Mark, mergeAttributes, Node as TiptapNode } from "@tiptap/core";
+import { Mark, mergeAttributes, Node as TiptapNode } from "@tiptap/core";
 
 import { PRESENCE_COLOR_CLASS } from "@/modules/collaboration/constants";
 import type { PresenceColorIndex } from "@/modules/collaboration/types";
@@ -7,53 +7,6 @@ function toPresenceColorIndex(value: unknown): PresenceColorIndex {
   const index = Number(value);
   return index >= 1 && index <= 8 ? (index as PresenceColorIndex) : 1;
 }
-
-/** Preserves the small set of paragraph variants used by seeded article HTML. */
-export const DocumentVariant = Extension.create({
-  name: "documentVariant",
-  addGlobalAttributes() {
-    return [
-      {
-        types: ["paragraph"],
-        attributes: {
-          variant: {
-            default: null,
-            parseHTML: (element) => element.getAttribute("data-variant"),
-            renderHTML: (attributes) =>
-              attributes.variant ? { "data-variant": attributes.variant } : {},
-          },
-        },
-      },
-    ];
-  },
-});
-
-/** A local-only comment anchor. Liveblocks will replace this mark later. */
-export const CommentThreadMark = Mark.create({
-  name: "commentThread",
-  inclusive: false,
-  addAttributes() {
-    return {
-      threadId: {
-        default: null,
-        parseHTML: (element) => element.getAttribute("data-comment-thread"),
-        renderHTML: (attributes) =>
-          attributes.threadId ? { "data-comment-thread": attributes.threadId } : {},
-      },
-      status: {
-        default: "default",
-        parseHTML: (element) => element.getAttribute("data-comment-status") ?? "default",
-        renderHTML: (attributes) => ({ "data-comment-status": attributes.status }),
-      },
-    };
-  },
-  parseHTML() {
-    return [{ tag: "mark[data-comment-thread]" }];
-  },
-  renderHTML({ HTMLAttributes }) {
-    return ["mark", HTMLAttributes, 0];
-  },
-});
 
 /** Keeps the prototype's static presence selection inside the editable DOM. */
 export const PresenceHighlightMark = Mark.create({

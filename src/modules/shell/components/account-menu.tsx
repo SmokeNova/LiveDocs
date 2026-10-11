@@ -24,9 +24,10 @@ function AccountMenu() {
   const account = useAccount();
   const router = useRouter();
   const [signingOut, setSigningOut] = useState(false);
-  const { setPaletteOpen, notify } = useWorkspaceChrome();
+  const { setPaletteOpen, notify, canLeave } = useWorkspaceChrome();
 
   async function signOut() {
+    if (!(await canLeave())) return;
     setSigningOut(true);
     try {
       const result = await authClient.signOut();

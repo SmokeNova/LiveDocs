@@ -5,6 +5,8 @@ import { ArrowDownIcon, FileTextIcon } from "lucide-react";
 import { EmptyState } from "@/common-components/feedback/empty-state";
 import { Kbd } from "@/common-components/ui/kbd";
 import { Surface } from "@/common-components/ui/surface";
+import { Skeleton } from "@/common-components/ui/skeleton";
+import { ArticleRowSkeleton } from "./article-row-skeleton";
 import { cn } from "@/lib/utils";
 
 import { ArticleRow } from "./article-row";
@@ -13,10 +15,12 @@ import type { ArticleListItem, ArticleSort } from "../types";
 type ArticlesTableProps = {
   articles: ArticleListItem[];
   totalCount: number;
+  referenceTime: number;
   sort: ArticleSort;
+  direction: "asc" | "desc";
   onSortChange: (sort: ArticleSort) => void;
-  onShare: (article: ArticleListItem) => void;
   onDelete: (article: ArticleListItem) => void;
+  loading?: boolean;
 };
 
 function SortableHeader({
@@ -68,27 +72,30 @@ function SortableHeader({
 function ArticlesTable({
   articles,
   totalCount,
+  referenceTime,
   sort,
+  direction,
   onSortChange,
-  onShare,
   onDelete,
+  loading = false,
 }: ArticlesTableProps) {
+  const dateSort = sort === "created" ? "created" : "updated";
   const countLabel =
     articles.length === totalCount
-      ? `${totalCount} articles`
+      ? `${totalCount} ${totalCount === 1 ? "article" : "articles"}`
       : `${articles.length} of ${totalCount} articles`;
 
   return (
     <Surface className="overflow-hidden">
       <div role="region" aria-label="Articles table" className="overflow-x-auto">
-        <table className="w-full table-fixed border-collapse">
+        <table aria-busy={loading} className="w-full table-fixed border-collapse">
           <caption className="sr-only">Articles in the current filter</caption>
           <thead className="border-graphite border-b bg-white/2">
             <tr>
               <SortableHeader
                 label="Article"
                 active={sort === "title"}
-                direction="ascending"
+                direction={direction === "asc" ? "ascending" : "descending"}
                 onClick={() => onSortChange("title")}
               />
               <th
@@ -104,11 +111,11 @@ function ArticlesTable({
                 Access
               </th>
               <SortableHeader
-                label="Updated"
-                className="hidden w-36 lg:table-cell"
-                active={sort === "updated"}
-                direction="descending"
-                onClick={() => onSortChange("updated")}
+                label={dateSort === "created" ? "Created" : "Updated"}
+                className="w-24 lg:w-36 [&_button]:px-3 lg:[&_button]:px-5"
+                active={sort === dateSort}
+                direction={direction === "asc" ? "ascending" : "descending"}
+                onClick={() => onSortChange(dateSort)}
               />
               <th scope="col" className="relative w-16">
                 <span className="sr-only">Actions</span>
@@ -116,35 +123,40 @@ function ArticlesTable({
             </tr>
           </thead>
 
-          {articles.length > 0 ? (
+          {loading || articles.length > 0 ? (
             <>
               <tbody>
-                {articles.map((article) => (
-                  <ArticleRow
-                    key={article.id}
-                    article={article}
-                    onShare={onShare}
-                    onDelete={onDelete}
-                  />
-                ))}
+                {loading
+                  ? Array.from({ length: articles.length || 5 }, (_, index) => (
+                      <ArticleRowSkeleton key={index} />
+                    ))
+                  : articles.map((article) => (
+                      <ArticleRow
+                        key={article.id}
+                        article={article}
+                        referenceTime={referenceTime}
+                        dateSort={dateSort}
+                        onDelete={onDelete}
+                      />
+                    ))}
               </tbody>
             </>
           ) : null}
         </table>
       </div>
 
-      {articles.length > 0 ? (
+      {loading || articles.length > 0 ? (
         <div className="border-graphite-soft text-caption text-ash flex items-center justify-between gap-4 border-t px-5 py-3">
-          <span className="tabular-nums" aria-live="polite">
-            {countLabel}
-          </span>
+          <div className="tabular-nums" aria-live="polite">
+            {loading ? <Skeleton className="h-4 w-24" /> : countLabel}
+          </div>
           <span className="hidden items-center gap-2 sm:flex">
             Jump to any article <Kbd>Ctrl / ⌘ K</Kbd>
           </span>
         </div>
       ) : null}
 
-      {articles.length === 0 ? (
+      {!loading && articles.length === 0 ? (
         <EmptyState
           icon={FileTextIcon}
           title="No articles found"

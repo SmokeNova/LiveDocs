@@ -82,7 +82,7 @@ function ArticlesFilters({
               {/* GroupLabel must live inside the group it labels — see DropdownMenuLabel. */}
               <DropdownMenuLabel>Sort by</DropdownMenuLabel>
               {SORTS.map((value) => (
-                <DropdownMenuRadioItem key={value} value={value}>
+                <DropdownMenuRadioItem key={value} value={value} closeOnClick>
                   {SORT_LABELS[value]}
                 </DropdownMenuRadioItem>
               ))}

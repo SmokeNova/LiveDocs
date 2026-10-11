@@ -11,18 +11,19 @@ import { AvatarStack } from "@/modules/collaboration/components/avatar-stack";
 import { LiveBadge } from "@/modules/collaboration/components/live-badge";
 
 import { ArticleRowActions } from "./article-row-actions";
-import { FIXTURE_NOW } from "../data/articles";
 import type { ArticleListItem } from "../types";
 
 type ArticleRowProps = {
   article: ArticleListItem;
-  onShare: (article: ArticleListItem) => void;
+  referenceTime: number;
   onDelete: (article: ArticleListItem) => void;
+  dateSort: "created" | "updated";
 };
 
-function ArticleRow({ article, onShare, onDelete }: ArticleRowProps) {
+function ArticleRow({ article, referenceTime, onDelete, dateSort }: ArticleRowProps) {
   const router = useRouter();
   const href = `/articles/${article.id}`;
+  const date = dateSort === "created" ? article.createdAt : article.updatedAt;
 
   return (
     <tr
@@ -37,7 +38,7 @@ function ArticleRow({ article, onShare, onDelete }: ArticleRowProps) {
           <span
             aria-hidden="true"
             className={cn(
-              "text-fog grid size-10 shrink-0 place-items-center rounded-lg bg-white/4",
+              "text-fog hidden size-10 shrink-0 place-items-center rounded-lg bg-white/4 sm:grid",
             )}
           >
             <FileTextIcon className="size-4" strokeWidth={1.7} />
@@ -58,9 +59,7 @@ function ArticleRow({ article, onShare, onDelete }: ArticleRowProps) {
               {article.livePresence ? <LiveBadge colorIndex={article.livePresence} /> : null}
             </span>
             <span className="text-caption text-ash mt-1 block truncate">{article.snippet}</span>
-            <span className="text-meta text-fog mt-1 block sm:hidden">
-              {article.role} · {formatRelativeTime(article.updatedAt, FIXTURE_NOW)}
-            </span>
+            <span className="text-meta text-fog mt-1 block sm:hidden">{article.role}</span>
           </span>
         </div>
       </td>
@@ -81,17 +80,14 @@ function ArticleRow({ article, onShare, onDelete }: ArticleRowProps) {
         </Badge>
       </td>
 
-      <td className="text-caption text-fog hidden px-5 py-4 align-middle tabular-nums lg:table-cell">
-        <time dateTime={article.updatedAt}>
-          {formatRelativeTime(article.updatedAt, FIXTURE_NOW)}
-        </time>
+      <td className="text-caption text-fog px-3 py-4 align-middle tabular-nums lg:px-5">
+        <time dateTime={date}>{formatRelativeTime(date, referenceTime)}</time>
       </td>
 
       <td className="px-3 py-4 text-right align-middle">
         <ArticleRowActions
           title={article.title}
           onOpen={() => router.push(href)}
-          onShare={() => onShare(article)}
           onDelete={() => onDelete(article)}
         />
       </td>

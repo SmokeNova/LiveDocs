@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-10-03T11:43:39.945492+00:00",
+  "generatedAt": "2026-10-03T19:17:11+00:00",
   "title": "Design System: LiveDocs",
   "designDocument": "../../DESIGN.md",
   "extensions": {
@@ -770,7 +770,7 @@
   ],
   "narrative": {
     "northStar": "Quiet workspace, clear signal",
-    "overview": "LiveDocs preserves its Inter and Signal Yellow identity on deeper black surfaces. The workspace has an opaque glossy header, a wider article table with neutral sorting cues, and a glowing global-search strip separated from its results by 12px. Auth keeps its centered canonical logo and local hover light. Article, inbox and collaboration data remain demonstration fixtures.",
+    "overview": "LiveDocs is a collaborative article workspace. Its visual identity focuses attention on writing and the people writing together: charcoal surfaces, clear Inter typography, precise hairlines, and warm Signal Yellow for actions and selected states. The bright yellow is a useful guide through dense controls; the document stays visually dominant.\n\nThis is a refinement of the existing app, updated 4 October 2026, preserving its top navigation, article table, editor and Insights rail. A full-width app header unifies Articles, the editor and Settings; the editor adds a compact article-specific bar beneath it. Primary buttons carry a small tonal gradient. The darker workspace uses an opaque header with a neutral glossy sheen, calmer table rows and a user-requested yellow glow on the separate global-search strip. Modest corners and measured spacing keep the product recognizable.\n\nAuthentication, preferences and owner-only UUID articles persist in Postgres. The listing and palette query authenticated APIs; Tiptap title/body changes save serialized revisions with conflict protection. Insights computes document counts and heading navigation live. Comments, commenter role, demo inbox/sharing and synthetic collaborators are removed from active screens. Named presence primitives remain for future collaboration. Sharing permissions, realtime, publishing, imports, email verification and password recovery remain deferred. The article implementation plan and session handoff supersede the broader historical feature inventories.",
     "keyCharacteristics": [
       "Dark charcoal canvas with gently warm, readable neutral text.",
       "Restrained Signal Yellow actions and selections, with dark labels on filled controls.",
@@ -791,7 +791,7 @@
       },
       {
         "name": "The Separate Presence Rule",
-        "body": "Remote carets, selections, avatar rings and live dots use the collaboration palette, never Signal Yellow. Collaborator colors never fill an action button. The existing Contributions chart uses yellow for self and collaborator colors for everyone else; that chart convention does not authorize yellow remote presence.",
+        "body": "Remote carets, selections, avatar rings and live dots use the collaboration palette, never Signal Yellow. Collaborator colors never fill an action button. The former Contributions chart is removed. Its historical yellow-self convention never authorizes yellow remote presence.",
         "section": "colors"
       },
       {
@@ -820,8 +820,8 @@
       "Don't spread gradient washes across the page or use gradient display text.",
       "Don't use white labels on yellow filled actions or recolor remote collaborators yellow.",
       "Don't introduce italic display type, unrelated decorative fonts or oversized rounded cards.",
-      "Don't remove comments, inbox, sharing roles or other existing UI as part of this visual pass.",
-      "Don't treat fixture presence, saved labels, Insights or sharing as implemented backend behavior.",
+      "Don't reintroduce removed comment/demo surfaces without an explicit new product decision.",
+      "Don't treat retained presence primitives or deferred sharing as implemented realtime behavior.",
       "Don't duplicate executable CSS recipes here, add raw hex colors to markup, or create other CSS files."
     ]
   }

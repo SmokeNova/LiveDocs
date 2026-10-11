@@ -12,7 +12,7 @@ function Skeleton({ className, ...props }: React.ComponentProps<"div">) {
       data-slot="skeleton"
       className={cn(
         "rounded-md bg-white/4",
-        "bg-[linear-gradient(90deg,transparent_0%,--alpha(var(--color-paper)/6%)_50%,transparent_100%)]",
+        "bg-[linear-gradient(100deg,transparent_30%,--alpha(var(--color-signal)/14%)_50%,transparent_70%)]",
         "animate-shimmer bg-[length:200%_100%]",
         "motion-reduce:animate-none motion-reduce:bg-none",
         className,

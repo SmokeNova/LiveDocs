@@ -1,6 +1,6 @@
 "use client";
 
-import { MoreHorizontalIcon, ArrowUpRightIcon, Share2Icon, Trash2Icon } from "lucide-react";
+import { MoreHorizontalIcon, ArrowUpRightIcon, Trash2Icon } from "lucide-react";
 
 import { Button } from "@/common-components/ui/button";
 import {
@@ -14,11 +14,10 @@ import {
 type ArticleRowActionsProps = {
   title: string;
   onOpen: () => void;
-  onShare: () => void;
   onDelete: () => void;
 };
 
-function ArticleRowActions({ title, onOpen, onShare, onDelete }: ArticleRowActionsProps) {
+function ArticleRowActions({ title, onOpen, onDelete }: ArticleRowActionsProps) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -32,10 +31,6 @@ function ArticleRowActions({ title, onOpen, onShare, onDelete }: ArticleRowActio
         <DropdownMenuItem onClick={onOpen}>
           <ArrowUpRightIcon aria-hidden="true" />
           Open
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={onShare}>
-          <Share2Icon aria-hidden="true" />
-          Share…
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" onClick={onDelete}>

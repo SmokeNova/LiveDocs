@@ -8,7 +8,6 @@ import { cn } from "@/lib/utils";
 
 import { AccountMenu } from "./account-menu";
 import { GlobalSearchTrigger } from "./global-search-trigger";
-import { InboxMenu } from "./inbox-menu";
 
 const NAV_ITEMS = [
   { href: "/articles", label: "Articles" },
@@ -16,9 +15,7 @@ const NAV_ITEMS = [
 ] as const;
 
 /**
- * The workspace top bar: brand, primary nav, global search, inbox, account.
- * The editor has its own chrome (`EditorTopBar`) because it trades navigation
- * for document context.
+ * Shared application navigation, including article workspaces.
  */
 function AppTopBar() {
   const pathname = usePathname();
@@ -29,7 +26,7 @@ function AppTopBar() {
         "bg-carbon bg-header-sheen border-graphite shadow-header sticky top-0 z-20 border-b",
       )}
     >
-      <div className="mx-auto flex h-(--workspace-topbar-height) w-full max-w-(--page-max-width) items-center justify-between gap-2 px-4 sm:gap-6 sm:px-8">
+      <div className="flex h-(--workspace-topbar-height) w-full items-center justify-between gap-2 px-5 sm:gap-6 sm:px-6">
         <div className="flex min-w-0 items-center gap-2 sm:gap-5">
           <Link href="/articles" className="rounded-md" aria-label="LiveDocs home">
             <BrandMark withWordmark className="max-sm:[&>span]:hidden" />
@@ -61,7 +58,6 @@ function AppTopBar() {
         </div>
         <div className="flex min-w-0 flex-1 items-center justify-end gap-1.5 sm:gap-2.5">
           <GlobalSearchTrigger />
-          <InboxMenu />
           <AccountMenu />
         </div>
       </div>

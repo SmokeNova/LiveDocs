@@ -1,13 +1,13 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FileTextIcon, SearchIcon, PlusIcon, SettingsIcon, XIcon } from "lucide-react";
 
 import { Dialog, DialogOverlay, DialogPortal } from "@/common-components/ui/dialog";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { Kbd } from "@/common-components/ui/kbd";
-import { ARTICLES } from "@/modules/articles/data/articles";
+import { createArticle, fetchArticles } from "@/modules/articles/data/articles-client";
 import { cn } from "@/lib/utils";
 
 import type { CommandItemKind } from "../types";
@@ -25,12 +25,38 @@ type CommandRow = {
  * `cmdk` implementation will use once search is served from Postgres FTS.
  */
 function CommandPalette() {
-  const router = useRouter();
-  const { paletteOpen, setPaletteOpen, notify } = useWorkspaceChrome();
+  const client = useQueryClient();
+  const { paletteOpen, setPaletteOpen, notify, navigate } = useWorkspaceChrome();
   const [query, setQuery] = React.useState("");
   const [activeIndex, setActiveIndex] = React.useState(0);
   const listId = React.useId();
   const listRef = React.useRef<HTMLDivElement>(null);
+  const [debouncedQuery, setDebouncedQuery] = React.useState("");
+  React.useEffect(() => {
+    const timer = setTimeout(() => setDebouncedQuery(query), 250);
+    return () => clearTimeout(timer);
+  }, [query]);
+  const options = {
+    scope: "all" as const,
+    q: debouncedQuery.trim().slice(0, 200),
+    sort: "updated" as const,
+    direction: "desc" as const,
+    page: 1,
+    pageSize: 10 as const,
+  };
+  const articleQuery = useQuery({
+    queryKey: ["articles", options],
+    queryFn: ({ signal }) => fetchArticles(options, signal),
+    enabled: paletteOpen,
+  });
+  const create = useMutation({
+    mutationFn: createArticle,
+    onSuccess: (article) => {
+      void client.invalidateQueries({ queryKey: ["articles"] });
+      void navigate(`/articles/${article.id}`);
+    },
+    onError: (error) => notify(error.message, "danger"),
+  });
 
   const close = React.useCallback(() => {
     setPaletteOpen(false);
@@ -41,19 +67,15 @@ function CommandPalette() {
   const rows = React.useMemo<CommandRow[]>(() => {
     const needle = query.trim().toLowerCase();
 
-    const articles: CommandRow[] = ARTICLES.filter(
-      (article) => !needle || article.title.toLowerCase().includes(needle),
-    )
-      .slice(0, 6)
-      .map((article) => ({
-        id: `article-${article.id}`,
-        label: article.title,
-        kind: "Article",
-        run: () => {
-          close();
-          router.push(`/articles/${article.id}`);
-        },
-      }));
+    const articles: CommandRow[] = (articleQuery.data?.items ?? []).slice(0, 6).map((article) => ({
+      id: `article-${article.id}`,
+      label: article.title,
+      kind: "Article",
+      run: () => {
+        close();
+        void navigate(`/articles/${article.id}`);
+      },
+    }));
 
     const actions = [
       {
@@ -62,7 +84,7 @@ function CommandPalette() {
         kind: "Action" as const,
         run: () => {
           close();
-          notify("Draft created");
+          if (!create.isPending) create.mutate();
         },
       },
       {
@@ -71,7 +93,7 @@ function CommandPalette() {
         kind: "Action" as const,
         run: () => {
           close();
-          router.push("/settings");
+          void navigate("/settings");
         },
       },
     ].filter(
@@ -79,7 +101,7 @@ function CommandPalette() {
     ) satisfies CommandRow[];
 
     return [...articles, ...actions];
-  }, [close, query, notify, router]);
+  }, [close, query, articleQuery.data, navigate, create]);
 
   function handleKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
     if (!rows.length) return;
@@ -149,6 +171,16 @@ function CommandPalette() {
           </div>
 
           <div className="bg-obsidian bg-menu-sheen shadow-palette overflow-hidden rounded-2xl">
+            {articleQuery.isFetching ? (
+              <p role="status" className="text-caption text-ash px-5 pt-3">
+                Searching articles…
+              </p>
+            ) : null}
+            {articleQuery.error ? (
+              <p role="alert" className="text-caption text-danger px-5 pt-3">
+                {articleQuery.error.message}
+              </p>
+            ) : null}
             <div
               id={listId}
               ref={listRef}
