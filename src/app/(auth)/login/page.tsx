@@ -8,7 +8,14 @@ import { getSession } from "@/server/auth/session";
 export const metadata: Metadata = { title: "Log in" };
 
 export default async function Page({ searchParams }: PageProps<"/login">) {
-  const destination = safeReturnPath((await searchParams).next);
-  if (await getSession()) redirect(destination);
-  return <AuthForm mode="login" destination={destination} />;
+  const params = await searchParams;
+  const destination = safeReturnPath(params.next);
+  const session = await getSession();
+  if (session)
+    redirect(
+      session.user.emailVerified
+        ? destination
+        : `/verify-email?next=${encodeURIComponent(destination)}`,
+    );
+  return <AuthForm mode="login" destination={destination} verified={params.verified === "1"} />;
 }

@@ -6,7 +6,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createAuth } from "@/modules/auth/data/auth-config";
 import { accountRepository } from "@/modules/account/data/account-repository";
-import { account, session, user } from "@/server/db/auth-schema";
+import { account, session, user, verification } from "@/server/db/auth-schema";
+import type { AuthEmailSender } from "@/modules/auth/types";
 
 const origin = "http://localhost:3000";
 const password = "a long test passphrase";
@@ -14,10 +15,25 @@ const password = "a long test passphrase";
 describe("PostgreSQL authentication and accounts", () => {
   const postgres = new PGlite();
   const db = drizzle(postgres);
-  const auth = createAuth(db, {
-    BETTER_AUTH_URL: origin,
-    BETTER_AUTH_SECRET: "a-test-only-secret-that-is-long-enough-for-auth",
-  });
+  const codes = new Map<string, string>();
+  const resetLinks = new Map<string, string>();
+  const mail: AuthEmailSender = {
+    reserveRequest: async () => {},
+    sendVerificationOtp: async (email, otp) => {
+      codes.set(email, otp);
+    },
+    sendPasswordReset: async (email, url) => {
+      resetLinks.set(email, url);
+    },
+  };
+  const auth = createAuth(
+    db,
+    {
+      BETTER_AUTH_URL: origin,
+      BETTER_AUTH_SECRET: "a-test-only-secret-that-is-long-enough-for-auth",
+    },
+    mail,
+  );
   const repository = accountRepository(db);
   let cookie = "";
   let userId = "";
@@ -50,7 +66,7 @@ describe("PostgreSQL authentication and accounts", () => {
     await postgres.close();
   });
 
-  it("registers an unverified account, stores Argon2id, and sets an HttpOnly cookie", async () => {
+  it("registers an unverified account, stores Argon2id and sends a hashed OTP without a session", async () => {
     const response = await request("/sign-up/email", {
       name: "Test Writer",
       email: "writer@example.com",
@@ -60,7 +76,37 @@ describe("PostgreSQL authentication and accounts", () => {
     const data = await response.json();
     userId = data.user.id;
     expect(data.user.emailVerified).toBe(false);
-    const header = response.headers.get("set-cookie")!;
+    expect(response.headers.get("set-cookie")).toBeNull();
+    expect(data.token).toBeNull();
+    expect(codes.get("writer@example.com")).toMatch(/^\d{6}$/);
+    const [proof] = await db
+      .select()
+      .from(verification)
+      .where(eq(verification.identifier, "email-verification-otp-writer@example.com"));
+    expect(proof.value).not.toContain(codes.get("writer@example.com"));
+    expect(await db.select().from(session).where(eq(session.userId, userId))).toHaveLength(0);
+    const blocked = await request(
+      "/sign-in/email",
+      { email: "writer@example.com", password },
+      "",
+      "192.0.2.100",
+    );
+    expect(blocked.status).toBe(403);
+    expect((await blocked.json()).code).toBe("EMAIL_NOT_VERIFIED");
+    const verified = await request("/email-otp/verify-email", {
+      email: "writer@example.com",
+      otp: codes.get("writer@example.com"),
+    });
+    expect(verified.status).toBe(200);
+    expect(verified.headers.get("set-cookie")).toBeNull();
+    const login = await request(
+      "/sign-in/email",
+      { email: "writer@example.com", password },
+      "",
+      "192.0.2.101",
+    );
+    expect(login.status).toBe(200);
+    const header = login.headers.get("set-cookie")!;
     expect(header).toContain("HttpOnly");
     expect(header.toLowerCase()).toContain("samesite=lax");
     cookie = header.split(";")[0];
@@ -95,14 +141,15 @@ describe("PostgreSQL authentication and accounts", () => {
     expect((await wrong.json()).code).toBe((await missing.json()).code);
   });
 
-  it("rejects duplicate registration and short passwords", async () => {
+  it("conceals duplicate registration and rejects short passwords", async () => {
     const duplicate = await request(
       "/sign-up/email",
       { name: "Another", email: "writer@example.com", password },
       "",
       "192.0.2.2",
     );
-    expect(duplicate.status).toBeGreaterThanOrEqual(400);
+    expect(duplicate.status).toBe(200);
+    expect((await duplicate.json()).token).toBeNull();
     const short = await request(
       "/sign-up/email",
       { name: "Short", email: "short@example.com", password: "short" },
@@ -297,5 +344,213 @@ describe("PostgreSQL authentication and accounts", () => {
     );
     expect((await request("/sign-out", {}, loginCookie)).status).toBe(200);
     expect(await (await request("/get-session", undefined, loginCookie)).json()).toBeNull();
+  });
+
+  let nextIp = 110;
+  const edgeRequest = (path: string, body?: unknown, cookie = "") =>
+    request(path, body, cookie, `192.0.2.${nextIp++}`);
+  async function register(email: string) {
+    const response = await edgeRequest("/sign-up/email", { name: "Edge Writer", email, password });
+    expect(response.status).toBe(200);
+    return (await response.json()).user.id as string;
+  }
+
+  it("rejects expired OTPs and leaves the account unverified", async () => {
+    const email = "expired@example.com";
+    const id = await register(email);
+    await db
+      .update(verification)
+      .set({ expiresAt: new Date(0) })
+      .where(eq(verification.identifier, `email-verification-otp-${email}`));
+    expect(
+      (await edgeRequest("/email-otp/verify-email", { email, otp: codes.get(email) })).status,
+    ).toBe(400);
+    expect((await db.select().from(user).where(eq(user.id, id)))[0].emailVerified).toBe(false);
+  });
+
+  it("rotates resend codes, rejects the old one and consumes the new code once", async () => {
+    const email = "rotate@example.com";
+    await register(email);
+    const original = codes.get(email);
+    expect(
+      (await edgeRequest("/email-otp/send-verification-otp", { email, type: "email-verification" }))
+        .status,
+    ).toBe(200);
+    const newest = codes.get(email);
+    expect(newest).not.toBe(original);
+    expect((await edgeRequest("/email-otp/verify-email", { email, otp: original })).status).toBe(
+      400,
+    );
+    expect((await edgeRequest("/email-otp/verify-email", { email, otp: newest })).status).toBe(200);
+    expect((await edgeRequest("/email-otp/verify-email", { email, otp: newest })).status).toBe(400);
+  });
+
+  it("locks an OTP after five wrong attempts, including requests from different IPs", async () => {
+    const email = "attempts@example.com";
+    const id = await register(email);
+    const real = codes.get(email);
+    const wrong = real === "000000" ? "111111" : "000000";
+    for (let i = 0; i < 5; i++)
+      expect((await edgeRequest("/email-otp/verify-email", { email, otp: wrong })).status).toBe(
+        400,
+      );
+    const locked = await edgeRequest("/email-otp/verify-email", { email, otp: real });
+    expect(locked.status).toBe(403);
+    expect((await locked.json()).code).toBe("TOO_MANY_ATTEMPTS");
+    expect((await db.select().from(user).where(eq(user.id, id)))[0].emailVerified).toBe(false);
+  });
+
+  it("binds OTPs to an email address and blocks cross-origin verification", async () => {
+    const email = "bound@example.com";
+    await register(email);
+    const otp = codes.get(email);
+    expect(
+      (await edgeRequest("/email-otp/verify-email", { email: "different@example.com", otp }))
+        .status,
+    ).toBe(400);
+    expect(
+      (
+        await request(
+          "/email-otp/verify-email",
+          { email, otp },
+          "",
+          "192.0.2.201",
+          "https://attacker.example",
+        )
+      ).status,
+    ).toBe(403);
+    expect((await edgeRequest("/email-otp/verify-email", { email, otp })).status).toBe(200);
+  });
+
+  it("does not create an account when an unknown email requests verification or recovery", async () => {
+    const email = "absent@example.com";
+    expect(
+      (await edgeRequest("/email-otp/send-verification-otp", { email, type: "email-verification" }))
+        .status,
+    ).toBe(200);
+    expect(codes.has(email)).toBe(false);
+    const recovery = await edgeRequest("/request-password-reset", {
+      email,
+      redirectTo: `${origin}/reset-password`,
+    });
+    expect(recovery.status).toBe(200);
+    expect(resetLinks.has(email)).toBe(false);
+    expect(await db.select().from(user).where(eq(user.email, email))).toHaveLength(0);
+  });
+
+  it("disables alternative OTP sign-in, recovery and email-change endpoints", async () => {
+    for (const path of [
+      "/sign-in/email-otp",
+      "/email-otp/request-password-reset",
+      "/email-otp/reset-password",
+      "/email-otp/request-email-change",
+      "/email-otp/change-email",
+      "/email-otp/check-verification-otp",
+      "/send-verification-email",
+    ]) {
+      expect(
+        (
+          await edgeRequest(path, {
+            email: "writer@example.com",
+            otp: "123456",
+            type: "email-verification",
+            password,
+          })
+        ).status,
+      ).toBe(404);
+    }
+    expect(
+      (
+        await edgeRequest("/email-otp/send-verification-otp", {
+          email: "writer@example.com",
+          type: "sign-in",
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await edgeRequest("/email-otp/send-verification-otp", {
+          email: "writer@example.com",
+          type: "forget-password",
+        })
+      ).status,
+    ).toBe(400);
+  });
+
+  it("restricts password reset callbacks to the local reset page and safe workspace destinations", async () => {
+    for (const redirectTo of [
+      "https://attacker.example/reset-password",
+      `${origin}/articles`,
+      "//attacker.example/reset-password",
+    ]) {
+      expect([400, 403]).toContain(
+        (await edgeRequest("/request-password-reset", { email: "writer@example.com", redirectTo }))
+          .status,
+      );
+    }
+    expect(
+      (
+        await edgeRequest("/request-password-reset", {
+          email: "writer@example.com",
+          redirectTo: `${origin}/reset-password?next=https://attacker.example`,
+        })
+      ).status,
+    ).toBe(200);
+    const callback = new URL(
+      new URL(resetLinks.get("writer@example.com")!).searchParams.get("callbackURL")!,
+    );
+    expect(callback.searchParams.get("next")).toBe("/articles");
+  });
+
+  it("resets a password once, revokes existing sessions and invalidates other reset links", async () => {
+    const email = "recover@example.com";
+    const id = await register(email);
+    expect(
+      (await edgeRequest("/email-otp/verify-email", { email, otp: codes.get(email) })).status,
+    ).toBe(200);
+    const login = await edgeRequest("/sign-in/email", { email, password });
+    const previousCookie = login.headers.get("set-cookie")!.split(";")[0];
+    await edgeRequest("/request-password-reset", {
+      email,
+      redirectTo: `${origin}/reset-password?next=/settings`,
+    });
+    const first = new URL(resetLinks.get(email)!).pathname.split("/").pop()!;
+    await edgeRequest("/request-password-reset", {
+      email,
+      redirectTo: `${origin}/reset-password?next=/settings`,
+    });
+    const second = new URL(resetLinks.get(email)!).pathname.split("/").pop()!;
+    expect(
+      (await edgeRequest("/reset-password", { token: second, newPassword: "short" })).status,
+    ).toBe(400);
+    const newPassword = "an updated long test passphrase";
+    expect((await edgeRequest("/reset-password", { token: second, newPassword })).status).toBe(200);
+    expect(await (await edgeRequest("/get-session", undefined, previousCookie)).json()).toBeNull();
+    expect(await db.select().from(session).where(eq(session.userId, id))).toHaveLength(0);
+    expect((await edgeRequest("/reset-password", { token: second, newPassword })).status).toBe(400);
+    expect((await edgeRequest("/reset-password", { token: first, newPassword })).status).toBe(400);
+    expect((await edgeRequest("/sign-in/email", { email, password })).status).toBe(401);
+    expect((await edgeRequest("/sign-in/email", { email, password: newPassword })).status).toBe(
+      200,
+    );
+  });
+
+  it("rejects expired reset links without changing the password", async () => {
+    const email = "reset-expired@example.com";
+    await register(email);
+    await edgeRequest("/request-password-reset", { email, redirectTo: `${origin}/reset-password` });
+    const token = new URL(resetLinks.get(email)!).pathname.split("/").pop()!;
+    await db
+      .update(verification)
+      .set({ expiresAt: new Date(0) })
+      .where(eq(verification.identifier, `reset-password:${token}`));
+    expect(
+      (await edgeRequest("/reset-password", { token, newPassword: "a new long passphrase" }))
+        .status,
+    ).toBe(400);
+    expect(
+      (await edgeRequest("/email-otp/verify-email", { email, otp: codes.get(email) })).status,
+    ).toBe(200);
+    expect((await edgeRequest("/sign-in/email", { email, password })).status).toBe(200);
   });
 });

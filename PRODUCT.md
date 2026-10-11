@@ -12,7 +12,7 @@ LiveDocs is a portfolio demonstration of people writing articles together. The c
 
 ## Capabilities and constraints
 
-Neon Postgres, Drizzle, Better Auth and Argon2id provide accounts and persisted preferences. Private articles have UUID identities, authenticated CRUD, server pagination/search/sorting, and revisioned Tiptap document saving. Insights describe the actual document. The editor and settings refine the established visual system. Sharing, realtime, publishing, imports, email verification, password recovery and OAuth are deferred; comments are removed from this scope.
+Neon Postgres, Drizzle, Better Auth and Argon2id provide accounts and persisted preferences. Private articles have UUID identities, authenticated CRUD, server pagination/search/sorting, and revisioned Tiptap document saving. Insights describe the actual document. The editor and settings refine the established visual system. Resend account emails, signup verification by OTP and password recovery are implemented and validated. A one-time verification backfill for pre-implementation accounts is planned before permissions rollout. Sharing, realtime, publishing, imports and OAuth remain deferred; comments are removed from this scope.
 
 ## Brand commitments
 

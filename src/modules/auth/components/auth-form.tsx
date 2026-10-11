@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useSyncExternalStore, useRef, useState } from "react";
 import {
   ArrowRightIcon,
   CircleAlertIcon,
@@ -19,10 +19,21 @@ import { authClient } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/modules/auth/constants";
 import { loginSchema, signupSchema } from "@/modules/auth/schemas";
+import { EMAIL_RESEND_COOLDOWN } from "@/modules/auth/constants";
+import { useClientReady } from "@/modules/auth/state/use-client-ready";
+import {
+  rememberVerification,
+  clearVerifiedEmail,
+  subscribeAuthEmail,
+  verifiedEmailSnapshot,
+  serverEmailSnapshot,
+} from "@/modules/auth/utils/verification-email";
 
 type AuthField = "name" | "email" | "password";
 
 function errorMessage(error: { code?: string; status?: number }, signup: boolean) {
+  if (error.code === "AUTH_EMAIL_NOT_CONFIGURED")
+    return "Account emails are not configured yet. Please try again later.";
   if (error.status === 429) return "Too many attempts. Wait a minute, then try again.";
   if (error.code === "INVALID_EMAIL_OR_PASSWORD")
     return "The email or password is incorrect. Check your details and try again.";
@@ -49,14 +60,30 @@ function errorMessage(error: { code?: string; status?: number }, signup: boolean
 const fieldClassName =
   "text-body h-12 rounded-lg border-graphite-strong bg-carbon px-3.5 caret-signal transition-[background-color,border-color,box-shadow] focus-visible:bg-obsidian motion-reduce:transition-none";
 
-export function AuthForm({ mode, destination }: { mode: "login" | "signup"; destination: string }) {
+export function AuthForm({
+  mode,
+  destination,
+  verified = false,
+}: {
+  mode: "login" | "signup";
+  destination: string;
+  verified?: boolean;
+}) {
   const signup = mode === "signup";
+  const ready = useClientReady();
   const router = useRouter();
   const pendingRef = useRef(false);
   const formRef = useRef<HTMLFormElement>(null);
   const errorRef = useRef<HTMLDivElement>(null);
   const [pending, setPending] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const verifiedEmail = useSyncExternalStore(
+    subscribeAuthEmail,
+    verifiedEmailSnapshot,
+    serverEmailSnapshot,
+  );
+  const [emailInput, setEmailValue] = useState<string | null>(null);
+  const emailValue = emailInput ?? (!signup && verified ? verifiedEmail : "");
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<AuthField, string>>>({});
   const alternate = `${signup ? "/login" : "/signup"}?next=${encodeURIComponent(destination)}`;
@@ -110,11 +137,23 @@ export function AuthForm({ mode, destination }: { mode: "login" | "signup"; dest
           })
         : await authClient.signIn.email({ email, password, rememberMe: true });
       if (result.error) {
+        if (!signup && result.error.code === "EMAIL_NOT_VERIFIED") {
+          // The password was accepted, but no session is issued until verification.
+          rememberVerification(email.toLowerCase(), 0);
+          succeeded = true;
+          router.replace(`/verify-email?next=${encodeURIComponent(destination)}`);
+          return;
+        }
         reportError(errorMessage(result.error, signup));
         return;
       }
       succeeded = true;
-      router.replace(destination);
+      clearVerifiedEmail();
+      if (signup)
+        rememberVerification(email.toLowerCase(), Date.now() + EMAIL_RESEND_COOLDOWN * 1000);
+      router.replace(
+        signup ? `/verify-email?next=${encodeURIComponent(destination)}` : destination,
+      );
       router.refresh();
     } catch {
       reportError("Connection interrupted. Check your internet connection and try again.");
@@ -135,11 +174,22 @@ export function AuthForm({ mode, destination }: { mode: "login" | "signup"; dest
           {signup ? "Your next draft starts here." : "Welcome back."}
         </h1>
         <p className="text-body-sm text-fog mt-3 text-pretty">
-          {signup ? "Create your LiveDocs account." : "Log in to your LiveDocs workspace."}
+          {signup
+            ? "Create your account, then verify your email."
+            : verified
+              ? "Your email is verified. Log in to your workspace."
+              : "Log in to your LiveDocs workspace."}
         </p>
       </div>
 
-      <form ref={formRef} onSubmit={submit} noValidate className="mt-8" aria-busy={pending}>
+      <form
+        method="post"
+        ref={formRef}
+        onSubmit={submit}
+        noValidate
+        className="mt-8"
+        aria-busy={pending}
+      >
         <fieldset disabled={pending} className="space-y-5">
           {signup ? (
             <div className="space-y-2">
@@ -180,10 +230,14 @@ export function AuthForm({ mode, destination }: { mode: "login" | "signup"; dest
               spellCheck={false}
               required
               maxLength={254}
+              value={emailValue}
               placeholder="you@example.com"
               aria-invalid={Boolean(fieldErrors.email)}
               aria-describedby={fieldErrors.email ? "email-error" : undefined}
-              onChange={() => clearFieldError("email")}
+              onChange={(event) => {
+                setEmailValue(event.target.value);
+                clearFieldError("email");
+              }}
               className={fieldClassName}
             />
             {fieldErrors.email ? (
@@ -239,6 +293,19 @@ export function AuthForm({ mode, destination }: { mode: "login" | "signup"; dest
                 {fieldErrors.password}
               </p>
             ) : null}
+            {!signup ? (
+              <Link
+                href={`/forgot-password?next=${encodeURIComponent(destination)}`}
+                className="text-caption text-signal-tint inline-flex min-h-11 items-center rounded-sm underline underline-offset-4"
+                tabIndex={pending ? -1 : undefined}
+                aria-disabled={pending || undefined}
+                onClick={(event) => {
+                  if (pendingRef.current) event.preventDefault();
+                }}
+              >
+                Forgot password?
+              </Link>
+            ) : null}
           </div>
 
           {error ? (
@@ -258,7 +325,7 @@ export function AuthForm({ mode, destination }: { mode: "login" | "signup"; dest
             variant="primary"
             size="lg"
             className="group text-body-sm enabled:hover:shadow-auth-action-hover relative mt-2 h-12 w-full overflow-hidden duration-(--duration-base) motion-reduce:transition-none"
-            disabled={pending}
+            disabled={!ready || pending}
           >
             <span
               aria-hidden="true"
@@ -300,6 +367,16 @@ export function AuthForm({ mode, destination }: { mode: "login" | "signup"; dest
           {signup ? "Log in" : "Create an account"}
         </Link>
       </p>
+      {!signup ? (
+        <p className="text-caption text-fog text-center">
+          <Link
+            href={`/verify-email?next=${encodeURIComponent(destination)}`}
+            className="text-signal-tint inline-flex min-h-11 items-center rounded-sm underline underline-offset-4"
+          >
+            Need to verify your email?
+          </Link>
+        </p>
+      ) : null}
     </section>
   );
 }

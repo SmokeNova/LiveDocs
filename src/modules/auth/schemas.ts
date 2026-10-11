@@ -24,3 +24,13 @@ export const signupSchema = loginSchema.extend({
     `Use at least ${PASSWORD_MIN_LENGTH} characters. Try a few memorable words.`,
   ),
 });
+
+export const resetPasswordSchema = z
+  .object({
+    password: signupSchema.shape.password,
+    confirmPassword: z.string().min(1, "Confirm your new password."),
+  })
+  .refine((values) => values.password === values.confirmPassword, {
+    path: ["confirmPassword"],
+    message: "The passwords do not match.",
+  });

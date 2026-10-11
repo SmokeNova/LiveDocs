@@ -12,6 +12,7 @@ A collaborative article editor in development, with private writing and durable 
 - **Current implementation scope:** [Articles plan](docs/ARTICLES_IMPLEMENTATION_PLAN.md)
 - **Article API and storage:** [Articles setup](docs/ARTICLES_SETUP.md)
 - **Database and Vercel setup:** [Authentication setup](docs/AUTH_SETUP.md)
+- **Account emails and recovery:** [Email setup](docs/EMAIL_SETUP.md) and [validation evidence](docs/EMAIL_REVIEW.md).
 
 ---
 
@@ -52,24 +53,24 @@ and authenticated pages do.
 
 ### Built
 
-| Area              | What exists                                                                                       |
-| ----------------- | ------------------------------------------------------------------------------------------------- |
-| Design tokens     | Complete Tailwind v4 `@theme` for colour, type, radii, elevation, motion and presence             |
-| Common components | shadcn/Base UI primitives restyled onto LiveDocs tokens, plus LiveDocs-native primitives          |
-| App shell         | Top bar, primary nav, account menu, real article search/create palette and toasts                 |
-| Articles list     | Owned UUID articles, URL filters/search/sorting, server pagination and confirmed permanent delete |
-| Editor            | Detail API, editable title, rich text, serialized autosave, revision conflicts and draft recovery |
-| Insights          | Live document statistics and navigable heading outline, desktop rail/mobile dialog                |
-| Settings          | Persisted profile/preferences; unavailable operations explained in place                          |
-| Authentication    | Login, sign-up, sign-out, Argon2id credentials, database sessions and route protection            |
-| Account data      | Real name/email in the account menu; persisted name, spellcheck and editor width preferences      |
-| Database          | Neon-compatible Postgres pool, Drizzle schema/migrations, validation and connection check scripts |
-| Errors            | `not-found` screen                                                                                |
+| Area              | What exists                                                                                                                    |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Design tokens     | Complete Tailwind v4 `@theme` for colour, type, radii, elevation, motion and presence                                          |
+| Common components | shadcn/Base UI primitives restyled onto LiveDocs tokens, plus LiveDocs-native primitives                                       |
+| App shell         | Top bar, primary nav, account menu, real article search/create palette and toasts                                              |
+| Articles list     | Owned UUID articles, URL filters/search/sorting, server pagination and confirmed permanent delete                              |
+| Editor            | Detail API, editable title, rich text, serialized autosave, revision conflicts and draft recovery                              |
+| Insights          | Live document statistics and navigable heading outline, desktop rail/mobile dialog                                             |
+| Settings          | Persisted profile/preferences; unavailable operations explained in place                                                       |
+| Authentication    | Login/sign-up/sign-out, verification OTP, password recovery, Argon2id credentials and database sessions; email slice validated |
+| Account data      | Real name/email in the account menu; persisted name, spellcheck and editor width preferences                                   |
+| Database          | Neon-compatible Postgres pool, Drizzle schema/migrations, validation and connection check scripts                              |
+| Errors            | `not-found` screen                                                                                                             |
 
 ### Deliberately not built yet
 
-Sharing permissions, Liveblocks/Yjs, uploads, publishing, imports, email verification, password
-recovery and OAuth. Comments and their UI are removed from the current product scope. Inbox and
+Sharing permissions, Liveblocks/Yjs, uploads, publishing, imports and OAuth. Account verification
+and password recovery are implemented and validated; see the email review. Comments and their UI are removed from the current product scope. Inbox and
 synthetic collaboration are removed from active screens; named presence primitives remain for later.
 Photos, email changes and account deletion are visibly unavailable in settings; their old demo
 controls do not perform backend operations.
@@ -106,7 +107,7 @@ controls do not perform backend operations.
 | Quality gates | ESLint, Prettier, Husky, commitlint         | Enforced pre-commit                                   |
 
 **Deferred by design** (see the implementation plan): Liveblocks/Yjs, Zustand,
-Cloudinary, Resend and Playwright.
+Cloudinary and Playwright. Resend now provides account emails; see the email setup above.
 
 ---
 
@@ -469,6 +470,12 @@ land.
 
 ## Scripts
 
+`pnpm test` runs Vitest unit tests and migration-backed PostgreSQL integration tests with PGlite.
+The current suite has 79 tests across nine files, including auth/OTP/recovery, session boundaries,
+mail budgets, article CRUD/isolation, save queues, validation and UI class merging. Automated auth
+tests use a recording sender and do not send real emails or require a Resend key. Browser checks
+are documented separately in the email review.
+
 | Script               | What it does                                       |
 | -------------------- | -------------------------------------------------- |
 | `pnpm dev`           | Dev server                                         |
@@ -479,7 +486,7 @@ land.
 | `pnpm typecheck`     | `tsc --noEmit`                                     |
 | `pnpm format`        | Prettier write                                     |
 | `pnpm format:check`  | Prettier check                                     |
-| `pnpm test`          | Auth/account integration and boundary tests        |
+| `pnpm test`          | Unit and PostgreSQL integration tests              |
 | `pnpm auth:generate` | Regenerate Better Auth's Drizzle declarations      |
 | `pnpm db:generate`   | Generate committed SQL migrations offline          |
 | `pnpm db:migrate`    | Apply migrations using the direct Neon URL         |

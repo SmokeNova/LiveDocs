@@ -2,19 +2,40 @@ import { APIError, betterAuth } from "better-auth";
 import { createAuthMiddleware } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
+import { emailOTP } from "better-auth/plugins/email-otp";
+import { and, eq, like } from "drizzle-orm";
 
-import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/modules/auth/constants";
+import {
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+  EMAIL_OTP_LENGTH,
+  EMAIL_OTP_EXPIRES_IN,
+  EMAIL_OTP_ALLOWED_ATTEMPTS,
+  PASSWORD_RESET_EXPIRES_IN,
+} from "@/modules/auth/constants";
 import { hashPassword, verifyPassword } from "@/modules/auth/utils/password";
 import type { RuntimeEnv } from "@/modules/auth/utils/env-schema";
 import * as authSchema from "@/server/db/auth-schema";
 import { accountSchema } from "@/modules/account/schemas";
 import { emailSchema } from "@/modules/auth/schemas";
+import { safeReturnPath } from "@/modules/auth/utils/return-path";
+import type { AuthEmailSender } from "@/modules/auth/types";
 
 /** Pure configuration factory shared with PostgreSQL integration tests. */
 export function createAuth(
   database: Parameters<typeof drizzleAdapter>[0],
   env: Pick<RuntimeEnv, "BETTER_AUTH_SECRET" | "BETTER_AUTH_URL">,
+  mail?: AuthEmailSender,
+  backgroundTask?: (promise: Promise<unknown>) => void,
 ) {
+  function requireMail() {
+    if (!mail)
+      throw new APIError("SERVICE_UNAVAILABLE", {
+        code: "AUTH_EMAIL_NOT_CONFIGURED",
+        message: "Account emails are not configured yet. Please try again later.",
+      });
+    return mail;
+  }
   return betterAuth({
     appName: "LiveDocs",
     baseURL: env.BETTER_AUTH_URL,
@@ -23,14 +44,90 @@ export function createAuth(
     trustedOrigins: [env.BETTER_AUTH_URL],
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
-        if (ctx.path === "/sign-up/email" || ctx.path === "/sign-in/email") {
+        if (
+          ctx.request?.method === "POST" &&
+          ctx.request.headers.get("origin") !== env.BETTER_AUTH_URL
+        ) {
+          throw new APIError("FORBIDDEN", {
+            code: "INVALID_ORIGIN",
+            message: "Use your LiveDocs application to submit this request.",
+          });
+        }
+        const disabledPaths = [
+          "/sign-in/email-otp",
+          "/email-otp/request-password-reset",
+          "/email-otp/reset-password",
+          "/forget-password/email-otp",
+          "/email-otp/request-email-change",
+          "/email-otp/change-email",
+          "/email-otp/check-verification-otp",
+          "/send-verification-email",
+          "/verify-email",
+        ];
+        if (disabledPaths.includes(ctx.path))
+          throw new APIError("NOT_FOUND", {
+            code: "AUTH_FLOW_UNAVAILABLE",
+            message: "This authentication flow is unavailable.",
+          });
+        if (
+          ctx.path === "/email-otp/send-verification-otp" &&
+          ctx.body?.type !== "email-verification"
+        )
+          throw new APIError("BAD_REQUEST", {
+            code: "INVALID_OTP_TYPE",
+            message: "Use email verification codes only.",
+          });
+        if (
+          [
+            "/sign-up/email",
+            "/sign-in/email",
+            "/email-otp/send-verification-otp",
+            "/email-otp/verify-email",
+            "/request-password-reset",
+          ].includes(ctx.path)
+        ) {
           const email = emailSchema.safeParse(ctx.body?.email);
           if (!email.success)
             throw new APIError("BAD_REQUEST", {
               code: "INVALID_EMAIL",
               message: "Use a valid email address with 254 characters or fewer.",
             });
-          ctx.body.email = email.data;
+          ctx.body.email = email.data.toLowerCase();
+        }
+        if (ctx.path === "/request-password-reset") {
+          let destination = "/articles";
+          if (ctx.body?.redirectTo) {
+            let callback: URL;
+            try {
+              callback = new URL(ctx.body.redirectTo);
+            } catch {
+              throw new APIError("BAD_REQUEST", {
+                code: "INVALID_CALLBACK",
+                message: "Use the LiveDocs password reset page.",
+              });
+            }
+            if (callback.origin !== env.BETTER_AUTH_URL || callback.pathname !== "/reset-password")
+              throw new APIError("BAD_REQUEST", {
+                code: "INVALID_CALLBACK",
+                message: "Use the LiveDocs password reset page.",
+              });
+            destination = safeReturnPath(callback.searchParams.get("next"));
+          }
+          const callback = new URL("/reset-password", env.BETTER_AUTH_URL);
+          callback.searchParams.set("next", destination);
+          ctx.body.redirectTo = callback.href;
+        }
+        if (
+          [
+            "/sign-up/email",
+            "/email-otp/send-verification-otp",
+            "/request-password-reset",
+          ].includes(ctx.path)
+        ) {
+          await requireMail().reserveRequest(
+            ctx.path === "/request-password-reset" ? "password_reset" : "verification_otp",
+            ctx.body.email,
+          );
         }
         if (ctx.path !== "/sign-up/email" && ctx.path !== "/update-user") return;
         if (ctx.path === "/update-user" && ctx.body?.name === undefined) return;
@@ -45,11 +142,36 @@ export function createAuth(
     },
     emailAndPassword: {
       enabled: true,
-      autoSignIn: true,
-      requireEmailVerification: false,
+      autoSignIn: false,
+      requireEmailVerification: true,
       minPasswordLength: PASSWORD_MIN_LENGTH,
       maxPasswordLength: PASSWORD_MAX_LENGTH,
       password: { hash: hashPassword, verify: verifyPassword },
+      resetPasswordTokenExpiresIn: PASSWORD_RESET_EXPIRES_IN,
+      revokeSessionsOnPasswordReset: true,
+      sendResetPassword: ({ user, url }) => requireMail().sendPasswordReset(user.email, url),
+      onPasswordReset: async ({ user }) => {
+        try {
+          await database
+            .delete(authSchema.verification)
+            .where(
+              and(
+                eq(authSchema.verification.value, user.id),
+                like(authSchema.verification.identifier, "reset-password:%"),
+              ),
+            );
+        } catch {
+          // Let Better Auth reach its session revocation even if extra token cleanup fails.
+          console.error(
+            "Previous password reset links could not be invalidated. Check database connectivity.",
+          );
+        }
+      },
+    },
+    emailVerification: {
+      sendOnSignUp: true,
+      sendOnSignIn: false,
+      autoSignInAfterVerification: false,
     },
     session: { expiresIn: 60 * 60 * 24 * 30, updateAge: 60 * 60 * 24 },
     rateLimit: {
@@ -60,6 +182,10 @@ export function createAuth(
       customRules: {
         "/sign-in/email": { window: 60, max: 5 },
         "/sign-up/email": { window: 60, max: 3 },
+        "/request-password-reset": { window: 60, max: 3 },
+        "/reset-password": { window: 60, max: 5 },
+        "/email-otp/send-verification-otp": { window: 60, max: 3 },
+        "/email-otp/verify-email": { window: 60, max: 5 },
       },
     },
     advanced: {
@@ -68,11 +194,31 @@ export function createAuth(
       cookiePrefix: "livedocs",
       useSecureCookies: env.BETTER_AUTH_URL.startsWith("https:"),
       defaultCookieAttributes: { httpOnly: true, sameSite: "lax", path: "/" },
+      ...(backgroundTask ? { backgroundTasks: { handler: backgroundTask } } : {}),
       ipAddress: {
         ipAddressHeaders: process.env.VERCEL ? ["x-vercel-forwarded-for"] : ["x-forwarded-for"],
       },
     },
-    plugins: [nextCookies()],
+    plugins: [
+      emailOTP({
+        overrideDefaultEmailVerification: true,
+        disableSignUp: true,
+        otpLength: EMAIL_OTP_LENGTH,
+        expiresIn: EMAIL_OTP_EXPIRES_IN,
+        allowedAttempts: EMAIL_OTP_ALLOWED_ATTEMPTS,
+        storeOTP: "hashed",
+        resendStrategy: "rotate",
+        sendVerificationOTP: ({ email, otp, type }) => {
+          if (type !== "email-verification")
+            throw new APIError("BAD_REQUEST", {
+              code: "INVALID_OTP_TYPE",
+              message: "Use email verification codes only.",
+            });
+          return requireMail().sendVerificationOtp(email, otp);
+        },
+      }),
+      nextCookies(),
+    ],
     telemetry: { enabled: false },
   });
 }

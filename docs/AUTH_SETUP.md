@@ -3,10 +3,11 @@
 This slice implements email/password registration, login and logout, database-backed sessions,
 route protection, account identity, name changes and editor preferences. It uses Better Auth
 1.7.7 and Noom's Argon2id policy: 19 MiB, two iterations, one lane, a random salt per password,
-12–128 character passwords. Verification and password recovery are intentionally deferred.
+12–128 character passwords. Account verification by OTP and password recovery are now implemented;
+validation is documented in EMAIL_REVIEW.md. Read [EMAIL_SETUP.md](EMAIL_SETUP.md) before creating accounts.
 
-Article content, collaboration, sharing and notifications are still demo data. Do not enter
-content you need to retain: local editor changes are not saved to Postgres yet. Email changes,
+Article content now persists in Postgres; see [ARTICLES_SETUP.md](ARTICLES_SETUP.md).
+Collaboration, sharing and notifications remain deferred. Email changes,
 photos and account deletion are unavailable until their functional slice.
 
 ## 1. Create the database
@@ -23,8 +24,9 @@ In Neon's connection dialog, copy both connection strings, retaining `sslmode=re
 | `BETTER_AUTH_SECRET`     | Fresh random secret, at least 32 characters                                       | Local app and Vercel runtime           |
 | `BETTER_AUTH_URL`        | Exact app origin: local `http://localhost:3000`, deployment `https://your-domain` | Local app and Vercel runtime           |
 
-These are server variables. None should have a `NEXT_PUBLIC_` prefix. No Resend, OAuth,
-Liveblocks, Redis or separate backend URL is required for this slice.
+These are server variables. None should have a `NEXT_PUBLIC_` prefix. Account emails also require
+`RESEND_API_KEY` and `AUTH_EMAIL_FROM`, documented in the email setup. OAuth,
+Liveblocks, Redis and a separate backend URL remain unnecessary.
 
 ## 2. Configure locally
 
@@ -46,12 +48,14 @@ pnpm db:check
 pnpm dev
 ```
 
-Visit `/signup`, create an account, and refresh `/articles`. The Account menu should show the
+Visit `/signup`, create an account, verify its OTP, log in, and open `/articles`. The Account menu should show the
 actual account details. Change your name and preferences in `/settings`, save, and reload to
 verify persistence. Sign out and confirm `/articles` and `/settings` return to `/login`.
 
-Registration signs in immediately and stores `emailVerified=false`. There is no email delivery
-or recovery workflow yet. Keep credentials you can remember; the application cannot reset them.
+Registration requests a verification OTP and does not sign in immediately. Verify your email,
+then log in with your password. Existing unverified accounts also need verification. Password
+recovery is available from the login page after Resend is configured. These flows are validated; see EMAIL_REVIEW.md. Earlier checks were deferred
+until the user configured Resend and authorized validation.
 
 ## 3. Configure Vercel
 

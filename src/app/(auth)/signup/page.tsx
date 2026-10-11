@@ -9,6 +9,12 @@ export const metadata: Metadata = { title: "Create account" };
 
 export default async function Page({ searchParams }: PageProps<"/signup">) {
   const destination = safeReturnPath((await searchParams).next);
-  if (await getSession()) redirect(destination);
+  const session = await getSession();
+  if (session)
+    redirect(
+      session.user.emailVerified
+        ? destination
+        : `/verify-email?next=${encodeURIComponent(destination)}`,
+    );
   return <AuthForm mode="signup" destination={destination} />;
 }
