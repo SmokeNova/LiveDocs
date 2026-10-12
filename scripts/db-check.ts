@@ -14,9 +14,9 @@ async function main() {
   try {
     // Validates connectivity AND every table this slice needs, without reading user data.
     await pool.query(
-      'SELECT 1 FROM "user", "session", "account", "verification", "rate_limit", "user_profile", "articles", "article_documents" LIMIT 0',
+      'SELECT 1 FROM "user", "session", "account", "verification", "rate_limit", "user_profile", "articles", "article_documents", "article_shares", "notifications", "email_deliveries" LIMIT 0',
     );
-    console.log("Database connection, authentication and article schemas are ready.");
+    console.log("Database connection, authentication, articles and sharing schemas are ready.");
   } finally {
     await pool.end();
   }

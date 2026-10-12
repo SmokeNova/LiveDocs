@@ -3,6 +3,8 @@
 import { FileTextIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { ShareDialog } from "@/modules/sharing/components/share-dialog";
 
 import { Badge } from "@/common-components/ui/badge";
 import { formatRelativeTime } from "@/lib/format";
@@ -22,6 +24,7 @@ type ArticleRowProps = {
 
 function ArticleRow({ article, referenceTime, onDelete, dateSort }: ArticleRowProps) {
   const router = useRouter();
+  const [shareOpen, setShareOpen] = useState(false);
   const href = `/articles/${article.id}`;
   const date = dateSort === "created" ? article.createdAt : article.updatedAt;
 
@@ -88,8 +91,12 @@ function ArticleRow({ article, referenceTime, onDelete, dateSort }: ArticleRowPr
         <ArticleRowActions
           title={article.title}
           onOpen={() => router.push(href)}
-          onDelete={() => onDelete(article)}
+          onDelete={article.mine ? () => onDelete(article) : undefined}
+          onShare={article.mine ? () => setShareOpen(true) : undefined}
         />
+        {article.mine ? (
+          <ShareDialog articleId={article.id} open={shareOpen} onOpenChange={setShareOpen} />
+        ) : null}
       </td>
     </tr>
   );

@@ -100,7 +100,7 @@ export function ArticlesPage({
               <Skeleton className="h-5 w-64" />
             ) : (
               <>
-                {ownedTotal} private {ownedTotal === 1 ? "article" : "articles"} ·{" "}
+                {ownedTotal} owned {ownedTotal === 1 ? "article" : "articles"} ·{" "}
                 {ownedTotal >= MAX_ARTICLES ? "Article limit reached" : "Your writing workspace"}
               </>
             )}
@@ -148,8 +148,10 @@ export function ArticlesPage({
           {loading || query.isFetching
             ? "Loading articles…"
             : options.scope === "shared"
-              ? "Shared articles will appear here when sharing is available."
-              : "Private to your account"}
+              ? "Articles shared with your account"
+              : options.scope === "mine"
+                ? "Articles you own"
+                : "Your articles and shared access"}
         </p>
       </div>
       <ArticlesTable

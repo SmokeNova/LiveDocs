@@ -1,16 +1,18 @@
 # LiveDocs
 
-A collaborative article editor in development, with private writing and durable documents today.
+A collaborative article editor in development, with private and shared writing, public reading and durable documents.
 
-> **Current phase: persistent private articles.** Accounts, preferences, UUID articles and Tiptap
+> **Current phase: sharing with revision-protected editing.** Accounts, preferences, UUID articles and Tiptap
 > documents persist in Postgres. The list and command palette use authenticated APIs; the editor
-> saves revisions with conflict protection. Sharing and realtime arrive in a later slice.
+> saves revisions with conflict protection. Email Viewer/Editor grants, invitations, notifications,
+> public reading and optional TXT downloads are implemented. Realtime is a later slice.
 
 - **Technical plan:** `../IMPLEMENTATION_PLAN.md`
 - **Visual system:** `../DESIGN.md`
 - **Session handoff:** `../SESSION_HANDOFF.md` (the older `CURRENT_STATE.md` is historical)
 - **Current implementation scope:** [Articles plan](docs/ARTICLES_IMPLEMENTATION_PLAN.md)
 - **Article API and storage:** [Articles setup](docs/ARTICLES_SETUP.md)
+- **Sharing and public access:** [Sharing setup](docs/SHARING_SETUP.md), [implementation contract](docs/SHARING_IMPLEMENTATION_PLAN.md), and [validation](docs/SHARING_REVIEW.md).
 - **Database and Vercel setup:** [Authentication setup](docs/AUTH_SETUP.md)
 - **Account emails and recovery:** [Email setup](docs/EMAIL_SETUP.md) and [validation evidence](docs/EMAIL_REVIEW.md).
 
@@ -61,6 +63,8 @@ and authenticated pages do.
 | Articles list     | Owned UUID articles, URL filters/search/sorting, server pagination and confirmed permanent delete                              |
 | Editor            | Detail API, editable title, rich text, serialized autosave, revision conflicts and draft recovery                              |
 | Insights          | Live document statistics and navigable heading outline, desktop rail/mobile dialog                                             |
+| Sharing           | Owner-managed Viewer/Editor grants, verified claims, invitations with durable mail states and a persisted notification inbox   |
+| Public reading    | Anonymous UUID link, read-only prose/Insights and owner-controlled saved TXT downloads                                         |
 | Settings          | Persisted profile/preferences; unavailable operations explained in place                                                       |
 | Authentication    | Login/sign-up/sign-out, verification OTP, password recovery, Argon2id credentials and database sessions; email slice validated |
 | Account data      | Real name/email in the account menu; persisted name, spellcheck and editor width preferences                                   |
@@ -69,9 +73,9 @@ and authenticated pages do.
 
 ### Deliberately not built yet
 
-Sharing permissions, Liveblocks/Yjs, uploads, publishing, imports and OAuth. Account verification
-and password recovery are implemented and validated; see the email review. Comments and their UI are removed from the current product scope. Inbox and
-synthetic collaboration are removed from active screens; named presence primitives remain for later.
+Liveblocks/Yjs, uploads, publishing, imports and OAuth. Account verification
+and password recovery are implemented and validated; see the email review. Comments and synthetic
+collaboration remain removed; a real sharing notification inbox is now implemented.
 Photos, email changes and account deletion are visibly unavailable in settings; their old demo
 controls do not perform backend operations.
 
@@ -160,7 +164,8 @@ SDK is `src/lib/auth-client.ts`.
 `src/proxy.ts` checks only cookie presence for early redirects. Every protected page and account
 mutation also validates the database session. A cookie-presence check never authorizes data access.
 Better Auth owns identity/session tables; preferences live in `user_profile`. Article metadata
-and JSON document rows are separate, commit atomically, and are scoped to the session owner.
+and JSON document rows are separate and commit atomically. The central sharing resolver authorizes
+owners and active account grants; public transports return only the approved read projection.
 Article HTTP handlers validate sessions and write origins independently of page guards.
 
 Every module uses the same internal shape. Create a subfolder only when it earns its place.
@@ -471,8 +476,9 @@ land.
 ## Scripts
 
 `pnpm test` runs Vitest unit tests and migration-backed PostgreSQL integration tests with PGlite.
-The current suite has 79 tests across nine files, including auth/OTP/recovery, session boundaries,
-mail budgets, article CRUD/isolation, save queues, validation and UI class merging. Automated auth
+The current suite has 103 tests across eleven files, including auth/OTP/recovery, session boundaries,
+safe auth logging, mail budgets, article CRUD/isolation, sharing/claim/delivery/download contracts,
+save queues, validation and UI class merging. Automated auth
 tests use a recording sender and do not send real emails or require a Resend key. Browser checks
 are documented separately in the email review.
 

@@ -1,5 +1,7 @@
 # Account emails, verification and password recovery
 
+Delivered and validated in PR #5. Sharing now uses this verified-account foundation; see [SHARING_IMPLEMENTATION_PLAN.md](SHARING_IMPLEMENTATION_PLAN.md). The configured target's approved two-account legacy backfill is complete; the original plan below remains historical.
+
 Approved scope: 11 October 2026. Implement this foundation before article sharing.
 
 ## Scope

@@ -7,9 +7,10 @@ import type { AuthEmailKind } from "@/modules/auth/types";
 /** Shared PostgreSQL limits. The caller passes an HMAC digest, never a raw address. */
 export async function reserveAuthEmailRequest<TSchema extends Record<string, unknown>>(
   db: PgDatabase<PgQueryResultHKT, TSchema>,
-  kind: AuthEmailKind,
+  kind: AuthEmailKind | "invitation",
   recipientKey: string,
   now = Date.now(),
+  extraBudgets: { key: string; max: number; window: number }[] = [],
 ) {
   const budgets = [
     { key: `auth-mail:${kind}:${recipientKey}:cooldown`, max: 1, window: 60_000 },
@@ -24,6 +25,7 @@ export async function reserveAuthEmailRequest<TSchema extends Record<string, unk
       max: 2400,
       window: 31 * 86_400_000,
     },
+    ...extraBudgets,
   ];
   await db.transaction(async (tx) => {
     for (const budget of budgets) {

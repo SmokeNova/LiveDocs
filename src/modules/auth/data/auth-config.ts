@@ -20,6 +20,7 @@ import { accountSchema } from "@/modules/account/schemas";
 import { emailSchema } from "@/modules/auth/schemas";
 import { safeReturnPath } from "@/modules/auth/utils/return-path";
 import type { AuthEmailSender } from "@/modules/auth/types";
+import { authLogger } from "@/modules/auth/utils/auth-logger";
 
 /** Pure configuration factory shared with PostgreSQL integration tests. */
 export function createAuth(
@@ -38,6 +39,7 @@ export function createAuth(
   }
   return betterAuth({
     appName: "LiveDocs",
+    logger: authLogger,
     baseURL: env.BETTER_AUTH_URL,
     secret: env.BETTER_AUTH_SECRET,
     database: drizzleAdapter(database, { provider: "pg", schema: authSchema, transaction: true }),

@@ -7,7 +7,7 @@ been applied to the configured Neon database with the user's approval.
 
 ## API contract
 
-All operations validate the database session and derive ownership from that session.
+All operations validate the database session and derive the actor from that session.
 Never send an owner ID. Foreign and missing UUIDs both return 404. Writes require
 the exact configured `BETTER_AUTH_URL` origin; JSON writes require `application/json`.
 Responses are private and non-cacheable. Failures expose a safe `{ error: { code,
@@ -21,8 +21,11 @@ message } }` envelope.
 | PATCH  | `/api/articles/:uuid` | `{revision, title?, content?}`; at least one edited field               |
 | DELETE | `/api/articles/:uuid` | Permanent owner-scoped cascading delete; 204                            |
 
-Scopes are `all`, `mine`, `shared`; the first two currently show owned articles and
-shared returns empty. Sorts are `updated`, `created`, `title`, in `asc` or `desc`
+Scopes are `all` (owned plus active account grants), `mine` (owned), and `shared`
+(active grants from other owners). Public-only articles never enter these lists.
+Owners/Editors can save; Viewers read; owners alone delete/manage access.
+See [sharing setup](SHARING_SETUP.md) for capabilities, public viewing and downloads.
+Sorts are `updated`, `created`, `title`, in `asc` or `desc`
 order with UUID tie-breaking. Page sizes are 10, 25 and 50. Pages are clamped to
 the current count. Search matches title/plaintext with literal LIKE metacharacters.
 All list queries run in one repeatable-read snapshot. The URL preserves every option.
@@ -53,8 +56,8 @@ remain the durable source; there is no unload beacon or silent last-writer overw
 
 ## Future collaboration
 
-Ownership is immutable in this slice. Add Viewer/Editor grants and collaboration
-rooms in a separate migration. `article:<uuid>` is a suitable deterministic room ID.
+Ownership remains immutable. Viewer/Editor grants are implemented by the sharing
+migration. Collaboration rooms remain separate; `article:<uuid>` is a suitable room ID.
 Seed the validated JSON exactly once when moving `documentMode` to collaborative,
 then disable local HTTP writes before enabling the Yjs provider. Add portable CRDT
 storage and one snapshot writer; do not race JSON autosave against CRDT updates.

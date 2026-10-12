@@ -12,6 +12,11 @@ import {
 import { EMPTY_DOCUMENT, MAX_ARTICLES } from "@/modules/articles/constants";
 import { documentInsights } from "@/modules/editor/utils/document-insights";
 import { AppError } from "@/server/errors";
+import {
+  resolveArticleAccess,
+  requireCapability,
+  accessCapabilities,
+} from "@/modules/sharing/data/article-access";
 
 const notFound = () =>
   new AppError(404, "NOT_FOUND", "This article does not exist or is unavailable to your account.");
@@ -29,9 +34,15 @@ export function articleService(db: ArticleDatabase, actorId: string) {
     },
     async detail(input: unknown) {
       const id = articleIdSchema.parse(input);
-      const article = await articleRepository(db).find(actorId, id);
-      if (!article) throw notFound();
-      return article;
+      return db.transaction(
+        async (tx) => {
+          const { access } = await resolveArticleAccess(tx, id, actorId);
+          const article = await articleRepository(tx).find(id, access);
+          if (!article) throw notFound();
+          return article;
+        },
+        { isolationLevel: "repeatable read", accessMode: "read only" },
+      );
     },
     async create(input: unknown) {
       const values = createArticleSchema.parse(input);
@@ -45,7 +56,7 @@ export function articleService(db: ArticleDatabase, actorId: string) {
             `You can keep up to ${MAX_ARTICLES} articles. Delete one to create another.`,
           );
         const id = await repo.insert(actorId, values.title, EMPTY_DOCUMENT);
-        return (await repo.find(actorId, id))!;
+        return (await repo.find(id, accessCapabilities("Owner", "owner", true)))!;
       });
     },
     async update(inputId: unknown, input: unknown) {
@@ -53,7 +64,9 @@ export function articleService(db: ArticleDatabase, actorId: string) {
       const values = updateArticleSchema.parse(input);
       return db.transaction(async (tx) => {
         const repo = articleRepository(tx);
-        const current = await repo.find(actorId, id, true);
+        const { access } = await resolveArticleAccess(tx, id, actorId, { lock: true });
+        requireCapability(access, "canEdit");
+        const current = await repo.find(id, access);
         if (!current) throw notFound();
         if (current.revision !== values.revision)
           throw new AppError(
@@ -72,14 +85,17 @@ export function articleService(db: ArticleDatabase, actorId: string) {
           const { text } = documentInsights(content);
           await repo.updateDocument(id, content, text);
         }
-        await repo.updateMetadata(actorId, id, values.title ?? current.title);
-        return (await repo.find(actorId, id))!;
+        await repo.updateMetadata(id, values.title ?? current.title);
+        return (await repo.find(id, access))!;
       });
     },
     async delete(input: unknown) {
       const id = articleIdSchema.parse(input);
-      const deleted = await articleRepository(db).remove(actorId, id);
-      if (!deleted.length) throw notFound();
+      await db.transaction(async (tx) => {
+        const { access } = await resolveArticleAccess(tx, id, actorId, { lock: true });
+        requireCapability(access, "canDelete");
+        await articleRepository(tx).remove(actorId, id);
+      });
     },
   };
 }

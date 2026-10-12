@@ -9,6 +9,9 @@ export function safeReturnPath(value: unknown): string {
     if (
       url.pathname !== "/settings" &&
       url.pathname !== "/articles" &&
+      !/^\/invitations\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        url.pathname,
+      ) &&
       !url.pathname.startsWith("/articles/")
     ) {
       return "/articles";

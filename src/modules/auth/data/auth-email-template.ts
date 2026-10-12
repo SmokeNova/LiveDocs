@@ -3,7 +3,7 @@ import { EMAIL_OTP_EXPIRES_IN, PASSWORD_RESET_EXPIRES_IN } from "@/modules/auth/
 export type AuthEmailTemplate = { subject: string; html: string; text: string };
 
 // Email clients require inline styles: these mirror the established globals.css tokens.
-const colors = {
+export const colors = {
   void: "#070809",
   carbon: "#0d0e10",
   graphite: "#2b2e31",
@@ -21,7 +21,13 @@ function escapeHtml(value: string) {
     .replaceAll("'", "&#039;");
 }
 
-function shell(heading: string, lead: string, content: string, origin: string) {
+export function emailShell(
+  heading: string,
+  lead: string,
+  content: string,
+  origin: string,
+  footer = "An automated account-security email from LiveDocs.",
+) {
   const logo = escapeHtml(new URL("/brand/livedocs-logo.png", origin).href);
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(heading)}</title></head>
 <body style="margin:0;background:${colors.void};color:${colors.paper};font-family:Inter,Arial,sans-serif;">
@@ -30,14 +36,14 @@ function shell(heading: string, lead: string, content: string, origin: string) {
 <tr><td style="padding:32px 24px;background:${colors.carbon};border:1px solid ${colors.graphite};border-radius:12px;">
 <h1 style="margin:0 0 14px;text-align:center;font-size:28px;font-weight:510;line-height:1.2;">${escapeHtml(heading)}</h1>
 <p style="margin:0 0 24px;text-align:center;font-size:16px;line-height:1.6;color:${colors.fog};">${escapeHtml(lead)}</p>${content}</td></tr>
-<tr><td style="padding:24px 0;text-align:center;color:${colors.fog};font-size:12px;line-height:1.6;">An automated account-security email from LiveDocs.</td></tr></table></td></tr></table></body></html>`;
+<tr><td style="padding:24px 0;text-align:center;color:${colors.fog};font-size:12px;line-height:1.6;">${escapeHtml(footer)}</td></tr></table></td></tr></table></body></html>`;
 }
 
 export function verificationOtpEmail(otp: string, origin: string): AuthEmailTemplate {
   const minutes = EMAIL_OTP_EXPIRES_IN / 60;
   return {
     subject: "Verify your LiveDocs email",
-    html: shell(
+    html: emailShell(
       "Verify your email",
       "Enter this code in LiveDocs to finish setting up your account.",
       `<p style="margin:0 0 24px;text-align:center;font-family:Consolas,monospace;font-size:36px;letter-spacing:8px;color:${colors.signal};">${escapeHtml(otp)}</p>
@@ -53,7 +59,7 @@ export function passwordResetEmail(url: string, origin: string): AuthEmailTempla
   const safeUrl = escapeHtml(url);
   return {
     subject: "Reset your LiveDocs password",
-    html: shell(
+    html: emailShell(
       "Reset your password",
       "Choose a new password for your LiveDocs account.",
       `<p style="margin:0 0 24px;text-align:center;"><a href="${safeUrl}" style="display:inline-block;background:${colors.signal};color:${colors.void};padding:14px 22px;border-radius:8px;font-size:16px;text-decoration:none;">Choose a new password</a></p>

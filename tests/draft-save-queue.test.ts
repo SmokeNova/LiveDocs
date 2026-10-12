@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { DraftSaveQueue } from "@/modules/editor/utils/draft-save-queue";
 import { ArticleRequestError } from "@/modules/articles/data/articles-client";
 import type { ArticleDetail } from "@/modules/articles/types";
+import { accessCapabilities } from "@/modules/sharing/data/article-access";
 
 const article: ArticleDetail = {
   id: crypto.randomUUID(),
@@ -9,11 +10,55 @@ const article: ArticleDetail = {
   content: { type: "doc", content: [{ type: "paragraph" }] },
   revision: 1,
   documentMode: "local",
+  ownerName: "Owner",
+  access: accessCapabilities("Owner", "owner", true),
   createdAt: "2026-10-03T10:00:00Z",
   updatedAt: "2026-10-03T10:00:00Z",
 };
 afterEach(() => vi.useRealTimers());
 describe("Serialized autosave", () => {
+  it.each([401, 403, 404])(
+    "never retries a permission loss (%i) or drops the draft",
+    async (status) => {
+      vi.useFakeTimers();
+      const persist = vi.fn().mockRejectedValue(new ArticleRequestError(status, "Access ended"));
+      const queue = new DraftSaveQueue(article, persist);
+      queue.edit({ title: "Local recovery" });
+      expect(await queue.flush()).toBe(false);
+      queue.edit({ title: "Blocked edit" });
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(await queue.flush()).toBe(false);
+      expect(persist).toHaveBeenCalledTimes(1);
+      expect(queue.getSnapshot()).toMatchObject({
+        status: "unavailable",
+        draft: { title: "Local recovery" },
+      });
+      expect(queue.isDirty()).toBe(true);
+    },
+  );
+  it("stops follow-up writes when permission refresh pauses an in-flight save", async () => {
+    vi.useFakeTimers();
+    let resolve!: (value: ArticleDetail) => void;
+    const persist = vi.fn(
+      () =>
+        new Promise<ArticleDetail>((done) => {
+          resolve = done;
+        }),
+    );
+    const queue = new DraftSaveQueue(article, persist);
+    queue.edit({ title: "First snapshot" });
+    const saving = queue.flush();
+    queue.edit({ title: "Unsaved second snapshot" });
+    queue.pause("Access ended");
+    resolve({ ...article, title: "First snapshot", revision: 2 });
+    expect(await saving).toBe(false);
+    expect(persist).toHaveBeenCalledTimes(1);
+    expect(queue.isDirty()).toBe(true);
+    expect(queue.getSnapshot()).toMatchObject({
+      status: "unavailable",
+      draft: { title: "Unsaved second snapshot" },
+    });
+  });
   it("saves typing during an in-flight request using the new revision", async () => {
     vi.useFakeTimers();
     let resolveFirst!: (value: ArticleDetail) => void;

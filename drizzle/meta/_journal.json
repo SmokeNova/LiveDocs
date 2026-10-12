@@ -15,6 +15,13 @@
       "when": 1791051518409,
       "tag": "0001_loud_random",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1791759498840,
+      "tag": "0002_vengeful_rogue",
+      "breakpoints": true
     }
   ]
 }

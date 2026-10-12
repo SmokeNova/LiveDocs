@@ -1,6 +1,6 @@
 # Resend, email verification and password recovery
 
-Implemented on `feat/auth-email-verification-recovery` and validated on 12 October 2026 after the user configured Resend. See [EMAIL_REVIEW.md](EMAIL_REVIEW.md). Sharing and public article access remain deferred.
+Implemented on `feat/auth-email-verification-recovery` and validated on 12 October 2026 after the user configured Resend. See [EMAIL_REVIEW.md](EMAIL_REVIEW.md). Sharing invitations and public article access are now implemented in the same PR; see [SHARING_SETUP.md](SHARING_SETUP.md).
 
 ## Configuration
 
@@ -36,9 +36,9 @@ Better Auth endpoints are under `/api/auth`: verification uses `/email-otp/send-
 
 ## Existing accounts and storage
 
-Accounts with `emailVerified=false` currently must verify before protected access; old unverified sessions cannot bypass this through APIs/actions. The user has requested a future one-time migration marking pre-implementation accounts verified, bounded by a frozen cutoff and legacy-ID manifest in the parent sharing plan. That backfill has not been applied; new accounts will still require OTP. No legacy accounts or articles were changed, and no auth secrets were regenerated.
+Accounts with `emailVerified=false` must verify before protected access; old unverified sessions cannot bypass this through APIs/actions. With explicit user approval, the configured target's two reviewed legacy IDs were marked verified using a private target-fingerprinted manifest and the frozen cutoff `2026-10-11T00:00:00Z`. First execution affected two rows; repeat execution affected zero. Later accounts still require OTP. Credentials, preferences and articles were preserved; auth secrets were not regenerated.
 
-OTP verification and reset links use the already migrated `verification` table. Application email limits use the existing `rate_limit` table with `auth-mail:` keys. No new database migration was generated or applied. Better Auth still owns sessions/credentials.
+OTP verification and reset links use the existing `verification` table. Application email limits use `rate_limit` with `auth-mail:` keys. Sharing adds durable invitation delivery records through migration `0002_vengeful_rogue.sql`, applied to the approved configured Neon target. Better Auth still owns sessions/credentials.
 
 Requests are limited before code rotation/token generation: one per recipient/type/minute, three per recipient/type/hour, 80 across the application per UTC day and 2,400 per UTC month. All attempts, including unknown addresses and failed delivery, count conservatively. Existing IP-based auth limits remain. Resend limits are shared with other apps on the provider account; these local caps cannot reserve Noom's provider allowance.
 
@@ -50,6 +50,6 @@ Serverless background tasks keep mail work attached to the request lifecycle. Re
 
 Other outstanding reset links are removed after a successful password change; if that extra cleanup fails, older links may remain until their 30-minute expiry. The callback does not throw on cleanup failure, so Better Auth can still revoke sessions. A reset does not independently verify an unverified account; that user must still complete the OTP flow.
 
-Validation completed after configuration: 79 tests, lint, TypeScript, build, read-only database readiness and live disposable-inbox/browser checks. Temporary LiveDocs fixtures were cleaned up; no migration, sharing implementation or deployment was performed. Read the review for evidence and runtime limitations.
+The original account-email validation passed 79 tests plus lint, TypeScript, build, read-only database readiness and live disposable-inbox/browser checks. Its fixtures were cleaned up. The subsequent sharing validation passes 103 tests and includes the approved migration/backfill, two new disposable inboxes and role/public-reader checks; see [SHARING_REVIEW.md](SHARING_REVIEW.md). No manual deployment or merge was performed. Auth logging now suppresses raw provider/SQL details and session parameters.
 
 References: [Resend domain setup](https://resend.com/docs/dashboard/domains/introduction), [Better Auth email OTP](https://better-auth.com/docs/plugins/email-otp), [Better Auth password recovery](https://better-auth.com/docs/authentication/email-password).

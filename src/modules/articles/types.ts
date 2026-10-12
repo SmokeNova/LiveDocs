@@ -49,4 +49,6 @@ export type ArticleDetail = {
   updatedAt: string;
   content: import("@tiptap/core").JSONContent;
   documentMode: "local" | "collaborative";
+  ownerName: string;
+  access: import("@/modules/sharing/types").ArticleAccess;
 };

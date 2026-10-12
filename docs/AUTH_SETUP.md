@@ -7,7 +7,7 @@ route protection, account identity, name changes and editor preferences. It uses
 validation is documented in EMAIL_REVIEW.md. Read [EMAIL_SETUP.md](EMAIL_SETUP.md) before creating accounts.
 
 Article content now persists in Postgres; see [ARTICLES_SETUP.md](ARTICLES_SETUP.md).
-Collaboration, sharing and notifications remain deferred. Email changes,
+Sharing, public reading and the persisted inbox are implemented; see [SHARING_SETUP.md](SHARING_SETUP.md). Realtime collaboration remains deferred. Email changes,
 photos and account deletion are unavailable until their functional slice.
 
 ## 1. Create the database
@@ -54,7 +54,7 @@ verify persistence. Sign out and confirm `/articles` and `/settings` return to `
 
 Registration requests a verification OTP and does not sign in immediately. Verify your email,
 then log in with your password. Existing unverified accounts also need verification. Password
-recovery is available from the login page after Resend is configured. These flows are validated; see EMAIL_REVIEW.md. Earlier checks were deferred
+recovery is available from the login page after Resend is configured. The configured target's two explicitly approved legacy accounts were marked verified through a frozen manifest; all later accounts still require OTP. See [SHARING_REVIEW.md](SHARING_REVIEW.md). These flows are validated; see EMAIL_REVIEW.md. Earlier checks were deferred
 until the user configured Resend and authorized validation.
 
 ## 3. Configure Vercel
@@ -86,12 +86,14 @@ uses `x-forwarded-for`; a self-hosted proxy would need an explicitly trusted hea
 ## 4. Schema changes and verification
 
 The committed initial migration creates `user`, `session`, `account`, `verification`,
-`rate_limit` and `user_profile`. Better Auth requires `verification` even though email flows
-are deferred. Auth schema generation uses a nonconnecting configuration and a random ephemeral
+`rate_limit` and `user_profile`. Better Auth uses `verification` for OTP and recovery flows.
+Auth schema generation uses a nonconnecting configuration and a random ephemeral
 secret; it never needs or copies live credentials.
 
 The next migration adds `articles` and `article_documents`. Apply all committed migrations,
 including this one, before using the articles list/editor. See [ARTICLES_SETUP.md](ARTICLES_SETUP.md).
+
+Migration `0002_vengeful_rogue.sql` adds sharing policy, grants, notifications and invitation delivery records. Apply it before using the current source. The auth logger emits fixed safe messages without raw SQL parameters or session details.
 
 After changing Better Auth configuration that affects schema:
 
