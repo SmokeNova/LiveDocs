@@ -1,5 +1,7 @@
 # Account email validation
 
+> **Historical record (12 October 2026).** On 15 October the `/invitations` page, client-side claim, delivery-event retries and the verify-then-log-in step described here were replaced: invitation emails link to the article or to `/signup?invite=…`, verification signs in and activates invitations on the server, and email status is a simple sent/failed with Resend. See [SHARING_IMPLEMENTATION_PLAN.md](SHARING_IMPLEMENTATION_PLAN.md) for the current contract.
+
 Verified 12 October 2026 (Asia/Karachi) on `feat/auth-email-verification-recovery`, based on main `af856ea`. This feature is delivered through a pull request to main; see the parent session handoff for the current PR and commit. No deployment, merge, sharing implementation or migration was performed.
 
 ## Automated evidence

@@ -8,8 +8,8 @@ Approved scope: 11 October 2026. Implement this foundation before article sharin
 
 - Resend account emails from `LiveDocs <no-reply@livedocs.maazimran.dev>`.
 - Mandatory account email verification with a six-digit OTP, including a dedicated `/verify-email` page, resend controls, expiry and attempt limits.
-- Registration creates an unverified account without issuing a session. After OTP verification, the user logs in with their password.
-- Login routes unverified users to verification. Protected pages/APIs also reject old unverified sessions.
+- Registration creates an unverified account without issuing a session. OTP verification signs the account in (revised 15 October 2026; originally it returned to password login).
+- Login with a correct password on an unverified account requests a fresh code and routes to verification. Verification has no standalone entry point. Protected pages/APIs also reject old unverified sessions.
 - `/forgot-password` requests a one-time reset link; `/reset-password` accepts and confirms a new password, then signs out old sessions.
 - Preserve the existing Argon2id policy, auth-page visual system, safe workspace return paths, ownership and article persistence.
 
@@ -31,11 +31,11 @@ This replaces the sharing plan's proposed invitation-specific verification. Futu
 - OTP: six digits, five-minute lifetime, five attempts, rotated on resend, hashed at rest.
 - Email budget: one request per recipient/type/minute and three per recipient/type/hour; global 80 requests per UTC day and 2,400 per UTC calendar month. Requests for unknown emails also reserve budget to keep behavior consistent. Other projects on the same Resend account consume provider limits separately.
 - Reset: Better Auth's database token, 30-minute lifetime, current password requirements, one use; invalidate other outstanding reset tokens after success and revoke sessions. Extra-token cleanup errors are logged safely without interrupting Better Auth's session-revocation step.
-- Verification never creates an authenticated session by itself. Signup/login retain account-enumeration protections from required verification and generic recovery wording.
+- Verification creates a session only for the account whose code was just proven (`autoSignInAfterVerification`), after activating pending invitations. Signup/login retain account-enumeration protections from required verification and generic recovery wording.
 
 ## Validation status and next handoff
 
-Validation was authorized after Resend setup on 12 October 2026 and completed: 79 passing tests across nine files, lint, TypeScript, build, Neon readiness and live disposable-inbox/browser checks. See `EMAIL_REVIEW.md`. The paragraphs below record the earlier implementation-only session and are historical; its testing prohibition no longer applies.
+Validation was authorized after Resend setup on 12 October 2026 and completed: 79 passing tests across nine files, lint, TypeScript, build, Neon readiness and live disposable-inbox/browser checks. The paragraphs below record the earlier implementation-only session and are historical; its testing prohibition no longer applies.
 
 Future permissions rollout must include the user-requested one-time backfill marking only pre-implementation accounts verified, with a reviewed ID manifest and fixed cutoff. It remains planned, not applied. Sharing remains the next separately authorized implementation slice.
 

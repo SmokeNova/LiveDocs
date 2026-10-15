@@ -12,9 +12,9 @@ A collaborative article editor in development, with private and shared writing, 
 - **Session handoff:** `../SESSION_HANDOFF.md` (the older `CURRENT_STATE.md` is historical)
 - **Current implementation scope:** [Articles plan](docs/ARTICLES_IMPLEMENTATION_PLAN.md)
 - **Article API and storage:** [Articles setup](docs/ARTICLES_SETUP.md)
-- **Sharing and public access:** [Sharing setup](docs/SHARING_SETUP.md), [implementation contract](docs/SHARING_IMPLEMENTATION_PLAN.md), and [validation](docs/SHARING_REVIEW.md).
+- **Sharing and public access:** [Sharing setup](docs/SHARING_SETUP.md), and [implementation contract](docs/SHARING_IMPLEMENTATION_PLAN.md).
 - **Database and Vercel setup:** [Authentication setup](docs/AUTH_SETUP.md)
-- **Account emails and recovery:** [Email setup](docs/EMAIL_SETUP.md) and [validation evidence](docs/EMAIL_REVIEW.md).
+- **Account emails and recovery:** [Email setup](docs/EMAIL_SETUP.md).
 
 ---
 
@@ -63,7 +63,7 @@ and authenticated pages do.
 | Articles list     | Owned UUID articles, URL filters/search/sorting, server pagination and confirmed permanent delete                              |
 | Editor            | Detail API, editable title, rich text, serialized autosave, revision conflicts and draft recovery                              |
 | Insights          | Live document statistics and navigable heading outline, desktop rail/mobile dialog                                             |
-| Sharing           | Owner-managed Viewer/Editor grants, verified claims, invitations with durable mail states and a persisted notification inbox   |
+| Sharing           | Owner-managed Viewer/Editor grants, invitations that activate on email verification, email status and a notification inbox     |
 | Public reading    | Anonymous UUID link, read-only prose/Insights and owner-controlled saved TXT downloads                                         |
 | Settings          | Persisted profile/preferences; unavailable operations explained in place                                                       |
 | Authentication    | Login/sign-up/sign-out, verification OTP, password recovery, Argon2id credentials and database sessions; email slice validated |
@@ -476,8 +476,8 @@ land.
 ## Scripts
 
 `pnpm test` runs Vitest unit tests and migration-backed PostgreSQL integration tests with PGlite.
-The current suite has 103 tests across eleven files, including auth/OTP/recovery, session boundaries,
-safe auth logging, mail budgets, article CRUD/isolation, sharing/claim/delivery/download contracts,
+The current suite has 104 tests across eleven files, including auth/OTP/recovery, session boundaries,
+safe auth logging, mail budgets, article CRUD/isolation, sharing/claim/invitation email/download contracts,
 save queues, validation and UI class merging. Automated auth
 tests use a recording sender and do not send real emails or require a Resend key. Browser checks
 are documented separately in the email review.

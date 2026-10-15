@@ -4,7 +4,7 @@ This slice implements email/password registration, login and logout, database-ba
 route protection, account identity, name changes and editor preferences. It uses Better Auth
 1.7.7 and Noom's Argon2id policy: 19 MiB, two iterations, one lane, a random salt per password,
 12–128 character passwords. Account verification by OTP and password recovery are now implemented;
-validation is documented in EMAIL_REVIEW.md. Read [EMAIL_SETUP.md](EMAIL_SETUP.md) before creating accounts.
+historical validation is in EMAIL_REVIEW.md. Read [EMAIL_SETUP.md](EMAIL_SETUP.md) before creating accounts.
 
 Article content now persists in Postgres; see [ARTICLES_SETUP.md](ARTICLES_SETUP.md).
 Sharing, public reading and the persisted inbox are implemented; see [SHARING_SETUP.md](SHARING_SETUP.md). Realtime collaboration remains deferred. Email changes,
@@ -93,7 +93,7 @@ secret; it never needs or copies live credentials.
 The next migration adds `articles` and `article_documents`. Apply all committed migrations,
 including this one, before using the articles list/editor. See [ARTICLES_SETUP.md](ARTICLES_SETUP.md).
 
-Migration `0002_vengeful_rogue.sql` adds sharing policy, grants, notifications and invitation delivery records. Apply it before using the current source. The auth logger emits fixed safe messages without raw SQL parameters or session details.
+Migration `0002_vengeful_rogue.sql` adds sharing policy, grants and notifications; `0003_simplify_invitation_email.sql` stores each invitation's email status on the share. Apply both before using the current source. The auth logger emits fixed safe messages without raw SQL parameters or session details.
 
 After changing Better Auth configuration that affects schema:
 

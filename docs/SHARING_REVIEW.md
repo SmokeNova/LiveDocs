@@ -1,5 +1,7 @@
 # Sharing implementation and validation
 
+> **Historical record (12 October 2026).** On 15 October the `/invitations` page, client-side claim, delivery-event retries and the verify-then-log-in step described here were replaced: invitation emails link to the article or to `/signup?invite=…`, verification signs in and activates invitations on the server, and email status is a simple sent/failed with Resend. See [SHARING_IMPLEMENTATION_PLAN.md](SHARING_IMPLEMENTATION_PLAN.md) for the current contract.
+
 Validated on 12 October 2026 on `feat/auth-email-verification-recovery`, continuing [PR #5](https://github.com/SmokeNova/LiveDocs/pull/5). The user authorized the full sharing plan, controlled disposable-inbox testing, the configured Neon migration and the exact two-account legacy manifest.
 
 ## Implemented behavior

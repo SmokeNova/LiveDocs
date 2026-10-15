@@ -1,5 +1,7 @@
 # Sharing and reading design review
 
+> **Historical record (12 October 2026).** On 15 October the `/invitations` page, client-side claim, delivery-event retries and the verify-then-log-in step described here were replaced: invitation emails link to the article or to `/signup?invite=…`, verification signs in and activates invitations on the server, and email status is a simple sent/failed with Resend. See [SHARING_IMPLEMENTATION_PLAN.md](SHARING_IMPLEMENTATION_PLAN.md) for the current contract.
+
 The 12 October 2026 sharing slice extends the existing article workspace on PR #5.
 Owners manage email Viewer/Editor grants, invitation state, public viewing and
 optional saved TXT downloads. Private Viewers and anonymous link recipients read

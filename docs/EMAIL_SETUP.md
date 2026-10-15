@@ -1,6 +1,6 @@
 # Resend, email verification and password recovery
 
-Implemented on `feat/auth-email-verification-recovery` and validated on 12 October 2026 after the user configured Resend. See [EMAIL_REVIEW.md](EMAIL_REVIEW.md). Sharing invitations and public article access are now implemented in the same PR; see [SHARING_SETUP.md](SHARING_SETUP.md).
+Implemented on `feat/auth-email-verification-recovery` and validated on 12 October 2026 after the user configured Resend; the verification journey was simplified on 15 October 2026. Sharing invitations and public article access are now implemented in the same PR; see [SHARING_SETUP.md](SHARING_SETUP.md).
 
 ## Configuration
 
@@ -25,8 +25,8 @@ The sending subdomain does not need to serve the LiveDocs website. Email templat
 ## Routes and flows
 
 - `/signup`: creates an account and requests its OTP; no authenticated session yet.
-- `/verify-email`: enter the six-digit code, or enter the email to request/resend one. Successful verification leads to password login. Storage is optional and carries only the address/cooldown, not credentials.
-- `/login`: includes Forgot password and verification links; valid credentials on an unverified account lead to verification.
+- `/verify-email`: enter the six-digit code (it submits when complete) or resend it after the cooldown. It is reachable only right after signup, or after a correct password on an unverified account; there is no on-demand verification entry, and without that context the page returns to login. Successful verification signs the account in and continues to the destination (for an invitation, the shared article). Session storage carries only the address/cooldown, not credentials.
+- `/login`: includes Forgot password. A correct password on an unverified account requests a fresh code and continues to verification.
 - `/forgot-password`: generic response for existing and missing accounts, without exposing whether an address exists.
 - `/reset-password`: choose/confirm a 12–128 character password. The link expires after 30 minutes. Missing/invalid/expired tokens offer a new reset request; successful reset revokes previous sessions and returns to login.
 
@@ -38,7 +38,7 @@ Better Auth endpoints are under `/api/auth`: verification uses `/email-otp/send-
 
 Accounts with `emailVerified=false` must verify before protected access; old unverified sessions cannot bypass this through APIs/actions. With explicit user approval, the configured target's two reviewed legacy IDs were marked verified using a private target-fingerprinted manifest and the frozen cutoff `2026-10-11T00:00:00Z`. First execution affected two rows; repeat execution affected zero. Later accounts still require OTP. Credentials, preferences and articles were preserved; auth secrets were not regenerated.
 
-OTP verification and reset links use the existing `verification` table. Application email limits use `rate_limit` with `auth-mail:` keys. Sharing adds durable invitation delivery records through migration `0002_vengeful_rogue.sql`, applied to the approved configured Neon target. Better Auth still owns sessions/credentials.
+OTP verification and reset links use the existing `verification` table. Application email limits use `rate_limit` with `auth-mail:` keys. Sharing stores each invitation's latest email outcome on `article_shares` (migrations `0002`/`0003`, applied to the approved configured Neon target). Better Auth still owns sessions/credentials.
 
 Requests are limited before code rotation/token generation: one per recipient/type/minute, three per recipient/type/hour, 80 across the application per UTC day and 2,400 per UTC month. All attempts, including unknown addresses and failed delivery, count conservatively. Existing IP-based auth limits remain. Resend limits are shared with other apps on the provider account; these local caps cannot reserve Noom's provider allowance.
 
