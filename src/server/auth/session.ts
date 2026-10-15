@@ -18,5 +18,13 @@ export const getSession = cache(async () => {
 export async function requireSession(destination = "/articles") {
   const session = await getSession();
   if (!session) redirect(`/login?next=${encodeURIComponent(safeReturnPath(destination))}`);
+  if (!session.user.emailVerified)
+    redirect(`/verify-email?next=${encodeURIComponent(safeReturnPath(destination))}`);
   return session;
 }
+
+/** Old unverified sessions cannot bypass the new account-verification policy. */
+export const getVerifiedSession = cache(async () => {
+  const session = await getSession();
+  return session?.user.emailVerified ? session : null;
+});

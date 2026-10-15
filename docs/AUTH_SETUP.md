@@ -3,10 +3,11 @@
 This slice implements email/password registration, login and logout, database-backed sessions,
 route protection, account identity, name changes and editor preferences. It uses Better Auth
 1.7.7 and Noom's Argon2id policy: 19 MiB, two iterations, one lane, a random salt per password,
-12–128 character passwords. Verification and password recovery are intentionally deferred.
+12–128 character passwords. Account verification by OTP and password recovery are now implemented;
+historical validation is in EMAIL_REVIEW.md. Read [EMAIL_SETUP.md](EMAIL_SETUP.md) before creating accounts.
 
-Article content, collaboration, sharing and notifications are still demo data. Do not enter
-content you need to retain: local editor changes are not saved to Postgres yet. Email changes,
+Article content now persists in Postgres; see [ARTICLES_SETUP.md](ARTICLES_SETUP.md).
+Sharing, public reading and the persisted inbox are implemented; see [SHARING_SETUP.md](SHARING_SETUP.md). Realtime collaboration remains deferred. Email changes,
 photos and account deletion are unavailable until their functional slice.
 
 ## 1. Create the database
@@ -23,8 +24,9 @@ In Neon's connection dialog, copy both connection strings, retaining `sslmode=re
 | `BETTER_AUTH_SECRET`     | Fresh random secret, at least 32 characters                                       | Local app and Vercel runtime           |
 | `BETTER_AUTH_URL`        | Exact app origin: local `http://localhost:3000`, deployment `https://your-domain` | Local app and Vercel runtime           |
 
-These are server variables. None should have a `NEXT_PUBLIC_` prefix. No Resend, OAuth,
-Liveblocks, Redis or separate backend URL is required for this slice.
+These are server variables. None should have a `NEXT_PUBLIC_` prefix. Account emails also require
+`RESEND_API_KEY` and `AUTH_EMAIL_FROM`, documented in the email setup. OAuth,
+Liveblocks, Redis and a separate backend URL remain unnecessary.
 
 ## 2. Configure locally
 
@@ -46,12 +48,14 @@ pnpm db:check
 pnpm dev
 ```
 
-Visit `/signup`, create an account, and refresh `/articles`. The Account menu should show the
+Visit `/signup`, create an account, verify its OTP, log in, and open `/articles`. The Account menu should show the
 actual account details. Change your name and preferences in `/settings`, save, and reload to
 verify persistence. Sign out and confirm `/articles` and `/settings` return to `/login`.
 
-Registration signs in immediately and stores `emailVerified=false`. There is no email delivery
-or recovery workflow yet. Keep credentials you can remember; the application cannot reset them.
+Registration requests a verification OTP and does not sign in immediately. Verify your email,
+then log in with your password. Existing unverified accounts also need verification. Password
+recovery is available from the login page after Resend is configured. The configured target's two explicitly approved legacy accounts were marked verified through a frozen manifest; all later accounts still require OTP. See [SHARING_REVIEW.md](SHARING_REVIEW.md). These flows are validated; see EMAIL_REVIEW.md. Earlier checks were deferred
+until the user configured Resend and authorized validation.
 
 ## 3. Configure Vercel
 
@@ -82,12 +86,14 @@ uses `x-forwarded-for`; a self-hosted proxy would need an explicitly trusted hea
 ## 4. Schema changes and verification
 
 The committed initial migration creates `user`, `session`, `account`, `verification`,
-`rate_limit` and `user_profile`. Better Auth requires `verification` even though email flows
-are deferred. Auth schema generation uses a nonconnecting configuration and a random ephemeral
+`rate_limit` and `user_profile`. Better Auth uses `verification` for OTP and recovery flows.
+Auth schema generation uses a nonconnecting configuration and a random ephemeral
 secret; it never needs or copies live credentials.
 
 The next migration adds `articles` and `article_documents`. Apply all committed migrations,
 including this one, before using the articles list/editor. See [ARTICLES_SETUP.md](ARTICLES_SETUP.md).
+
+Migration `0002_vengeful_rogue.sql` adds sharing policy, grants and notifications; `0003_simplify_invitation_email.sql` stores each invitation's email status on the share. Apply both before using the current source. The auth logger emits fixed safe messages without raw SQL parameters or session details.
 
 After changing Better Auth configuration that affects schema:
 

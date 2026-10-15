@@ -4,15 +4,41 @@ import { TableKit } from "@tiptap/extension-table";
 import { TextAlign } from "@tiptap/extension-text-align";
 import StarterKit from "@tiptap/starter-kit";
 
+/** Disable task controls at node-view creation, including views mounted after content refresh. */
+const ReadOnlyTaskItem = TaskItem.extend({
+  addNodeView() {
+    const createView = this.parent?.();
+    if (!createView) return null;
+    return (props) => {
+      const view = createView(props);
+      const input = (view.dom as HTMLElement).querySelector<HTMLInputElement>(
+        'input[type="checkbox"]',
+      );
+      if (input) {
+        input.disabled = true;
+        input.tabIndex = -1;
+      }
+      return view;
+    };
+  },
+});
+
 /** Shared server validation/client document schema. Presence is never persisted. */
-export function documentExtensions() {
+export function documentExtensions(readOnly = false) {
   return [
     StarterKit.configure({
       heading: { levels: [1, 2, 3] },
-      link: { autolink: true, openOnClick: false, HTMLAttributes: { rel: "noopener noreferrer" } },
+      link: {
+        autolink: true,
+        openOnClick: readOnly,
+        HTMLAttributes: { rel: "noopener noreferrer" },
+      },
     }),
     TaskList,
-    TaskItem.configure({ nested: true }),
+    (readOnly ? ReadOnlyTaskItem : TaskItem).configure({
+      nested: true,
+      onReadOnlyChecked: () => false,
+    }),
     TableKit,
     Image.configure({ allowBase64: false }),
     TextAlign.configure({ types: ["heading", "paragraph"] }),

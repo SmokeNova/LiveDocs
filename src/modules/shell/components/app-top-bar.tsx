@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 
 import { AccountMenu } from "./account-menu";
 import { GlobalSearchTrigger } from "./global-search-trigger";
+import { NotificationInbox } from "@/modules/notifications/components/notification-inbox";
 
 const NAV_ITEMS = [
   { href: "/articles", label: "Articles" },
@@ -58,6 +59,7 @@ function AppTopBar() {
         </div>
         <div className="flex min-w-0 flex-1 items-center justify-end gap-1.5 sm:gap-2.5">
           <GlobalSearchTrigger />
+          <NotificationInbox />
           <AccountMenu />
         </div>
       </div>

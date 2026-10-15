@@ -10,10 +10,10 @@ type Dependencies = {
   origin: () => string;
 };
 
-async function readJson(request: Request) {
+export async function readJson(request: Request, maxBytes = MAX_REQUEST_BYTES) {
   if (!request.headers.get("content-type")?.startsWith("application/json"))
     throw new AppError(415, "CONTENT_TYPE", "Send this request as JSON.");
-  if (Number(request.headers.get("content-length")) > MAX_REQUEST_BYTES)
+  if (Number(request.headers.get("content-length")) > maxBytes)
     throw new AppError(413, "REQUEST_TOO_LARGE", "This article is too large to save.");
   const reader = request.body?.getReader();
   if (!reader) throw new AppError(400, "INVALID_JSON", "Supply a JSON request body.");
@@ -24,7 +24,7 @@ async function readJson(request: Request) {
       const { done, value } = await reader.read();
       if (done) break;
       size += value.byteLength;
-      if (size > MAX_REQUEST_BYTES) {
+      if (size > maxBytes) {
         await reader.cancel();
         throw new AppError(413, "REQUEST_TOO_LARGE", "This article is too large to save.");
       }

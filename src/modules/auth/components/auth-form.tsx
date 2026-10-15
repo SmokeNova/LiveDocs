@@ -1,28 +1,32 @@
 "use client";
 
-import { useRef, useState } from "react";
-import {
-  ArrowRightIcon,
-  CircleAlertIcon,
-  EyeIcon,
-  EyeOffIcon,
-  LoaderCircleIcon,
-} from "lucide-react";
+import { useRef, useState, type ReactNode } from "react";
+import { EyeIcon, EyeOffIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
-import { BrandMark } from "@/common-components/brand/brand-mark";
 import { Button } from "@/common-components/ui/button";
 import { Input } from "@/common-components/ui/input";
 import { Label } from "@/common-components/ui/label";
 import { authClient } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
-import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/modules/auth/constants";
+import {
+  EMAIL_RESEND_COOLDOWN,
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+} from "@/modules/auth/constants";
 import { loginSchema, signupSchema } from "@/modules/auth/schemas";
+import { authEmailError } from "@/modules/auth/utils/auth-error";
+import { rememberVerification } from "@/modules/auth/utils/verification-email";
+import { AuthAlert } from "./auth-alert";
+import { AuthFrame } from "./auth-frame";
+import { AuthSubmit } from "./auth-submit";
 
 type AuthField = "name" | "email" | "password";
 
 function errorMessage(error: { code?: string; status?: number }, signup: boolean) {
+  if (error.code === "AUTH_EMAIL_NOT_CONFIGURED")
+    return "Account emails are not configured yet. Please try again later.";
   if (error.status === 429) return "Too many attempts. Wait a minute, then try again.";
   if (error.code === "INVALID_EMAIL_OR_PASSWORD")
     return "The email or password is incorrect. Check your details and try again.";
@@ -48,26 +52,56 @@ function errorMessage(error: { code?: string; status?: number }, signup: boolean
 
 const fieldClassName =
   "text-body h-12 rounded-lg border-graphite-strong bg-carbon px-3.5 caret-signal transition-[background-color,border-color,box-shadow] focus-visible:bg-obsidian motion-reduce:transition-none";
+const linkClassName =
+  "text-signal-tint hover:text-signal-pale decoration-signal/40 hover:decoration-signal inline-flex min-h-11 items-center rounded-sm underline underline-offset-4 transition-[color,text-decoration-color] duration-(--duration-fast) aria-disabled:pointer-events-none aria-disabled:opacity-50 motion-reduce:transition-none";
 
-export function AuthForm({ mode, destination }: { mode: "login" | "signup"; destination: string }) {
+export function AuthForm({
+  mode,
+  destination,
+  initialEmail = "",
+  notice,
+  alternateQuery,
+}: {
+  mode: "login" | "signup";
+  destination: string;
+  /** Prefilled from an invitation; the recipient can still change it. */
+  initialEmail?: string;
+  /** Context shown above the form, such as who shared an article. */
+  notice?: ReactNode;
+  /** Query string carried to the other auth page instead of only `next`. */
+  alternateQuery?: string;
+}) {
   const signup = mode === "signup";
   const router = useRouter();
   const pendingRef = useRef(false);
   const formRef = useRef<HTMLFormElement>(null);
-  const errorRef = useRef<HTMLDivElement>(null);
   const [pending, setPending] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [email, setEmail] = useState(initialEmail);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<AuthField, string>>>({});
-  const alternate = `${signup ? "/login" : "/signup"}?next=${encodeURIComponent(destination)}`;
+  const query = alternateQuery ?? `next=${encodeURIComponent(destination)}`;
+  const alternate = `${signup ? "/login" : "/signup"}?${query}`;
+  const verifyPath = `/verify-email?next=${encodeURIComponent(destination)}`;
 
   function clearFieldError(field: AuthField) {
     if (fieldErrors[field]) setFieldErrors((previous) => ({ ...previous, [field]: undefined }));
   }
 
-  function reportError(message: string) {
-    setError(message);
-    requestAnimationFrame(() => errorRef.current?.focus());
+  /** A correct password on an unverified account is the only other way into verification. */
+  async function continueVerification(address: string) {
+    const sent = await authClient.emailOtp.sendVerificationOtp({
+      email: address,
+      type: "email-verification",
+    });
+    // A cooldown means a recent code is still valid, so verification can continue with it.
+    if (sent.error && sent.error.status !== 429) {
+      setError(authEmailError(sent.error));
+      return false;
+    }
+    rememberVerification(address, Date.now() + EMAIL_RESEND_COOLDOWN * 1000);
+    router.replace(verifyPath);
+    return true;
   }
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
@@ -100,24 +134,29 @@ export function AuthForm({ mode, destination }: { mode: "login" | "signup"; dest
     setPending(true);
     let succeeded = false;
     try {
-      const { email, password } = validation.data;
+      const address = validation.data.email.toLowerCase();
+      const { password } = validation.data;
       const result = signup
-        ? await authClient.signUp.email({
-            email,
-            password,
-            name: values.name.trim(),
-            callbackURL: new URL(destination, window.location.origin).href,
-          })
-        : await authClient.signIn.email({ email, password, rememberMe: true });
+        ? await authClient.signUp.email({ email: address, password, name: values.name.trim() })
+        : await authClient.signIn.email({ email: address, password, rememberMe: true });
       if (result.error) {
-        reportError(errorMessage(result.error, signup));
+        if (!signup && result.error.code === "EMAIL_NOT_VERIFIED") {
+          succeeded = await continueVerification(address);
+          return;
+        }
+        setError(errorMessage(result.error, signup));
         return;
       }
       succeeded = true;
+      if (signup) {
+        rememberVerification(address, Date.now() + EMAIL_RESEND_COOLDOWN * 1000);
+        router.replace(verifyPath);
+        return;
+      }
       router.replace(destination);
       router.refresh();
     } catch {
-      reportError("Connection interrupted. Check your internet connection and try again.");
+      setError("Connection interrupted. Check your internet connection and try again.");
     } finally {
       // Keep successful submissions locked while navigation completes.
       if (!succeeded) {
@@ -128,18 +167,16 @@ export function AuthForm({ mode, destination }: { mode: "login" | "signup"; dest
   }
 
   return (
-    <section className="w-full max-w-sm" aria-labelledby="auth-title">
-      <div className="text-center">
-        <BrandMark size="auth" className="mb-5 justify-center" />
-        <h1 id="auth-title" className="text-heading-xl text-paper font-medium text-balance">
-          {signup ? "Your next draft starts here." : "Welcome back."}
-        </h1>
-        <p className="text-body-sm text-fog mt-3 text-pretty">
-          {signup ? "Create your LiveDocs account." : "Log in to your LiveDocs workspace."}
-        </p>
-      </div>
-
-      <form ref={formRef} onSubmit={submit} noValidate className="mt-8" aria-busy={pending}>
+    <AuthFrame
+      title={signup ? "Your next draft starts here." : "Welcome back."}
+      description={
+        signup
+          ? "Create your account. We’ll email you a code to confirm it’s you."
+          : "Log in to your LiveDocs workspace."
+      }
+      notice={notice}
+    >
+      <form method="post" ref={formRef} onSubmit={submit} noValidate aria-busy={pending}>
         <fieldset disabled={pending} className="space-y-5">
           {signup ? (
             <div className="space-y-2">
@@ -180,10 +217,14 @@ export function AuthForm({ mode, destination }: { mode: "login" | "signup"; dest
               spellCheck={false}
               required
               maxLength={254}
+              value={email}
               placeholder="you@example.com"
               aria-invalid={Boolean(fieldErrors.email)}
               aria-describedby={fieldErrors.email ? "email-error" : undefined}
-              onChange={() => clearFieldError("email")}
+              onChange={(event) => {
+                setEmail(event.target.value);
+                clearFieldError("email");
+              }}
               className={fieldClassName}
             />
             {fieldErrors.email ? (
@@ -239,50 +280,30 @@ export function AuthForm({ mode, destination }: { mode: "login" | "signup"; dest
                 {fieldErrors.password}
               </p>
             ) : null}
+            {!signup ? (
+              <Link
+                href={`/forgot-password?next=${encodeURIComponent(destination)}`}
+                className={cn(linkClassName, "text-caption")}
+                tabIndex={pending ? -1 : undefined}
+                aria-disabled={pending || undefined}
+                onClick={(event) => {
+                  if (pendingRef.current) event.preventDefault();
+                }}
+              >
+                Forgot password?
+              </Link>
+            ) : null}
           </div>
 
-          {error ? (
-            <div
-              ref={errorRef}
-              tabIndex={-1}
-              role="alert"
-              className="border-danger/30 bg-danger/8 text-bone flex items-start gap-3 rounded-lg border p-3.5"
-            >
-              <CircleAlertIcon aria-hidden="true" className="text-danger mt-0.5 size-4 shrink-0" />
-              <p className="text-caption">{error}</p>
-            </div>
-          ) : null}
+          <AuthAlert message={error} />
 
-          <Button
-            type="submit"
-            variant="primary"
-            size="lg"
-            className="group text-body-sm enabled:hover:shadow-auth-action-hover relative mt-2 h-12 w-full overflow-hidden duration-(--duration-base) motion-reduce:transition-none"
-            disabled={pending}
-          >
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 bg-linear-to-r from-transparent via-white/20 to-transparent opacity-0 transition-opacity duration-(--duration-base) group-enabled:group-hover:opacity-100 motion-reduce:transition-none"
+          <div className="pt-2">
+            <AuthSubmit
+              pending={pending}
+              label={signup ? "Create account" : "Log in"}
+              pendingLabel={signup ? "Creating your account…" : "Logging in…"}
             />
-            {pending ? (
-              <LoaderCircleIcon aria-hidden="true" className="size-4 motion-safe:animate-spin" />
-            ) : null}
-            <span className="relative">
-              {pending
-                ? signup
-                  ? "Creating your account…"
-                  : "Logging in…"
-                : signup
-                  ? "Create account"
-                  : "Log in"}
-            </span>
-            {!pending ? (
-              <ArrowRightIcon
-                aria-hidden="true"
-                className="size-4 transition-transform duration-(--duration-base) motion-safe:group-hover:translate-x-0.5 motion-reduce:transition-none"
-              />
-            ) : null}
-          </Button>
+          </div>
         </fieldset>
       </form>
 
@@ -295,11 +316,11 @@ export function AuthForm({ mode, destination }: { mode: "login" | "signup"; dest
           onClick={(event) => {
             if (pendingRef.current) event.preventDefault();
           }}
-          className="text-signal-tint hover:text-signal-pale decoration-signal/40 hover:decoration-signal inline-flex min-h-11 items-center rounded-sm underline underline-offset-4 transition-[color,text-decoration-color] duration-(--duration-fast) aria-disabled:pointer-events-none aria-disabled:opacity-50 motion-reduce:transition-none"
+          className={linkClassName}
         >
           {signup ? "Log in" : "Create an account"}
         </Link>
       </p>
-    </section>
+    </AuthFrame>
   );
 }

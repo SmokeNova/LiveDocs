@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({
   save: vi.fn(),
   revalidate: vi.fn(),
 }));
-vi.mock("@/server/auth/session", () => ({ getSession: mocks.session }));
+vi.mock("@/server/auth/session", () => ({ getVerifiedSession: mocks.session }));
 vi.mock("@/server/db/client", () => ({ getDb: mocks.db }));
 vi.mock("@/modules/account/data/account-repository", () => ({
   accountRepository: () => ({ save: mocks.save }),

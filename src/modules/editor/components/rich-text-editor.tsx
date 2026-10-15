@@ -20,6 +20,7 @@ export function RichTextEditor({
   disabled,
   words,
   createdAt,
+  ownerName,
 }: {
   initialContent: JSONContent;
   title: string;
@@ -28,6 +29,7 @@ export function RichTextEditor({
   disabled: boolean;
   words: number;
   createdAt: string;
+  ownerName: string;
 }) {
   const account = useAccount();
   const updateRef = React.useRef(onContentChange);
@@ -52,6 +54,9 @@ export function RichTextEditor({
       },
     },
   });
+  React.useEffect(() => {
+    editor?.setEditable(!disabled);
+  }, [disabled, editor]);
   React.useEffect(() => {
     editor?.view.dom.setAttribute("spellcheck", String(account.spellcheck));
   }, [account.spellcheck, editor]);
@@ -83,7 +88,7 @@ export function RichTextEditor({
             className="text-heading-xl sm:text-title text-paper placeholder:text-ash block field-sizing-content w-full resize-none overflow-hidden rounded-sm bg-transparent font-medium outline-none focus-visible:shadow-none"
           />
           <div className="text-caption text-ash mt-4 mb-10 flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="text-fog">{account.name}</span>
+            <span className="text-fog">{ownerName}</span>
             <span aria-hidden="true">·</span>
             <span className="tabular-nums">
               {words} {words === 1 ? "word" : "words"}
@@ -100,7 +105,7 @@ export function RichTextEditor({
           </div>
           {disabled ? (
             <p role="status" className="text-ui text-fog mb-6">
-              This article uses collaborative editing. The local editor is read-only.
+              Editing is paused. You can recover your local draft above.
             </p>
           ) : null}
           <EditorContent

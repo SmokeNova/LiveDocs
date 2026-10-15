@@ -4,6 +4,7 @@ import { articles, articleDocuments } from "@/server/db/schema";
 import { user } from "@/server/db/auth-schema";
 import type { ArticleDetail, ArticleList, ArticleListOptions } from "@/modules/articles/types";
 import type { JSONContent } from "@tiptap/core";
+import type { ArticleAccess } from "@/modules/sharing/types";
 
 export type ArticleDatabase = PgDatabase<PgQueryResultHKT, Record<string, unknown>>;
 export type ArticleTransaction = Parameters<Parameters<ArticleDatabase["transaction"]>[0]>[0];
@@ -16,6 +17,7 @@ const selection = {
   updatedAt: articles.updatedAt,
   content: articleDocuments.content,
   documentMode: articles.documentMode,
+  ownerName: user.name,
 };
 
 export function articleDetail(row: {
@@ -26,7 +28,8 @@ export function articleDetail(row: {
   updatedAt: Date;
   content: ArticleDetail["content"];
   documentMode: ArticleDetail["documentMode"];
-}): ArticleDetail {
+  ownerName: string;
+}): Omit<ArticleDetail, "access"> {
   return { ...row, createdAt: row.createdAt.toISOString(), updatedAt: row.updatedAt.toISOString() };
 }
 
@@ -46,11 +49,11 @@ export function articleRepository(db: Handle) {
         .set({ content, text, excerpt: text.replace(/\s+/g, " ").trim().slice(0, 180) })
         .where(eq(articleDocuments.articleId, id));
     },
-    async updateMetadata(ownerId: string, id: string, title: string) {
+    async updateMetadata(id: string, title: string) {
       await db
         .update(articles)
         .set({ title, revision: sql`${articles.revision} + 1`, updatedAt: new Date() })
-        .where(and(eq(articles.id, id), eq(articles.ownerId, ownerId)));
+        .where(eq(articles.id, id));
     },
     async remove(ownerId: string, id: string) {
       return db
@@ -68,21 +71,26 @@ export function articleRepository(db: Handle) {
         .where(eq(articles.ownerId, ownerId));
       return row.value;
     },
-    async find(ownerId: string, id: string, lock = false) {
+    async find(id: string, access: ArticleAccess) {
       const query = db
         .select(selection)
         .from(articles)
         .innerJoin(articleDocuments, eq(articles.id, articleDocuments.articleId))
-        .where(and(eq(articles.id, id), eq(articles.ownerId, ownerId)));
-      const [row] = await (lock ? query.for("update", { of: articles }) : query);
-      return row ? articleDetail(row) : null;
+        .innerJoin(user, eq(user.id, articles.ownerId))
+        .where(eq(articles.id, id));
+      const [row] = await query;
+      return row ? { ...articleDetail(row), access } : null;
     },
     async list(ownerId: string, options: ArticleListOptions): Promise<ArticleList> {
       const owned = eq(articles.ownerId, ownerId);
+      const granted = sql`exists (select 1 from article_shares s inner join "user" u on u.id = s.recipient_id and u.email_verified = true where s.article_id = ${articles.id} and s.recipient_id = ${ownerId} and s.state = 'active')`;
       const pattern = `%${options.q.replace(/[\\%_]/g, "\\$&")}%`;
       const condition = and(
-        owned,
-        options.scope === "shared" ? sql`false` : undefined,
+        options.scope === "mine"
+          ? owned
+          : options.scope === "shared"
+            ? and(sql`not (${owned})`, granted)
+            : or(owned, granted),
         options.q
           ? or(ilike(articles.title, pattern), ilike(articleDocuments.text, pattern))
           : undefined,
@@ -109,6 +117,10 @@ export function articleRepository(db: Handle) {
           snippet: articleDocuments.excerpt,
           createdAt: articles.createdAt,
           updatedAt: articles.updatedAt,
+          mine: sql<boolean>`${owned}`,
+          role: sql<
+            "Owner" | "Editor" | "Viewer"
+          >`case when ${owned} then 'Owner' else (select s.role from article_shares s where s.article_id = ${articles.id} and s.recipient_id = ${ownerId} and s.state = 'active') end`,
         })
         .from(articles)
         .innerJoin(articleDocuments, eq(articles.id, articleDocuments.articleId))
@@ -122,8 +134,6 @@ export function articleRepository(db: Handle) {
           ...row,
           createdAt: row.createdAt.toISOString(),
           updatedAt: row.updatedAt.toISOString(),
-          mine: true,
-          role: "Owner",
           collaborators: [],
           livePresence: null,
         })),

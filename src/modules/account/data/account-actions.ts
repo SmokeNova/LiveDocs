@@ -4,11 +4,11 @@ import { revalidatePath } from "next/cache";
 
 import { accountRepository } from "@/modules/account/data/account-repository";
 import { accountSchema } from "@/modules/account/schemas";
-import { getSession } from "@/server/auth/session";
+import { getVerifiedSession } from "@/server/auth/session";
 import { getDb } from "@/server/db/client";
 
 export async function saveAccount(input: unknown) {
-  const session = await getSession();
+  const session = await getVerifiedSession();
   if (!session)
     return { ok: false, message: "Your session expired. Sign in again to save changes." } as const;
   const result = accountSchema.safeParse(input);

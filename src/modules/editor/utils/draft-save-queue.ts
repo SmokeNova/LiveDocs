@@ -4,7 +4,7 @@ import { ArticleRequestError } from "@/modules/articles/data/articles-client";
 export type Draft = Pick<ArticleDetail, "title" | "content">;
 type SaveState = {
   draft: Draft;
-  status: "saved" | "unsaved" | "saving" | "error" | "conflict";
+  status: "saved" | "unsaved" | "saving" | "error" | "conflict" | "unavailable";
   error: string | null;
   revision: number;
   updatedAt: string;
@@ -18,6 +18,7 @@ export class DraftSaveQueue {
   private listeners = new Set<() => void>();
   private inFlight: Promise<boolean> | null = null;
   private timer: ReturnType<typeof setTimeout> | undefined;
+  private blocked = false;
   constructor(
     article: ArticleDetail,
     private persist: Persist,
@@ -45,6 +46,7 @@ export class DraftSaveQueue {
   }
   isDirty = () => JSON.stringify(this.snapshot.draft) !== this.saved;
   edit(values: Partial<Draft>) {
+    if (this.blocked) return;
     const draft = { ...this.snapshot.draft, ...values };
     this.publish({
       draft,
@@ -60,7 +62,7 @@ export class DraftSaveQueue {
   flush = (): Promise<boolean> => {
     clearTimeout(this.timer);
     if (this.inFlight) return this.inFlight;
-    if (this.snapshot.status === "conflict") return Promise.resolve(false);
+    if (this.blocked || this.snapshot.status === "conflict") return Promise.resolve(false);
     this.inFlight = this.drain().finally(() => {
       this.inFlight = null;
     });
@@ -68,6 +70,7 @@ export class DraftSaveQueue {
   };
   private async drain() {
     while (this.isDirty()) {
+      if (this.blocked) return false;
       const draft = this.snapshot.draft;
       if (!draft.title.trim()) {
         this.publish({ status: "error", error: "Give your article a title to save it." });
@@ -78,7 +81,15 @@ export class DraftSaveQueue {
         const result = await this.persist(draft, this.snapshot.revision);
         this.saved = JSON.stringify(draft);
         this.publish({ revision: result.revision, updatedAt: result.updatedAt });
+        if (this.blocked) return false;
       } catch (error) {
+        if (this.blocked) return false;
+        if (error instanceof ArticleRequestError && [401, 403, 404].includes(error.status)) {
+          this.pause(
+            "Your editing access ended. Download your local draft, then reopen the article to check access.",
+          );
+          return false;
+        }
         this.publish({
           status:
             error instanceof ArticleRequestError && error.status === 409 ? "conflict" : "error",
@@ -95,5 +106,10 @@ export class DraftSaveQueue {
   }
   stop = () => {
     clearTimeout(this.timer);
+  };
+  pause = (message: string) => {
+    this.blocked = true;
+    clearTimeout(this.timer);
+    this.publish({ status: "unavailable", error: message });
   };
 }

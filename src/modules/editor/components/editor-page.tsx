@@ -5,7 +5,9 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { FileLockIcon } from "lucide-react";
 import { Button } from "@/common-components/ui/button";
+import { authClient } from "@/lib/auth-client";
 import { LoadingSpinner } from "@/common-components/feedback/loading-spinner";
 import type { ArticleDetail } from "@/modules/articles/types";
 import { articleRequest, ArticleRequestError } from "@/modules/articles/data/articles-client";
@@ -15,6 +17,9 @@ import { useAccount } from "@/modules/account/components/account-provider";
 import { useWorkspaceChrome } from "@/modules/shell/state/workspace-chrome";
 import { EditorTopBar } from "./editor-top-bar";
 import { EditorRail } from "./editor-rail";
+import { ShareDialog } from "@/modules/sharing/components/share-dialog";
+import type { ArticleAccess } from "@/modules/sharing/types";
+import { ArticleReader } from "@/modules/editor/components/article-reader";
 
 const RichTextEditor = dynamic(
   () => import("./rich-text-editor").then((module) => module.RichTextEditor),
@@ -25,7 +30,9 @@ const RichTextEditor = dynamic(
 );
 
 export function EditorPage({ articleId }: { articleId: string }) {
+  const [loaded, setLoaded] = React.useState<ArticleDetail | null>(null);
   const query = useQuery({
+    enabled: loaded?.id !== articleId,
     queryKey: ["article", articleId],
     queryFn: ({ signal }) =>
       articleRequest<ArticleDetail>(`/api/articles/${articleId}`, { signal }),
@@ -33,18 +40,63 @@ export function EditorPage({ articleId }: { articleId: string }) {
     retry: (count, error) =>
       !(error instanceof ArticleRequestError && [401, 404].includes(error.status)) && count < 1,
   });
-  if (query.data) return <ArticleWorkspace key={articleId} article={query.data} />;
+  if (query.data && loaded?.id !== articleId) setLoaded(query.data);
+  if (loaded?.id === articleId) return <AccessWorkspace key={articleId} article={loaded} />;
   if (!query.error) return <LoadingSpinner label="Loading article…" />;
+  return <ArticleUnavailable articleId={articleId} error={query.error} retry={query.refetch} />;
+}
+
+/** A shared link opened in the wrong account is the common cause, so offer switching. */
+function ArticleUnavailable({
+  articleId,
+  error,
+  retry,
+}: {
+  articleId: string;
+  error: Error;
+  retry: () => unknown;
+}) {
+  const account = useAccount();
+  const router = useRouter();
+  const [switching, setSwitching] = React.useState(false);
+  const missing = error instanceof ArticleRequestError && error.status === 404;
+  async function switchAccount() {
+    setSwitching(true);
+    await authClient.signOut().catch(() => undefined);
+    router.replace(`/login?next=${encodeURIComponent(`/articles/${articleId}`)}`);
+    router.refresh();
+  }
   return (
-    <div className="mx-auto w-full max-w-190 px-6 py-16">
-      <h1 className="text-heading-xl text-paper">Article unavailable</h1>
-      <p role="alert" className="text-body text-fog mt-4">
-        {query.error.message}
+    <div className="mx-auto flex w-full max-w-md flex-1 flex-col items-center justify-center px-6 py-16 text-center">
+      <span
+        aria-hidden="true"
+        className="bg-graphite text-fog grid size-12 place-items-center rounded-xl"
+      >
+        <FileLockIcon className="size-5" strokeWidth={1.7} />
+      </span>
+      <h1 className="text-heading text-paper mt-5 font-medium text-balance">
+        {missing ? "You don’t have access to this article" : "This article couldn’t load"}
+      </h1>
+      <p role="alert" className="text-body-sm text-fog mt-3 text-pretty">
+        {missing ? (
+          <>
+            It may have been deleted, or it was shared with a different email. You’re signed in as{" "}
+            <span className="text-bone break-all">{account.email}</span>.
+          </>
+        ) : (
+          error.message
+        )}
       </p>
-      <div className="mt-6 flex gap-3">
-        <Button variant="outline" onClick={() => void query.refetch()}>
-          Try again
-        </Button>
+      <div className="mt-7 flex flex-wrap justify-center gap-3">
+        {missing ? (
+          <Button variant="outline" disabled={switching} onClick={() => void switchAccount()}>
+            {switching ? "Signing out…" : "Switch account"}
+          </Button>
+        ) : (
+          <Button variant="outline" onClick={() => void retry()}>
+            Try again
+          </Button>
+        )}
         <Button variant="subtle" nativeButton={false} render={<Link href="/articles" />}>
           Back to articles
         </Button>
@@ -53,7 +105,46 @@ export function EditorPage({ articleId }: { articleId: string }) {
   );
 }
 
-function ArticleWorkspace({ article }: { article: ArticleDetail }) {
+function AccessWorkspace({ article }: { article: ArticleDetail }) {
+  const client = useQueryClient();
+  const clearContent = React.useCallback(() => {
+    client.removeQueries({ queryKey: ["article", article.id], exact: true });
+    void client.invalidateQueries({ queryKey: ["articles"] });
+  }, [article.id, client]);
+  const access = useQuery({
+    enabled: article.access.canEdit,
+    queryKey: ["access", article.id],
+    queryFn: () => articleRequest<ArticleAccess>(`/api/articles/${article.id}/access`),
+    initialData: article.access,
+    refetchInterval: (query) =>
+      query.state.error instanceof ArticleRequestError &&
+      [401, 403, 404].includes(query.state.error.status)
+        ? false
+        : 30_000,
+    refetchIntervalInBackground: false,
+    retry: false,
+  });
+  const lost =
+    access.error instanceof ArticleRequestError && [401, 403, 404].includes(access.error.status);
+  if (!article.access.canEdit)
+    return (
+      <ArticleReader
+        initial={{ ...article, canDownload: article.access.canDownload }}
+        onAccessLost={clearContent}
+      />
+    );
+  return (
+    <ArticleWorkspace article={article} access={lost ? null : (access.data ?? article.access)} />
+  );
+}
+
+function ArticleWorkspace({
+  article,
+  access,
+}: {
+  article: ArticleDetail;
+  access: ArticleAccess | null;
+}) {
   const account = useAccount();
   const client = useQueryClient();
   const router = useRouter();
@@ -62,6 +153,7 @@ function ArticleWorkspace({ article }: { article: ArticleDetail }) {
     () => typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches,
   );
   const [editorGeneration, setEditorGeneration] = React.useState(0);
+  const [shareOpen, setShareOpen] = React.useState(false);
   const discardOnReload = React.useRef(false);
   const [queue] = React.useState(
     () =>
@@ -76,6 +168,15 @@ function ArticleWorkspace({ article }: { article: ArticleDetail }) {
       }),
   );
   const state = React.useSyncExternalStore(queue.subscribe, queue.getSnapshot, queue.getSnapshot);
+  const accessEnded = !access?.canEdit || state.status === "unavailable";
+  React.useEffect(() => {
+    if (!access?.canEdit)
+      queue.pause("Your editing access ended. Download your local draft before leaving.");
+    if (!access || state.status === "unavailable") {
+      client.removeQueries({ queryKey: ["article", article.id], exact: true });
+      void client.invalidateQueries({ queryKey: ["articles"] });
+    }
+  }, [access, article.id, client, queue, state.status]);
   const insights = React.useMemo(
     () => documentInsights(state.draft.content),
     [state.draft.content],
@@ -97,7 +198,7 @@ function ArticleWorkspace({ article }: { article: ArticleDetail }) {
     return null;
   });
   React.useEffect(() => {
-    setNavigationGuard(queue.flush);
+    setNavigationGuard(accessEnded ? async () => true : queue.flush);
     function beforeUnload(event: BeforeUnloadEvent) {
       if (queue.isDirty() && !discardOnReload.current) {
         event.preventDefault();
@@ -106,6 +207,7 @@ function ArticleWorkspace({ article }: { article: ArticleDetail }) {
     }
     function guardLink(event: MouseEvent) {
       if (
+        accessEnded ||
         !queue.isDirty() ||
         event.button !== 0 ||
         event.ctrlKey ||
@@ -136,7 +238,7 @@ function ArticleWorkspace({ article }: { article: ArticleDetail }) {
       window.removeEventListener("beforeunload", beforeUnload);
       document.removeEventListener("click", guardLink, true);
     };
-  }, [queue, recoveryKey, router, setNavigationGuard]);
+  }, [accessEnded, queue, recoveryKey, router, setNavigationGuard]);
   React.useEffect(() => {
     try {
       if (queue.isDirty()) sessionStorage.setItem(recoveryKey, JSON.stringify(state.draft));
@@ -163,6 +265,45 @@ function ArticleWorkspace({ article }: { article: ArticleDetail }) {
       [index]?.scrollIntoView({ block: "center", behavior: "instant" });
     if (window.matchMedia("(max-width: 1023px)").matches) setRailOpen(false);
   }
+  if (accessEnded) {
+    if (access && !queue.isDirty())
+      return (
+        <ArticleReader
+          initial={{
+            ...article,
+            ...state.draft,
+            updatedAt: state.updatedAt,
+            canDownload: access.canDownload,
+          }}
+        />
+      );
+    return (
+      <div className="mx-auto w-full max-w-190 px-6 py-16">
+        <h1 className="text-heading-xl text-paper">Editing access ended</h1>
+        <p role="alert" className="text-body text-fog mt-4">
+          {state.error ?? "You can no longer edit this article."}
+        </p>
+        <p className="text-ui text-fog mt-3">
+          {queue.isDirty()
+            ? "Your unsaved text remains on this device. Download it before leaving."
+            : "Reopen the article to check your current viewing access."}
+        </p>
+        <div className="mt-6 flex flex-wrap gap-3">
+          {queue.isDirty() ? (
+            <Button variant="outline" onClick={downloadDraft}>
+              Download local draft
+            </Button>
+          ) : null}
+          <Button variant="outline" onClick={() => window.location.reload()}>
+            Check viewing access
+          </Button>
+          <Button variant="subtle" onClick={() => router.push("/articles")}>
+            Back to articles
+          </Button>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <EditorTopBar
@@ -174,7 +315,18 @@ function ArticleWorkspace({ article }: { article: ArticleDetail }) {
         }}
         railOpen={railOpen}
         onToggleRail={() => setRailOpen((open) => !open)}
+        role={access?.role}
+        onShare={access?.canManageSharing ? () => setShareOpen(true) : undefined}
       />
+      {access?.canManageSharing ? (
+        <ShareDialog
+          articleId={article.id}
+          title={state.draft.title}
+          open={shareOpen}
+          onOpenChange={setShareOpen}
+          beforeShare={queue.flush}
+        />
+      ) : null}
       {recovery ? (
         <div
           role="status"
@@ -242,6 +394,7 @@ function ArticleWorkspace({ article }: { article: ArticleDetail }) {
           disabled={article.documentMode !== "local"}
           words={insights.words}
           createdAt={article.createdAt}
+          ownerName={article.ownerName}
         />
         <EditorRail
           open={railOpen}

@@ -6,9 +6,11 @@ import { cn } from "@/lib/utils";
 export function InsightsPanel({
   insights,
   onHeadingClick,
+  readOnly = false,
 }: {
   insights: Insights;
   onHeadingClick: (index: number) => void;
+  readOnly?: boolean;
 }) {
   const levels = [1, 2, 3].map((level) => ({
     level,
@@ -16,7 +18,11 @@ export function InsightsPanel({
   }));
   return (
     <div className="space-y-6 p-5 sm:p-6">
-      <p className="text-caption text-fog">Your writing, at a glance. Updates as you type.</p>
+      <p className="text-caption text-fog">
+        {readOnly
+          ? "The article, at a glance. Explore its structure below."
+          : "Your writing, at a glance. Updates as you type."}
+      </p>
       <section
         aria-label="Writing metrics"
         className="bg-obsidian border-graphite-soft overflow-hidden rounded-xl border"
