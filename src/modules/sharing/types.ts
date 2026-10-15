@@ -9,22 +9,32 @@ export type ArticleAccess = {
   canDelete: boolean;
   canDownload: boolean;
 };
+export type ShareRole = "Viewer" | "Editor";
 export type SharingState = {
   revision: number;
   publicViewEnabled: boolean;
   allowViewerDownloads: boolean;
   ownerName: string;
+  ownerEmail: string;
   shares: {
     id: string;
     email: string;
-    role: "Viewer" | "Editor";
-    state: "pending" | "active" | "revoked" | "expired";
-    delivery: "queued" | "accepted" | "failed" | "unknown" | null;
-    canRetryEmail: boolean;
+    /** Display name once the address belongs to a verified account. */
+    name: string | null;
+    role: ShareRole;
+    state: "pending" | "active" | "expired";
+    emailStatus: "sent" | "failed" | null;
+    emailedAt: string | null;
     expiresAt: string;
   }[];
 };
-export type InvitationStatus = {
-  state: "available" | "wrong_account" | "unavailable";
-  articleId?: string;
+/** What a signed-out recipient sees on signup/login when following an invitation email. */
+export type InvitationContext = {
+  shareId: string;
+  email: string;
+  articleId: string;
+  title: string;
+  inviterName: string;
+  role: ShareRole;
+  accountExists: boolean;
 };

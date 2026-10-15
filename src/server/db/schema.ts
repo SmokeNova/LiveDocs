@@ -71,6 +71,9 @@ export const articleShares = pgTable(
     generation: integer("generation").notNull().default(1),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     activatedAt: timestamp("activated_at", { withTimezone: true }),
+    /** Outcome of the latest invitation email; Resend acceptance, not inbox delivery. */
+    emailStatus: text("email_status", { enum: ["sent", "failed"] }),
+    emailedAt: timestamp("emailed_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -86,6 +89,7 @@ export const articleShares = pgTable(
     check("shares_active_identity", sql`${t.state} <> 'active' or ${t.recipientId} is not null`),
     check("shares_generation", sql`${t.generation} > 0`),
     check("shares_normalized_email", sql`${t.email} = lower(btrim(${t.email}))`),
+    check("shares_email_status", sql`${t.emailStatus} in ('sent','failed')`),
   ],
 );
 
@@ -110,39 +114,6 @@ export const notifications = pgTable(
   (t) => [
     uniqueIndex("notifications_event_unique").on(t.eventKey),
     index("notifications_recipient_idx").on(t.recipientId, t.createdAt, t.id),
-  ],
-);
-
-export const emailDeliveries = pgTable(
-  "email_deliveries",
-  {
-    id: uuid("id").primaryKey().defaultRandom(),
-    articleId: uuid("article_id")
-      .notNull()
-      .references(() => articles.id, { onDelete: "cascade" }),
-    shareId: uuid("share_id")
-      .notNull()
-      .references(() => articleShares.id, { onDelete: "cascade" }),
-    generation: integer("generation").notNull(),
-    recipient: text("recipient").notNull(),
-    payload: jsonb("payload")
-      .$type<{ subject: string; html: string; text: string; from: string }>()
-      .notNull(),
-    state: text("state", { enum: ["queued", "accepted", "failed", "unknown"] })
-      .notNull()
-      .default("queued"),
-    attempts: integer("attempts").notNull().default(0),
-    providerId: text("provider_id"),
-    errorCode: text("error_code"),
-    leaseId: uuid("lease_id"),
-    leaseUntil: timestamp("lease_until", { withTimezone: true }),
-    firstAttemptAt: timestamp("first_attempt_at", { withTimezone: true }),
-    lastAttemptAt: timestamp("last_attempt_at", { withTimezone: true }),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  },
-  (t) => [
-    index("deliveries_share_idx").on(t.shareId, t.createdAt),
-    check("deliveries_state", sql`${t.state} in ('queued','accepted','failed','unknown')`),
   ],
 );
 

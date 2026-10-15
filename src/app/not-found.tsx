@@ -14,7 +14,12 @@ export default function NotFound() {
         title="This article isn't here"
         description="It may have been deleted, or your access to it was revoked."
         action={
-          <Button variant="primary" size="lg" render={<Link href="/articles" />}>
+          <Button
+            variant="primary"
+            size="lg"
+            nativeButton={false}
+            render={<Link href="/articles" />}
+          >
             Back to Articles
           </Button>
         }

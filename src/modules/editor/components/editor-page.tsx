@@ -5,7 +5,9 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { FileLockIcon } from "lucide-react";
 import { Button } from "@/common-components/ui/button";
+import { authClient } from "@/lib/auth-client";
 import { LoadingSpinner } from "@/common-components/feedback/loading-spinner";
 import type { ArticleDetail } from "@/modules/articles/types";
 import { articleRequest, ArticleRequestError } from "@/modules/articles/data/articles-client";
@@ -41,16 +43,60 @@ export function EditorPage({ articleId }: { articleId: string }) {
   if (query.data && loaded?.id !== articleId) setLoaded(query.data);
   if (loaded?.id === articleId) return <AccessWorkspace key={articleId} article={loaded} />;
   if (!query.error) return <LoadingSpinner label="Loading article…" />;
+  return <ArticleUnavailable articleId={articleId} error={query.error} retry={query.refetch} />;
+}
+
+/** A shared link opened in the wrong account is the common cause, so offer switching. */
+function ArticleUnavailable({
+  articleId,
+  error,
+  retry,
+}: {
+  articleId: string;
+  error: Error;
+  retry: () => unknown;
+}) {
+  const account = useAccount();
+  const router = useRouter();
+  const [switching, setSwitching] = React.useState(false);
+  const missing = error instanceof ArticleRequestError && error.status === 404;
+  async function switchAccount() {
+    setSwitching(true);
+    await authClient.signOut().catch(() => undefined);
+    router.replace(`/login?next=${encodeURIComponent(`/articles/${articleId}`)}`);
+    router.refresh();
+  }
   return (
-    <div className="mx-auto w-full max-w-190 px-6 py-16">
-      <h1 className="text-heading-xl text-paper">Article unavailable</h1>
-      <p role="alert" className="text-body text-fog mt-4">
-        {query.error.message}
+    <div className="mx-auto flex w-full max-w-md flex-1 flex-col items-center justify-center px-6 py-16 text-center">
+      <span
+        aria-hidden="true"
+        className="bg-graphite text-fog grid size-12 place-items-center rounded-xl"
+      >
+        <FileLockIcon className="size-5" strokeWidth={1.7} />
+      </span>
+      <h1 className="text-heading text-paper mt-5 font-medium text-balance">
+        {missing ? "You don’t have access to this article" : "This article couldn’t load"}
+      </h1>
+      <p role="alert" className="text-body-sm text-fog mt-3 text-pretty">
+        {missing ? (
+          <>
+            It may have been deleted, or it was shared with a different email. You’re signed in as{" "}
+            <span className="text-bone break-all">{account.email}</span>.
+          </>
+        ) : (
+          error.message
+        )}
       </p>
-      <div className="mt-6 flex gap-3">
-        <Button variant="outline" onClick={() => void query.refetch()}>
-          Try again
-        </Button>
+      <div className="mt-7 flex flex-wrap justify-center gap-3">
+        {missing ? (
+          <Button variant="outline" disabled={switching} onClick={() => void switchAccount()}>
+            {switching ? "Signing out…" : "Switch account"}
+          </Button>
+        ) : (
+          <Button variant="outline" onClick={() => void retry()}>
+            Try again
+          </Button>
+        )}
         <Button variant="subtle" nativeButton={false} render={<Link href="/articles" />}>
           Back to articles
         </Button>
@@ -275,6 +321,7 @@ function ArticleWorkspace({
       {access?.canManageSharing ? (
         <ShareDialog
           articleId={article.id}
+          title={state.draft.title}
           open={shareOpen}
           onOpenChange={setShareOpen}
           beforeShare={queue.flush}

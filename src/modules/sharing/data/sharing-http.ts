@@ -13,7 +13,6 @@ type Dependencies = {
   notifications: (actorId: string) => ReturnType<typeof notificationService>;
   reader: (actorId: string | null, publicOnly: boolean) => ReturnType<typeof articleReaderService>;
   access: (actorId: string, id: string) => Promise<ArticleAccess>;
-  deliver: (id: string) => Promise<void>;
   limit?: (actorId: string, route: SharingRoute) => Promise<void>;
 };
 export type SharingRoute =
@@ -22,9 +21,6 @@ export type SharingRoute =
   | "share"
   | "resend"
   | "access"
-  | "claim"
-  | "pending"
-  | "invitation"
   | "notifications"
   | "notification"
   | "public"
@@ -53,9 +49,6 @@ export function sharingHttp(deps: Dependencies) {
         share: ["PATCH", "DELETE"],
         resend: ["POST"],
         access: ["GET"],
-        claim: ["POST"],
-        pending: ["GET"],
-        invitation: ["GET"],
         notifications: ["GET"],
         notification: ["PATCH"],
         public: ["GET"],
@@ -84,9 +77,6 @@ export function sharingHttp(deps: Dependencies) {
       const service = deps.sharing(actor);
       if (route === "download") return await deps.reader(actor, false).download(id);
       if (route === "access") return sharingResponse(await deps.access(actor, id!));
-      if (route === "pending") return sharingResponse(await service.pending());
-      if (route === "claim") return sharingResponse(await service.claim());
-      if (route === "invitation") return sharingResponse(await service.invitation(id));
       if (route === "notifications")
         return sharingResponse(
           await deps.notifications(actor).list(new URL(request.url).searchParams.get("page") ?? 1),
@@ -101,24 +91,9 @@ export function sharingHttp(deps: Dependencies) {
       if (route === "sharing") await service.policy(id, input);
       else if (route === "share" && request.method === "DELETE")
         await service.revoke(id, shareId, input);
-      else {
-        const result =
-          route === "shares"
-            ? await service.invite(id, input)
-            : route === "resend"
-              ? await service.resend(id, shareId, input)
-              : await service.changeRole(id, shareId, input);
-        if (result.deliveryId) {
-          // Grant is already committed: a lost provider/status response must not pretend it rolled back.
-          try {
-            await deps.deliver(result.deliveryId);
-          } catch {
-            console.error(
-              "Invitation attempt incomplete; its saved delivery state can be retried.",
-            );
-          }
-        }
-      }
+      else if (route === "shares") await service.invite(id, input);
+      else if (route === "resend") await service.resend(id, shareId, input);
+      else await service.changeRole(id, shareId, input);
       return sharingResponse(await service.state(id));
     } catch (error) {
       if (error instanceof ZodError)

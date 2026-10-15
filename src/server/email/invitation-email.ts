@@ -1,13 +1,13 @@
 import "server-only";
+import { Resend } from "resend";
 import { getEnv } from "@/server/env";
 import { parseAuthEmailEnv } from "@/modules/auth/utils/email-env-schema";
 import { AppError } from "@/server/errors";
-import type { InvitationSender } from "@/modules/sharing/data/delivery-service";
+import type { InvitationMail } from "@/modules/sharing/data/sharing-service";
 
-export function invitationMailConfiguration() {
+function configuration() {
   try {
-    const env = parseAuthEmailEnv(process.env);
-    return { origin: getEnv().BETTER_AUTH_URL, from: `LiveDocs <${env.AUTH_EMAIL_FROM}>` };
+    return parseAuthEmailEnv(process.env);
   } catch {
     throw new AppError(
       503,
@@ -16,22 +16,25 @@ export function invitationMailConfiguration() {
     );
   }
 }
-export const sendInvitation: InvitationSender = async (payload, recipient, key) => {
-  const env = parseAuthEmailEnv(process.env);
-  const response = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${env.RESEND_API_KEY}`,
-      "Content-Type": "application/json",
-      "Idempotency-Key": key,
-    },
-    body: JSON.stringify({ ...payload, to: [recipient] }),
-    signal: AbortSignal.timeout(8000),
-  });
-  if (!response.ok)
-    return { state: response.status >= 500 || response.status === 409 ? "unknown" : "failed" };
-  const result = await response.json();
-  return typeof result.id === "string"
-    ? { state: "accepted", providerId: result.id }
-    : { state: "unknown" };
+
+export const invitationMail: InvitationMail = {
+  origin: () => {
+    configuration();
+    return getEnv().BETTER_AUTH_URL;
+  },
+  async send(to, template, idempotencyKey) {
+    const env = configuration();
+    const result = await new Resend(env.RESEND_API_KEY).emails.send(
+      {
+        from: `LiveDocs <${env.AUTH_EMAIL_FROM}>`,
+        to: [to],
+        subject: template.subject,
+        html: template.html,
+        text: template.text,
+        tags: [{ name: "auth_type", value: "invitation" }],
+      },
+      { idempotencyKey },
+    );
+    return !result.error && !!result.data;
+  },
 };

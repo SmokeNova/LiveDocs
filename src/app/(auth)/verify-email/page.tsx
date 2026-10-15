@@ -14,5 +14,5 @@ export default async function Page({ searchParams }: PageProps<"/verify-email">)
   const destination = safeReturnPath((await searchParams).next);
   const session = await getSession();
   if (session?.user.emailVerified) redirect(destination);
-  return <VerifyEmailForm destination={destination} initialEmail={session?.user.email} />;
+  return <VerifyEmailForm destination={destination} sessionEmail={session?.user.email} />;
 }

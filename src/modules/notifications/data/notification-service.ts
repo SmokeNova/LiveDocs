@@ -1,9 +1,8 @@
 import { and, count, desc, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import type { ArticleDatabase } from "@/modules/articles/data/article-repository";
-import { articles, notifications } from "@/server/db/schema";
+import { articles, articleShares, notifications } from "@/server/db/schema";
 import { user } from "@/server/db/auth-schema";
-import { resolveArticleAccess } from "@/modules/sharing/data/article-access";
 import { articleIdSchema } from "@/modules/articles/schemas";
 import { AppError } from "@/server/errors";
 import type { NotificationList } from "@/modules/notifications/types";
@@ -37,39 +36,40 @@ export function notificationService(db: ArticleDatabase, actorId: string) {
             .where(and(owned, isNull(notifications.readAt)));
           const pageCount = Math.max(1, Math.ceil(total.value / 20));
           const page = Math.min(requestedPage, pageCount);
+          // One query: titles appear only while the reader still has access.
           const rows = await tx
-            .select()
+            .select({
+              notification: notifications,
+              title: articles.title,
+              ownerId: articles.ownerId,
+              grantRole: articleShares.role,
+            })
             .from(notifications)
+            .leftJoin(articles, eq(articles.id, notifications.articleId))
+            .leftJoin(
+              articleShares,
+              and(
+                eq(articleShares.articleId, notifications.articleId),
+                eq(articleShares.recipientId, actorId),
+                eq(articleShares.state, "active"),
+              ),
+            )
             .where(owned)
             .orderBy(desc(notifications.createdAt), desc(notifications.id))
             .limit(20)
             .offset((page - 1) * 20);
-          const items = await Promise.all(
-            rows.map(async (n) => {
-              let title: string | null = null;
-              let role: NotificationList["items"][number]["role"] = null;
-              try {
-                const { access } = await resolveArticleAccess(tx, n.articleId, actorId);
-                const [article] = await tx
-                  .select({ title: articles.title })
-                  .from(articles)
-                  .where(eq(articles.id, n.articleId));
-                title = article.title;
-                role = access.role;
-              } catch (error) {
-                if (!(error instanceof AppError && error.status === 404)) throw error;
-              }
-              return {
-                id: n.id,
-                articleId: n.articleId,
-                title,
-                role,
-                kind: n.kind,
-                readAt: n.readAt?.toISOString() ?? null,
-                createdAt: n.createdAt.toISOString(),
-              };
-            }),
-          );
+          const items = rows.map(({ notification: n, title, ownerId, grantRole }) => {
+            const role = ownerId === actorId ? ("Owner" as const) : grantRole;
+            return {
+              id: n.id,
+              articleId: n.articleId,
+              title: role ? title : null,
+              role: role ?? null,
+              kind: n.kind,
+              readAt: n.readAt?.toISOString() ?? null,
+              createdAt: n.createdAt.toISOString(),
+            };
+          });
           return { items, unread: Math.min(1000, unread.value), page, pageCount };
         },
         { isolationLevel: "repeatable read", accessMode: "read only" },

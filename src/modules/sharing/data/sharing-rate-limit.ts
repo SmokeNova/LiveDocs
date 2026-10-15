@@ -17,14 +17,17 @@ export async function reserveSharingRequest(
     on conflict (key) do update set
       count = case when rate_limit.last_request <= ${now - 60000} then 1 else rate_limit.count + 1 end,
       last_request = case when rate_limit.last_request <= ${now - 60000} then ${now} else rate_limit.last_request end
-    where rate_limit.last_request <= ${now - 60000} or rate_limit.count < 60 returning id
+    where rate_limit.last_request <= ${now - 60000} or rate_limit.count < 60 returning count
   `);
-  if (!(result as unknown as { rows: unknown[] }).rows.length)
+  const [row] = (result as unknown as { rows: { count: number }[] }).rows;
+  if (!row)
     throw new AppError(
       429,
       "REQUEST_LIMIT",
       "Too many sharing requests. Wait a minute and try again.",
     );
+  // Prune stale windows only when this key starts a new window, not on every request.
+  if (row.count !== 1) return;
   await db.execute(
     sql`delete from rate_limit where key like 'sharing-http:%' and last_request < ${now - 86400000}`,
   );

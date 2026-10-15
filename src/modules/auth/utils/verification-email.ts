@@ -1,7 +1,10 @@
 const PENDING_KEY = "livedocs:auth:verification:v1";
-const VERIFIED_KEY = "livedocs:auth:verified-email:v1";
 const STORAGE_EVENT = "livedocs:auth-email-change";
 
+/**
+ * The verification step only exists right after signup, or after a correct password for an
+ * unverified account. Session storage carries that address to /verify-email; nothing else does.
+ */
 export function subscribeAuthEmail(listener: () => void) {
   window.addEventListener("storage", listener);
   window.addEventListener(STORAGE_EVENT, listener);
@@ -19,15 +22,8 @@ export function pendingVerificationSnapshot() {
   }
 }
 
-export function verifiedEmailSnapshot() {
-  try {
-    return sessionStorage.getItem(VERIFIED_KEY) ?? "";
-  } catch {
-    return "";
-  }
-}
-
-export const serverEmailSnapshot = () => "";
+/** `null` on the server, so the page can wait for the client before deciding to redirect. */
+export const serverEmailSnapshot = () => null;
 
 export function pendingVerification(snapshot: string): { email: string; resendAt: number } | null {
   try {
@@ -39,7 +35,7 @@ export function pendingVerification(snapshot: string): { email: string; resendAt
     )
       return value;
   } catch {
-    /* Storage is optional; the verification page can ask for the address. */
+    /* Storage is optional; without it the user logs in again to restart verification. */
   }
   return null;
 }
@@ -53,19 +49,9 @@ export function rememberVerification(email: string, resendAt: number) {
   }
 }
 
-export function rememberVerifiedEmail(email: string) {
+export function clearVerification() {
   try {
     sessionStorage.removeItem(PENDING_KEY);
-    sessionStorage.setItem(VERIFIED_KEY, email);
-    window.dispatchEvent(new Event(STORAGE_EVENT));
-  } catch {
-    /* Successful verification does not depend on browser storage. */
-  }
-}
-
-export function clearVerifiedEmail() {
-  try {
-    sessionStorage.removeItem(VERIFIED_KEY);
     window.dispatchEvent(new Event(STORAGE_EVENT));
   } catch {
     // Storage is only a convenience.

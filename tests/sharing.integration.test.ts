@@ -2,28 +2,38 @@ import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { eq } from "drizzle-orm";
-import { beforeAll, beforeEach, afterAll, describe, it, expect, vi } from "vitest";
+import { beforeAll, beforeEach, afterAll, describe, it, expect } from "vitest";
 import { articleService } from "@/modules/articles/data/article-service";
 import { articleReaderService } from "@/modules/articles/data/article-reader-service";
-import { sharingService } from "@/modules/sharing/data/sharing-service";
+import {
+  claimInvitations,
+  invitationContext,
+  sharingService,
+  type InvitationMail,
+} from "@/modules/sharing/data/sharing-service";
 import { notificationService } from "@/modules/notifications/data/notification-service";
 import { resolveArticleAccess } from "@/modules/sharing/data/article-access";
-import { deliverInvitation } from "@/modules/sharing/data/delivery-service";
 import { sharingHttp } from "@/modules/sharing/data/sharing-http";
 import { backfillLegacyVerification } from "@/modules/auth/data/legacy-verification";
 import { reserveSharingRequest } from "@/modules/sharing/data/sharing-rate-limit";
 import { invitationEmail } from "@/modules/sharing/data/invitation-email";
-import { articleShares, emailDeliveries, notifications } from "@/server/db/schema";
+import { articleShares, notifications } from "@/server/db/schema";
 import { user, rateLimit } from "@/server/db/auth-schema";
 
 describe("Sharing permissions through committed migrations", () => {
   const postgres = new PGlite();
   const db = drizzle(postgres);
-  const config = () => ({
-    origin: "https://livedocs.test",
-    from: "LiveDocs <no-reply@example.com>",
-  });
-  const sharing = (id = "owner") => sharingService(db, id, config);
+  const origin = "https://livedocs.test";
+  const sent: { to: string; subject: string; text: string; key: string }[] = [];
+  let delivered = true;
+  const mail: InvitationMail = {
+    origin: () => origin,
+    send: async (to, template, key) => {
+      sent.push({ to, subject: template.subject, text: template.text, key });
+      return delivered;
+    },
+  };
+  const sharing = (id = "owner") => sharingService(db, id, mail);
   const article = (id = "owner") => articleService(db, id);
   let id: string;
   async function invite(email = "viewer@example.com", role: "Viewer" | "Editor" = "Viewer") {
@@ -35,6 +45,8 @@ describe("Sharing permissions through committed migrations", () => {
   beforeEach(async () => {
     await db.delete(user);
     await db.delete(rateLimit);
+    sent.length = 0;
+    delivered = true;
     await db.insert(user).values(
       ["owner", "viewer", "editor", "stranger", "new"].map((id) => ({
         id,
@@ -48,33 +60,39 @@ describe("Sharing permissions through committed migrations", () => {
   afterAll(() => postgres.close());
 
   it("bounds authenticated requests independently of provider-message limits", async () => {
-    for (let n = 0; n < 60; n++) await reserveSharingRequest(db, "owner", "claim", 100000);
-    await expect(reserveSharingRequest(db, "owner", "claim", 100000)).rejects.toMatchObject({
+    for (let n = 0; n < 60; n++) await reserveSharingRequest(db, "owner", "shares", 100000);
+    await expect(reserveSharingRequest(db, "owner", "shares", 100000)).rejects.toMatchObject({
       status: 429,
     });
-    await reserveSharingRequest(db, "viewer", "claim", 100000);
+    await reserveSharingRequest(db, "viewer", "shares", 100000);
     await reserveSharingRequest(db, "owner", "notifications", 100000);
-    await reserveSharingRequest(db, "owner", "claim", 160001);
+    await reserveSharingRequest(db, "owner", "shares", 160001);
     expect(
       (await db.select().from(rateLimit)).every((row) => row.key.startsWith("sharing-http:")),
     ).toBe(true);
   });
-  it("escapes invitation content and uses no document body or private profile data", () => {
-    const message = invitationEmail({
-      name: '<script>alert("owner")</script>',
+  it("escapes invitation content and links pending recipients to signup, others to the article", () => {
+    const shareId = crypto.randomUUID();
+    const articleId = crypto.randomUUID();
+    const base = {
+      inviterName: '<script>alert("owner")</script>',
       title: "<img src=x>",
-      role: "Viewer",
-      shareId: crypto.randomUUID(),
-      origin: config().origin,
-      from: config().from,
-      pending: true,
+      role: "Editor" as const,
+      shareId,
+      articleId,
+      origin,
       expiresAt: new Date("2026-10-20T00:00:00Z"),
-    });
-    expect(message.html).not.toContain("<script>");
-    expect(message.html).not.toContain("<img src=x>");
-    expect(message.html).toContain("&lt;script&gt;");
-    expect(message.text).toContain("Verify your account email");
-    expect(message.html).toContain("Open invitation");
+    };
+    const pending = invitationEmail({ ...base, pending: true });
+    expect(pending.html).not.toContain("<script>");
+    expect(pending.html).not.toContain("<img src=x>");
+    expect(pending.html).toContain("&lt;script&gt;");
+    expect(pending.text).toContain(`${origin}/signup?invite=${shareId}`);
+    expect(pending.text).toContain("October 20, 2026");
+    expect(pending.text).toContain("invited you to edit");
+    const active = invitationEmail({ ...base, pending: false });
+    expect(active.text).toContain(`${origin}/articles/${articleId}`);
+    expect(active.text).not.toContain("/signup");
   });
 
   it("keeps every legacy article private with unchanged content and separate revisions", async () => {
@@ -151,56 +169,72 @@ describe("Sharing permissions through committed migrations", () => {
   it("claims pending grants only for the current verified identity, once", async () => {
     const pending = await invite("new@example.com", "Editor");
     expect((await sharing().state(id)).shares[0].state).toBe("pending");
-    await expect(sharing("new").claim()).rejects.toMatchObject({ status: 403 });
-    expect(await sharing("stranger").claim()).toEqual({ claimed: 0 });
-    expect(await sharing("viewer").invitation(pending.shareId)).toEqual({ state: "wrong_account" });
-    await db.update(user).set({ emailVerified: true }).where(eq(user.id, "new"));
-    expect(await sharing("new").claim()).toEqual({ claimed: 1 });
-    expect(await sharing("new").claim()).toEqual({ claimed: 0 });
-    expect(await sharing("new").invitation(pending.shareId)).toEqual({
-      state: "available",
+    expect(sent[0].text).toContain(`/signup?invite=${pending.shareId}`);
+    expect(await claimInvitations(db, "new")).toBe(0);
+    expect(await claimInvitations(db, "stranger")).toBe(0);
+    expect(await invitationContext(db, pending.shareId)).toMatchObject({
+      email: "new@example.com",
       articleId: id,
+      title: "A private article",
+      inviterName: "owner",
+      role: "Editor",
+      accountExists: true,
     });
+    expect(await invitationContext(db, "not-a-uuid")).toBeNull();
+    await db.update(user).set({ emailVerified: true }).where(eq(user.id, "new"));
+    expect(await claimInvitations(db, "new")).toBe(1);
+    expect(await claimInvitations(db, "new")).toBe(0);
     expect((await article("new").detail(id)).access.role).toBe("Editor");
     expect((await notificationService(db, "new").list(1)).items).toHaveLength(1);
   });
-  it("expires and revokes invitations without allowing their URL or stale delivery to grant access", async () => {
+  it("links verified recipients straight to the article and activates them immediately", async () => {
+    await invite("viewer@example.com");
+    expect(sent[0]).toMatchObject({ to: "viewer@example.com" });
+    expect(sent[0].text).toContain(`${origin}/articles/${id}`);
+    expect(sent[0].subject).toContain("A private article");
+    expect((await sharing().state(id)).shares[0]).toMatchObject({
+      state: "active",
+      name: "viewer",
+      emailStatus: "sent",
+    });
+  });
+  it("expires and revokes invitations; renewing re-checks whether the recipient has verified", async () => {
     const event = await invite("new@example.com");
     await db
       .update(articleShares)
-      .set({ expiresAt: new Date(Date.now() - 1000) })
+      .set({ expiresAt: new Date(Date.now() - 1000), emailedAt: new Date(Date.now() - 120000) })
       .where(eq(articleShares.id, event.shareId));
     await db.update(user).set({ emailVerified: true }).where(eq(user.id, "new"));
-    expect(await sharing("new").claim()).toEqual({ claimed: 0 });
-    expect(await sharing("new").invitation(event.shareId)).toEqual({ state: "unavailable" });
-    await db
-      .update(articleShares)
-      .set({ updatedAt: new Date(Date.now() - 120000) })
-      .where(eq(articleShares.id, event.shareId));
+    expect(await claimInvitations(db, "new")).toBe(0);
+    expect(await invitationContext(db, event.shareId)).toBeNull();
+    expect((await sharing().state(id)).shares[0].state).toBe("expired");
     await db.delete(rateLimit);
-    const reissue = await sharing().resend(id, event.shareId, { revision: 2 });
-    const send = vi.fn(async () => ({ state: "accepted" as const }));
-    await deliverInvitation(db, event.deliveryId!, send);
-    expect(send).not.toHaveBeenCalled();
-    expect(reissue.deliveryId).not.toBe(event.deliveryId);
+    await sharing().resend(id, event.shareId, { revision: 2 });
+    // The recipient verified while the invitation was expired, so renewing grants access directly.
+    expect((await article("new").detail(id)).access.role).toBe("Viewer");
+    expect(sent.at(-1)?.text).toContain(`/articles/${id}`);
+    expect(new Set(sent.map((m) => m.key)).size).toBe(sent.length);
     await sharing().revoke(id, event.shareId, { revision: 3 });
-    expect(await sharing("new").claim()).toEqual({ claimed: 0 });
-    await deliverInvitation(db, reissue.deliveryId!, send);
-    expect(send).not.toHaveBeenCalled();
+    expect(await claimInvitations(db, "new")).toBe(0);
+    await expect(article("new").detail(id)).rejects.toMatchObject({ status: 404 });
   });
-  it("deduplicates invitations, normalizes emails and rejects owner/self/unsafe input", async () => {
+  it("deduplicates invitations, normalizes emails, updates roles and rejects owner/self/unsafe input", async () => {
     const first = await invite(" VIEWER@EXAMPLE.COM ");
-    expect(await invite()).toEqual({ deliveryId: null, shareId: first.shareId });
+    expect(await invite()).toEqual({ shareId: first.shareId });
     expect((await sharing().state(id)).revision).toBe(2);
-    expect(await db.select().from(emailDeliveries)).toHaveLength(1);
+    expect(sent).toHaveLength(1);
     expect((await notificationService(db, "viewer").list(1)).items).toHaveLength(1);
+    // Inviting an existing recipient with another role changes the role without another email.
+    await invite("viewer@example.com", "Editor");
+    expect((await article("viewer").detail(id)).access.role).toBe("Editor");
+    expect(sent).toHaveLength(1);
     await expect(invite("owner@example.com")).rejects.toMatchObject({ code: "SELF_INVITE" });
     await expect(
-      sharing().invite(id, { revision: 2, email: "another@example.com", role: "Owner" }),
+      sharing().invite(id, { revision: 3, email: "another@example.com", role: "Owner" }),
     ).rejects.toThrow();
     await expect(
       sharing().invite(id, {
-        revision: 2,
+        revision: 3,
         email: "another@example.com",
         role: "Editor",
         ownerId: "stranger",
@@ -251,41 +285,44 @@ describe("Sharing permissions through committed migrations", () => {
     await sharing().policy(id, { revision: 5, publicViewEnabled: true });
     expect((await reader.read(id)).id).toBe(id);
   });
-  it("retains access when mail fails and leases concurrent delivery with immutable deduplicated retries", async () => {
+  it("retains access when mail fails and lets the owner resend after a cooldown", async () => {
+    delivered = false;
     const event = await invite();
-    const send = vi.fn(async () => ({ state: "unknown" as const }));
-    const now = new Date();
-    await Promise.all([
-      deliverInvitation(db, event.deliveryId!, send, now),
-      deliverInvitation(db, event.deliveryId!, send, now),
-    ]);
-    expect(send).toHaveBeenCalledTimes(1);
     expect((await article("viewer").detail(id)).access.role).toBe("Viewer");
-    const retry = await sharing().resend(id, event.shareId, { revision: 2 });
-    expect(retry.deliveryId).toBe(event.deliveryId);
-    await deliverInvitation(db, event.deliveryId!, send, new Date(now.getTime() + 61000));
-    expect(send).toHaveBeenCalledTimes(2);
-    expect(send.mock.calls[0]).toEqual(send.mock.calls[1]);
-    await deliverInvitation(db, event.deliveryId!, send, new Date(now.getTime() + 24 * 3600000));
-    expect(send).toHaveBeenCalledTimes(2);
-    expect((await sharing().state(id)).shares[0].delivery).toBe("unknown");
+    expect((await sharing().state(id)).shares[0].emailStatus).toBe("failed");
+    await expect(sharing().resend(id, event.shareId, { revision: 2 })).rejects.toMatchObject({
+      code: "RESEND_COOLDOWN",
+    });
+    await db
+      .update(articleShares)
+      .set({ emailedAt: new Date(Date.now() - 61000) })
+      .where(eq(articleShares.id, event.shareId));
+    await db.delete(rateLimit);
+    delivered = true;
+    await sharing().resend(id, event.shareId, { revision: 2 });
+    expect((await sharing().state(id)).shares[0].emailStatus).toBe("sent");
+    expect(sent).toHaveLength(2);
+    expect(sent[0].key).not.toBe(sent[1].key);
   });
-  it("does not resend an accepted delivery and persists definite failures truthfully", async () => {
-    const event = await invite();
-    const send = vi.fn(async () => ({ state: "accepted" as const, providerId: "provider" }));
-    await deliverInvitation(db, event.deliveryId!, send);
-    await deliverInvitation(db, event.deliveryId!, send, new Date(Date.now() + 120000));
-    expect(send).toHaveBeenCalledTimes(1);
-    expect((await sharing().state(id)).shares[0].delivery).toBe("accepted");
-    const second = await invite("editor@example.com");
-    await deliverInvitation(db, second.deliveryId!, async () => ({ state: "failed" }));
-    expect((await sharing().state(id)).shares.find((s) => s.id === second.shareId)?.delivery).toBe(
-      "failed",
-    );
+  it("records a provider exception as a failed email without losing access", async () => {
+    const throwing = sharingService(db, "owner", {
+      origin: () => origin,
+      send: async () => {
+        throw new Error("Provider timeout");
+      },
+    });
+    await throwing.invite(id, { revision: 1, email: "viewer@example.com", role: "Viewer" });
+    expect((await sharing().state(id)).shares[0]).toMatchObject({
+      state: "active",
+      emailStatus: "failed",
+    });
   });
   it("rolls back grant and notification creation when mail configuration or shared quotas reject the request", async () => {
-    const missing = sharingService(db, "owner", () => {
-      throw new Error("Missing configuration");
+    const missing = sharingService(db, "owner", {
+      origin: () => {
+        throw new Error("Missing configuration");
+      },
+      send: mail.send,
     });
     await expect(
       missing.invite(id, { revision: 1, email: "viewer@example.com", role: "Viewer" }),
@@ -328,7 +365,7 @@ describe("Sharing permissions through committed migrations", () => {
     const pending = await invite("new@example.com");
     await db.update(user).set({ emailVerified: true }).where(eq(user.id, "new"));
     await Promise.all([
-      sharing("new").claim(),
+      claimInvitations(db, "new"),
       sharing()
         .revoke(id, pending.shareId, { revision: 4 })
         .catch(async (error) => {
@@ -386,28 +423,26 @@ describe("Sharing permissions through committed migrations", () => {
     expect(rows.find((r) => r.id === "excluded")?.emailVerified).toBe(false);
     expect((await article().detail(id)).revision).toBe(1);
   });
-  it("cascades article deletion into grants, notification and delivery records", async () => {
+  it("cascades article deletion into grants and notifications", async () => {
     await invite();
     await article().delete(id);
     expect(await db.select().from(articleShares)).toHaveLength(0);
     expect(await db.select().from(notifications)).toHaveLength(0);
-    expect(await db.select().from(emailDeliveries)).toHaveLength(0);
   });
   it("denies public mutations, unverified transport, cross-origin writes and oversized sharing bodies", async () => {
     let actor: string | null = "owner";
     const handle = sharingHttp({
-      origin: () => config().origin,
+      origin: () => origin,
       session: async () => (actor ? { user: { id: actor } } : null),
       sharing: (id) => sharing(id),
       notifications: (id) => notificationService(db, id),
       reader: (id, pub) => articleReaderService(db, id, pub),
       access: async (who, id) => (await resolveArticleAccess(db, id, who)).access,
-      deliver: async () => {},
     });
-    const request = (method: string, body?: string, origin = config().origin) =>
-      new Request(`${config().origin}/api/test`, {
+    const request = (method: string, body?: string, from = origin) =>
+      new Request(`${origin}/api/test`, {
         method,
-        headers: { Origin: origin, "Content-Type": "application/json" },
+        headers: { Origin: from, "Content-Type": "application/json" },
         ...(body ? { body } : {}),
       });
     expect((await handle(request("POST", "{}"), "public", id)).status).toBe(405);
@@ -426,7 +461,7 @@ describe("Sharing permissions through committed migrations", () => {
     ).toBe(403);
     expect((await handle(request("POST", "x".repeat(300000)), "shares", id)).status).toBe(413);
     actor = null;
-    expect((await handle(request("POST"), "claim")).status).toBe(401);
+    expect((await handle(request("GET"), "notifications")).status).toBe(401);
     expect((await handle(request("GET"), "public", id)).status).toBe(404);
     actor = "owner";
     await sharing().policy(id, { revision: 1, publicViewEnabled: true });

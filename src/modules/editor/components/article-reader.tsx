@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { EditorContent, useEditor } from "@tiptap/react";
-import { ArrowLeftIcon, ChartNoAxesColumnIcon, DownloadIcon } from "lucide-react";
+import { ArrowLeftIcon, ChartNoAxesColumnIcon, DownloadIcon, EyeIcon } from "lucide-react";
 import { Button } from "@/common-components/ui/button";
 import { documentExtensions } from "@/modules/editor/utils/editor-extensions";
 import { documentInsights } from "@/modules/editor/utils/document-insights";
@@ -130,8 +130,9 @@ export function ArticleReader({
               <ArrowLeftIcon aria-hidden="true" />
             </Button>
           ) : null}
-          <span className="text-caption text-fog">
-            {publicView ? "Public article · View only" : `${role} · View only`}
+          <span className="border-graphite text-caption text-fog inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5">
+            <EyeIcon aria-hidden="true" className="size-3.5" />
+            {publicView ? "View only" : `${role} · View only`}
           </span>
         </div>
         <div className="flex items-center gap-2">
@@ -187,13 +188,12 @@ export function ArticleReader({
                 {insights.words} {insights.words === 1 ? "word" : "words"}
               </span>
               <span aria-hidden="true">·</span>
-              <time dateTime={article.updatedAt}>
+              {/* The reader's own time zone; the server render may differ by a day. */}
+              <time dateTime={article.updatedAt} suppressHydrationWarning>
                 Updated{" "}
-                {new Intl.DateTimeFormat("en", {
-                  month: "short",
-                  day: "numeric",
-                  timeZone: "Asia/Karachi",
-                }).format(new Date(article.updatedAt))}
+                {new Intl.DateTimeFormat("en", { month: "short", day: "numeric" }).format(
+                  new Date(article.updatedAt),
+                )}
               </time>
             </div>
             <EditorContent

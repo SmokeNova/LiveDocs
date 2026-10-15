@@ -12,7 +12,7 @@ export const colors = {
   signal: "#f2d94e",
 } as const;
 
-function escapeHtml(value: string) {
+export function escapeHtml(value: string) {
   return value
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")

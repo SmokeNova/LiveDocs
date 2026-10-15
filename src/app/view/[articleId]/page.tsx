@@ -5,6 +5,7 @@ import { articleIdSchema } from "@/modules/articles/schemas";
 import { articleReaderService } from "@/modules/articles/data/article-reader-service";
 import { ArticleReader } from "@/modules/editor/components/article-reader";
 import { BrandMark } from "@/common-components/brand/brand-mark";
+import { Button } from "@/common-components/ui/button";
 import { getDb } from "@/server/db/client";
 import { AppError } from "@/server/errors";
 export const metadata: Metadata = {
@@ -24,11 +25,13 @@ export default async function Page({ params }: PageProps<"/view/[articleId]">) {
   }
   return (
     <div className="flex h-dvh flex-col">
-      <header className="bg-carbon border-graphite flex h-16 shrink-0 items-center justify-between border-b px-5 sm:px-6">
-        <BrandMark withWordmark />
-        <Link href="/login" className="text-ui text-fog hover:text-paper rounded-lg px-3 py-2">
-          Sign in
+      <header className="bg-carbon bg-header-sheen border-graphite shadow-header flex h-(--workspace-topbar-height) shrink-0 items-center justify-between gap-4 border-b px-5 sm:px-6">
+        <Link href="/" className="rounded-md" aria-label="LiveDocs">
+          <BrandMark withWordmark />
         </Link>
+        <Button variant="outline" nativeButton={false} render={<Link href="/login" />}>
+          Log in
+        </Button>
       </header>
       <ArticleReader initial={article} publicView />
     </div>

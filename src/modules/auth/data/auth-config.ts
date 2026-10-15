@@ -28,6 +28,8 @@ export function createAuth(
   env: Pick<RuntimeEnv, "BETTER_AUTH_SECRET" | "BETTER_AUTH_URL">,
   mail?: AuthEmailSender,
   backgroundTask?: (promise: Promise<unknown>) => void,
+  /** Runs inside the verification request, before its session is issued. */
+  onEmailVerified?: (userId: string) => Promise<unknown>,
 ) {
   function requireMail() {
     if (!mail)
@@ -173,7 +175,16 @@ export function createAuth(
     emailVerification: {
       sendOnSignUp: true,
       sendOnSignIn: false,
-      autoSignInAfterVerification: false,
+      // The OTP proves mailbox control for an account whose password was just chosen.
+      autoSignInAfterVerification: true,
+      afterEmailVerification: async (verifiedUser) => {
+        try {
+          await onEmailVerified?.(verifiedUser.id);
+        } catch {
+          // Verification must still succeed; the owner can resend a pending invitation.
+          console.error("Pending invitations could not be activated after email verification.");
+        }
+      },
     },
     session: { expiresIn: 60 * 60 * 24 * 30, updateAge: 60 * 60 * 24 },
     rateLimit: {

@@ -95,7 +95,12 @@ function ArticleRow({ article, referenceTime, onDelete, dateSort }: ArticleRowPr
           onShare={article.mine ? () => setShareOpen(true) : undefined}
         />
         {article.mine ? (
-          <ShareDialog articleId={article.id} open={shareOpen} onOpenChange={setShareOpen} />
+          <ShareDialog
+            articleId={article.id}
+            title={article.title}
+            open={shareOpen}
+            onOpenChange={setShareOpen}
+          />
         ) : null}
       </td>
     </tr>

@@ -1,35 +1,39 @@
 "use client";
 
-import { useEffect, useMemo, useSyncExternalStore, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { REGEXP_ONLY_DIGITS } from "input-otp";
-import { Input } from "@/common-components/ui/input";
 import { Label } from "@/common-components/ui/label";
 import { Button } from "@/common-components/ui/button";
+import { LoadingSpinner } from "@/common-components/feedback/loading-spinner";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/common-components/ui/input-otp";
 import { authClient } from "@/lib/auth-client";
 import { EMAIL_OTP_LENGTH, EMAIL_RESEND_COOLDOWN } from "@/modules/auth/constants";
-import { emailSchema } from "@/modules/auth/schemas";
 import { authEmailError } from "@/modules/auth/utils/auth-error";
 import {
+  clearVerification,
   pendingVerification,
-  rememberVerification,
-  rememberVerifiedEmail,
-  subscribeAuthEmail,
   pendingVerificationSnapshot,
+  rememberVerification,
   serverEmailSnapshot,
+  subscribeAuthEmail,
 } from "@/modules/auth/utils/verification-email";
 import { AuthFrame } from "./auth-frame";
 import { AuthAlert } from "./auth-alert";
 import { AuthSubmit } from "./auth-submit";
 
+/**
+ * Reached only from signup, or from login with a correct password on an unverified account.
+ * Both start a code first; without that context the visitor is sent back to log in.
+ */
 export function VerifyEmailForm({
   destination,
-  initialEmail = "",
+  sessionEmail = "",
 }: {
   destination: string;
-  initialEmail?: string;
+  /** An older unverified session; verification continues for that account only. */
+  sessionEmail?: string;
 }) {
   const router = useRouter();
   const busy = useRef(false);
@@ -39,43 +43,41 @@ export function VerifyEmailForm({
     serverEmailSnapshot,
   );
   const stored = useMemo(() => {
+    if (snapshot === null) return undefined;
     const value = pendingVerification(snapshot);
-    return value && (!initialEmail || initialEmail.toLowerCase() === value.email) ? value : null;
-  }, [snapshot, initialEmail]);
-  const [emailInput, setEmail] = useState<string | null>(null);
-  const email = emailInput ?? stored?.email ?? initialEmail;
+    return value && (!sessionEmail || sessionEmail.toLowerCase() === value.email) ? value : null;
+  }, [snapshot, sessionEmail]);
+  const email = stored?.email ?? sessionEmail.toLowerCase();
   const [otp, setOtp] = useState("");
-  const [requestedInput, setRequested] = useState<boolean | null>(null);
-  const requested = requestedInput ?? (stored?.resendAt ?? 0) > 0;
   const [pending, setPending] = useState<"send" | "verify" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [resendAtInput, setResendAt] = useState<number | null>(null);
   const resendAt = resendAtInput ?? stored?.resendAt ?? 0;
   const [cooldown, setCooldown] = useState(0);
+  const loginPath = `/login?next=${encodeURIComponent(destination)}`;
+  const missing = stored === null && !sessionEmail;
+
+  useEffect(() => {
+    if (missing) router.replace(loginPath);
+  }, [missing, loginPath, router]);
 
   useEffect(() => {
     const tick = () => setCooldown(Math.max(0, Math.ceil((resendAt - Date.now()) / 1000)));
+    tick();
     const timer = window.setInterval(tick, 1000);
     return () => window.clearInterval(timer);
   }, [resendAt]);
 
-  async function sendCode(event?: React.FormEvent) {
-    event?.preventDefault();
+  async function sendCode() {
     if (busy.current || cooldown > 0) return;
-    const parsed = emailSchema.safeParse(email);
-    if (!parsed.success) {
-      setError("Enter a valid email address.");
-      return;
-    }
     busy.current = true;
     setPending("send");
     setError(null);
     setStatus(null);
     try {
-      const address = parsed.data.toLowerCase();
       const result = await authClient.emailOtp.sendVerificationOtp({
-        email: address,
+        email,
         type: "email-verification",
       });
       if (result.error) {
@@ -83,14 +85,10 @@ export function VerifyEmailForm({
         return;
       }
       const nextResend = Date.now() + EMAIL_RESEND_COOLDOWN * 1000;
-      rememberVerification(address, nextResend);
-      setEmail(address);
+      rememberVerification(email, nextResend);
       setResendAt(nextResend);
-      setRequested(true);
       setOtp("");
-      setStatus(
-        "If this address has a LiveDocs account, a verification code has been requested. Check your inbox and spam folder.",
-      );
+      setStatus("A new code is on its way. Check your inbox and spam folder.");
     } catch {
       setError("Connection interrupted. Check your connection and try again.");
     } finally {
@@ -99,29 +97,28 @@ export function VerifyEmailForm({
     }
   }
 
-  async function verifyCode(event: React.FormEvent) {
-    event.preventDefault();
+  async function verifyCode(code: string) {
     if (busy.current) return;
-    if (!new RegExp(`^\\d{${EMAIL_OTP_LENGTH}}$`).test(otp)) {
+    if (!new RegExp(`^\\d{${EMAIL_OTP_LENGTH}}$`).test(code)) {
       setError("Enter the six-digit code from your email.");
       return;
     }
     busy.current = true;
     setPending("verify");
     setError(null);
+    setStatus(null);
     let succeeded = false;
     try {
-      const result = await authClient.emailOtp.verifyEmail({ email, otp });
+      const result = await authClient.emailOtp.verifyEmail({ email, otp: code });
       if (result.error) {
         setError(authEmailError(result.error));
+        setOtp("");
         return;
       }
-      // Keep the completed code step stable while the login route loads.
-      setEmail(email);
-      setRequested(true);
-      rememberVerifiedEmail(email);
+      // Verification signs the account in and activates any articles shared with it.
       succeeded = true;
-      router.replace(`/login?verified=1&next=${encodeURIComponent(destination)}`);
+      clearVerification();
+      router.replace(destination);
       router.refresh();
     } catch {
       setError("Connection interrupted. Check your connection and try again.");
@@ -133,33 +130,35 @@ export function VerifyEmailForm({
     }
   }
 
+  if (stored === undefined || missing)
+    return <LoadingSpinner label="Loading verification…" className="min-h-80" />;
+
+  // An older unverified session that has not been sent a code in this tab yet.
+  const requested = Boolean(stored);
   return (
     <AuthFrame
-      title="Verify your email"
+      title="Check your email"
       description={
         <p>
-          {requested ? (
-            <>
-              Enter the six-digit code sent to
-              <span className="text-caption text-bone mt-2 block break-all">{email}</span>
-            </>
-          ) : (
-            "Verify your email address to use your LiveDocs account."
-          )}
+          {requested ? "Enter the six-digit code we sent to" : "Verify the email address for"}
+          <span className="text-body-sm text-bone mt-1.5 block font-medium break-all">{email}</span>
         </p>
       }
     >
       <form
         method="post"
-        onSubmit={requested ? verifyCode : sendCode}
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (requested) void verifyCode(otp);
+          else void sendCode();
+        }}
         noValidate
         aria-busy={pending !== null}
         className="space-y-5"
       >
-        <AuthAlert message={error} />
         {requested ? (
           <div className="space-y-3">
-            <Label htmlFor="verification-code" className="text-caption text-bone">
+            <Label htmlFor="verification-code" className="sr-only">
               Verification code
             </Label>
             <InputOTP
@@ -171,6 +170,7 @@ export function VerifyEmailForm({
               inputMode="numeric"
               value={otp}
               onChange={setOtp}
+              onComplete={(code: string) => void verifyCode(code)}
               disabled={pending !== null}
               aria-describedby="verification-help"
               aria-invalid={Boolean(error)}
@@ -183,74 +183,48 @@ export function VerifyEmailForm({
               </InputOTPGroup>
             </InputOTP>
             <p id="verification-help" className="text-caption text-ash text-center">
-              Expires in 5 minutes. Only the newest code works.
+              The code expires in 5 minutes. Only the newest code works.
             </p>
           </div>
-        ) : (
-          <div className="space-y-2">
-            <Label htmlFor="verification-email">Email</Label>
-            <Input
-              id="verification-email"
-              name="email"
-              type="email"
-              autoComplete="email"
-              autoCapitalize="none"
-              spellCheck={false}
-              maxLength={254}
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              disabled={pending !== null}
-              className="text-body h-12"
-            />
-          </div>
-        )}
+        ) : null}
+        <AuthAlert message={error} />
         {status ? (
-          <p role="status" className="text-caption text-fog">
+          <p role="status" className="text-caption text-fog text-center">
             {status}
           </p>
         ) : null}
         <AuthSubmit
           pending={pending !== null}
-          label={requested ? "Verify email" : "Send verification code"}
-          pendingLabel={pending === "verify" ? "Verifying…" : "Requesting code…"}
+          label={requested ? "Verify and continue" : "Send verification code"}
+          pendingLabel={pending === "verify" ? "Verifying…" : "Sending code…"}
+          disabled={requested && otp.length !== EMAIL_OTP_LENGTH}
         />
       </form>
-      {requested ? (
-        <div className="mt-4 flex flex-wrap justify-center gap-2">
-          <Button
-            variant="link"
-            className="min-h-11"
-            disabled={pending !== null || cooldown > 0}
-            onClick={() => void sendCode()}
-          >
-            {cooldown > 0 ? `Resend in ${cooldown}s` : "Resend code"}
-          </Button>
-          {!initialEmail ? (
+      <div className="text-caption text-fog mt-6 flex flex-wrap items-center justify-center gap-x-1">
+        {requested ? (
+          <>
+            Didn’t get it?
             <Button
-              variant="subtle"
-              className="min-h-11"
-              disabled={pending !== null}
-              onClick={() => {
-                setRequested(false);
-                setOtp("");
-                setError(null);
-                setStatus(null);
-                setResendAt(0);
-              }}
+              variant="link"
+              className="text-caption min-h-11 px-1"
+              disabled={pending !== null || cooldown > 0}
+              onClick={() => void sendCode()}
             >
-              Use another email
+              {cooldown > 0 ? `Resend in ${cooldown}s` : "Resend code"}
             </Button>
-          ) : null}
-        </div>
-      ) : null}
-      <p className="text-caption text-fog mt-6 text-center">
+            <span aria-hidden="true" className="text-smoke">
+              ·
+            </span>
+          </>
+        ) : null}
         <Link
-          href={`/login?next=${encodeURIComponent(destination)}`}
-          className="text-signal-tint inline-flex min-h-11 items-center underline underline-offset-4"
+          href={loginPath}
+          onClick={() => clearVerification()}
+          className="text-signal-tint hover:text-signal-pale inline-flex min-h-11 items-center rounded-sm px-1 underline underline-offset-4"
         >
-          Back to log in
+          Use a different account
         </Link>
-      </p>
+      </div>
     </AuthFrame>
   );
 }

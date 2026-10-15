@@ -26,6 +26,7 @@ describe("PostgreSQL authentication and accounts", () => {
       resetLinks.set(email, url);
     },
   };
+  const verifiedUsers: string[] = [];
   const auth = createAuth(
     db,
     {
@@ -33,6 +34,10 @@ describe("PostgreSQL authentication and accounts", () => {
       BETTER_AUTH_SECRET: "a-test-only-secret-that-is-long-enough-for-auth",
     },
     mail,
+    undefined,
+    async (id) => {
+      verifiedUsers.push(id);
+    },
   );
   const repository = accountRepository(db);
   let cookie = "";
@@ -66,7 +71,7 @@ describe("PostgreSQL authentication and accounts", () => {
     await postgres.close();
   });
 
-  it("registers an unverified account, stores Argon2id and sends a hashed OTP without a session", async () => {
+  it("registers an unverified account, then verification signs in and runs the claim hook", async () => {
     const response = await request("/sign-up/email", {
       name: "Test Writer",
       email: "writer@example.com",
@@ -98,7 +103,9 @@ describe("PostgreSQL authentication and accounts", () => {
       otp: codes.get("writer@example.com"),
     });
     expect(verified.status).toBe(200);
-    expect(verified.headers.get("set-cookie")).toBeNull();
+    // Verification signs the new account in, after activating any pending invitations.
+    expect(verified.headers.get("set-cookie")).toContain("livedocs.session_token=");
+    expect(verifiedUsers).toEqual([userId]);
     const login = await request(
       "/sign-in/email",
       { email: "writer@example.com", password },

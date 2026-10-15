@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
-import { and, asc, eq, gt, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, sql } from "drizzle-orm";
 import { APIError } from "better-auth";
-import { articles, articleShares, emailDeliveries, notifications } from "@/server/db/schema";
+import { articles, articleShares, notifications } from "@/server/db/schema";
 import { user } from "@/server/db/auth-schema";
 import type {
   ArticleDatabase,
@@ -17,18 +17,155 @@ import {
   sharingRevisionSchema,
 } from "@/modules/sharing/schemas";
 import { reserveAuthEmailRequest } from "@/modules/auth/data/auth-email-budget";
+import type { AuthEmailTemplate } from "@/modules/auth/data/auth-email-template";
 import { AppError } from "@/server/errors";
-import type { InvitationStatus, SharingState } from "@/modules/sharing/types";
-import { latestDeliveries } from "@/modules/sharing/data/delivery-service";
+import type { InvitationContext, SharingState } from "@/modules/sharing/types";
 
-type MailConfiguration = () => { origin: string; from: string };
-const expired = (s: typeof articleShares.$inferSelect, now: Date) =>
-  s.state === "pending" && s.expiresAt <= now;
-export function sharingService(
-  db: ArticleDatabase,
-  actorId: string,
-  mailConfiguration: MailConfiguration,
+/** `origin` throws when mail is not configured, so invitations fail before committing access. */
+export type InvitationMail = {
+  origin: () => string;
+  send: (to: string, template: AuthEmailTemplate, idempotencyKey: string) => Promise<boolean>;
+};
+type Share = typeof articleShares.$inferSelect;
+type Outgoing = { shareId: string; generation: number; to: string; template: AuthEmailTemplate };
+
+const INVITATION_TTL = 7 * 86_400_000;
+const RESEND_COOLDOWN = 60_000;
+const MAX_RECIPIENTS = 10;
+const expired = (s: Share, now: Date) => s.state === "pending" && s.expiresAt <= now;
+
+async function advance(tx: ArticleTransaction, id: string) {
+  await tx
+    .update(articles)
+    .set({ sharingRevision: sql`${articles.sharingRevision} + 1` })
+    .where(eq(articles.id, id));
+}
+
+async function notify(
+  tx: ArticleTransaction,
+  share: Share,
+  kind: "access_granted" | "role_changed",
+  revision: number,
 ) {
+  if (!share.recipientId || share.state !== "active") return;
+  await tx
+    .insert(notifications)
+    .values({
+      recipientId: share.recipientId,
+      articleId: share.articleId,
+      shareId: share.id,
+      kind,
+      eventKey: `${share.id}:${share.generation}:${kind}:${revision}`,
+    })
+    .onConflictDoNothing();
+}
+
+/** Emails are stored lowercase by Better Auth and the auth hooks, so equality uses the index. */
+async function verifiedAccount(tx: ArticleTransaction, email: string) {
+  const [account] = await tx
+    .select({ id: user.id, verified: user.emailVerified })
+    .from(user)
+    .where(eq(user.email, email));
+  return account?.verified ? account : null;
+}
+
+async function activeRecipients(tx: ArticleTransaction, id: string, now: Date) {
+  const result = await tx.execute(
+    sql`select count(*)::int as value from article_shares where article_id = ${id} and (state = 'active' or (state = 'pending' and expires_at > ${now}))`,
+  );
+  return (result as unknown as { rows: { value: number }[] }).rows[0]?.value ?? 0;
+}
+
+/**
+ * Activates every unexpired pending invitation for a newly verified account. Runs inside Better
+ * Auth's after-verification hook, so access exists before the first workspace request.
+ */
+export async function claimInvitations(db: ArticleDatabase, userId: string) {
+  return db.transaction(async (tx) => {
+    const [account] = await tx
+      .select({ email: user.email, verified: user.emailVerified })
+      .from(user)
+      .where(eq(user.id, userId));
+    if (!account?.verified) return 0;
+    const now = new Date();
+    const pending = await tx
+      .select({ articleId: articleShares.articleId })
+      .from(articleShares)
+      .where(
+        and(
+          eq(articleShares.email, account.email),
+          eq(articleShares.state, "pending"),
+          gt(articleShares.expiresAt, now),
+        ),
+      )
+      .orderBy(asc(articleShares.articleId))
+      .limit(100);
+    if (!pending.length) return 0;
+    // Deterministic lock order prevents deadlocks with concurrent owner mutations.
+    const policies = await tx
+      .select({ id: articles.id, sharingRevision: articles.sharingRevision })
+      .from(articles)
+      .where(
+        inArray(
+          articles.id,
+          pending.map((p) => p.articleId),
+        ),
+      )
+      .orderBy(asc(articles.id))
+      .for("update");
+    let claimed = 0;
+    for (const policy of policies) {
+      const [share] = await tx
+        .update(articleShares)
+        .set({ state: "active", recipientId: userId, activatedAt: now, updatedAt: now })
+        .where(
+          and(
+            eq(articleShares.articleId, policy.id),
+            eq(articleShares.email, account.email),
+            eq(articleShares.state, "pending"),
+            gt(articleShares.expiresAt, now),
+          ),
+        )
+        .returning();
+      if (!share) continue;
+      await advance(tx, policy.id);
+      await notify(tx, share, "access_granted", policy.sharingRevision + 1);
+      claimed++;
+    }
+    return claimed;
+  });
+}
+
+/** Signup/login context for an invitation link. Revoked or expired invitations reveal nothing. */
+export async function invitationContext(
+  db: ArticleDatabase,
+  input: unknown,
+): Promise<InvitationContext | null> {
+  const parsed = articleIdSchema.safeParse(input);
+  if (!parsed.success) return null;
+  const [row] = await db
+    .select({ share: articleShares, title: articles.title, inviterName: user.name })
+    .from(articleShares)
+    .innerJoin(articles, eq(articles.id, articleShares.articleId))
+    .innerJoin(user, eq(user.id, articleShares.inviterId))
+    .where(eq(articleShares.id, parsed.data));
+  if (!row || row.share.state === "revoked" || expired(row.share, new Date())) return null;
+  const [account] = await db
+    .select({ id: user.id })
+    .from(user)
+    .where(eq(user.email, row.share.email));
+  return {
+    shareId: row.share.id,
+    email: row.share.email,
+    articleId: row.share.articleId,
+    title: row.title,
+    inviterName: row.inviterName,
+    role: row.share.role,
+    accountExists: !!account,
+  };
+}
+
+export function sharingService(db: ArticleDatabase, actorId: string, mail: InvitationMail) {
   async function owner(tx: ArticleTransaction, id: string, revision?: number) {
     const result = await resolveArticleAccess(tx, id, actorId, { lock: true });
     requireCapability(result.access, "canManageSharing");
@@ -40,36 +177,13 @@ export function sharingService(
       );
     return result.policy;
   }
-  async function advance(tx: ArticleTransaction, id: string) {
-    await tx
-      .update(articles)
-      .set({ sharingRevision: sql`${articles.sharingRevision} + 1` })
-      .where(eq(articles.id, id));
-  }
-  async function notify(
-    tx: ArticleTransaction,
-    share: typeof articleShares.$inferSelect,
-    kind: "access_granted" | "role_changed",
-    revision: number,
-  ) {
-    if (!share.recipientId || share.state !== "active") return;
-    await tx
-      .insert(notifications)
-      .values({
-        recipientId: share.recipientId,
-        articleId: share.articleId,
-        shareId: share.id,
-        kind,
-        eventKey: `${share.id}:${share.generation}:${kind}:${revision}`,
-      })
-      .onConflictDoNothing();
-  }
-  async function message(
+  /** Reserves shared provider budgets in the transaction, so a rejected email rolls back access. */
+  async function prepareEmail(
     tx: ArticleTransaction,
     policy: typeof articles.$inferSelect,
-    share: typeof articleShares.$inferSelect,
-  ) {
-    const config = mailConfiguration();
+    share: Share,
+  ): Promise<Outgoing> {
+    const origin = mail.origin();
     const now = Date.now();
     try {
       await reserveAuthEmailRequest(
@@ -95,25 +209,59 @@ export function sharingService(
       throw error;
     }
     const [inviter] = await tx.select({ name: user.name }).from(user).where(eq(user.id, actorId));
-    const [delivery] = await tx
-      .insert(emailDeliveries)
-      .values({
-        articleId: policy.id,
+    return {
+      shareId: share.id,
+      generation: share.generation,
+      to: share.email,
+      template: invitationEmail({
+        origin,
+        inviterName: inviter.name,
+        title: policy.title,
+        role: share.role,
         shareId: share.id,
-        generation: share.generation,
-        recipient: share.email,
-        payload: invitationEmail({
-          ...config,
-          name: inviter.name,
-          title: policy.title,
-          role: share.role,
-          shareId: share.id,
-          expiresAt: share.expiresAt,
-          pending: share.state === "pending",
-        }),
-      })
-      .returning({ id: emailDeliveries.id });
-    return delivery.id;
+        articleId: policy.id,
+        expiresAt: share.expiresAt,
+        pending: share.state === "pending",
+      }),
+    };
+  }
+  /** Sends after commit: a provider outage never rolls back access that was already saved. */
+  async function deliver(outgoing: Outgoing | null) {
+    if (!outgoing) return;
+    let sent = false;
+    try {
+      sent = await mail.send(
+        outgoing.to,
+        outgoing.template,
+        `livedocs-invitation-${outgoing.shareId}-${outgoing.generation}`,
+      );
+    } catch {
+      console.error("Invitation email failed. The owner can resend it from the share dialog.");
+    }
+    await db
+      .update(articleShares)
+      .set({ emailStatus: sent ? "sent" : "failed", emailedAt: new Date() })
+      .where(
+        and(
+          eq(articleShares.id, outgoing.shareId),
+          eq(articleShares.generation, outgoing.generation),
+        ),
+      );
+  }
+  async function updateRole(
+    tx: ArticleTransaction,
+    policy: typeof articles.$inferSelect,
+    share: Share,
+    role: Share["role"],
+  ) {
+    if (share.role === role) return;
+    const [updated] = await tx
+      .update(articleShares)
+      .set({ role, generation: share.generation + 1, updatedAt: new Date() })
+      .where(eq(articleShares.id, share.id))
+      .returning();
+    await notify(tx, updated, "role_changed", policy.sharingRevision + 1);
+    await advance(tx, policy.id);
   }
   return {
     async state(inputId: unknown): Promise<SharingState> {
@@ -123,47 +271,36 @@ export function sharingService(
           const { policy, access } = await resolveArticleAccess(tx, id, actorId);
           requireCapability(access, "canManageSharing");
           const [person] = await tx
-            .select({ name: user.name })
+            .select({ name: user.name, email: user.email })
             .from(user)
             .where(eq(user.id, policy.ownerId));
           const rows = await tx
-            .select()
+            .select({ share: articleShares, name: user.name })
             .from(articleShares)
+            .leftJoin(user, eq(user.id, articleShares.recipientId))
             .where(and(eq(articleShares.articleId, id), sql`${articleShares.state} <> 'revoked'`))
             .orderBy(
               sql`case when ${articleShares.state} = 'active' then 0 when ${articleShares.expiresAt} > now() then 1 else 2 end`,
               asc(articleShares.createdAt),
             )
             .limit(100);
-          const deliveries = await latestDeliveries(
-            tx,
-            rows.map((s) => s.id),
-          );
-          const shares = rows.map((s) => {
-            const delivery = deliveries.get(s.id);
-            return {
-              id: s.id,
-              email: s.email,
-              role: s.role,
-              state: expired(s, new Date()) ? ("expired" as const) : s.state,
-              expiresAt: s.expiresAt.toISOString(),
-              delivery: delivery?.state ?? null,
-              canRetryEmail:
-                !!delivery &&
-                delivery.generation === s.generation &&
-                !expired(s, new Date()) &&
-                delivery.state !== "accepted" &&
-                delivery.attempts < 3 &&
-                (!delivery.firstAttemptAt ||
-                  Date.now() - delivery.firstAttemptAt.getTime() < 23 * 3_600_000),
-            };
-          });
+          const now = new Date();
           return {
             revision: policy.sharingRevision,
             publicViewEnabled: policy.publicViewEnabled,
             allowViewerDownloads: policy.allowViewerDownloads,
             ownerName: person.name,
-            shares,
+            ownerEmail: person.email,
+            shares: rows.map(({ share, name }) => ({
+              id: share.id,
+              email: share.email,
+              name,
+              role: share.role,
+              state: expired(share, now) ? "expired" : (share.state as "pending" | "active"),
+              emailStatus: share.emailStatus,
+              emailedAt: share.emailedAt?.toISOString() ?? null,
+              expiresAt: share.expiresAt.toISOString(),
+            })),
           };
         },
         { isolationLevel: "repeatable read", accessMode: "read only" },
@@ -191,7 +328,7 @@ export function sharingService(
     async invite(inputId: unknown, input: unknown) {
       const id = articleIdSchema.parse(inputId);
       const values = inviteSchema.parse(input);
-      return db.transaction(async (tx) => {
+      const { shareId, message } = await db.transaction(async (tx) => {
         const policy = await owner(tx, id, values.revision);
         const [inviter] = await tx
           .select({ email: user.email })
@@ -205,43 +342,27 @@ export function sharingService(
           .where(and(eq(articleShares.articleId, id), eq(articleShares.email, values.email)));
         const now = new Date();
         if (existing && existing.state !== "revoked" && !expired(existing, now)) {
-          if (existing.role === values.role) return { deliveryId: null, shareId: existing.id };
-          throw new AppError(
-            409,
-            "EXISTING_SHARE",
-            "This address already has access. Change its role in the people list.",
-          );
+          // Inviting someone who already has access simply updates their role.
+          await updateRole(tx, policy, existing, values.role);
+          return { shareId: existing.id, message: null };
         }
-        const result = await tx.execute(
-          sql`select count(*)::int as value from article_shares where article_id = ${id} and (state = 'active' or (state = 'pending' and expires_at > ${now}))`,
-        );
-        const [limit] = (result as unknown as { rows: { value: number }[] }).rows;
-        if (limit?.value >= 10)
+        if ((await activeRecipients(tx, id, now)) >= MAX_RECIPIENTS)
           throw new AppError(
             429,
             "RECIPIENT_LIMIT",
-            "You can share an article with up to 10 people.",
+            `You can share an article with up to ${MAX_RECIPIENTS} people.`,
           );
-        // Do not guess which historical case-duplicate account owns a mailbox.
-        const recipients = await tx
-          .select({ id: user.id, verified: user.emailVerified })
-          .from(user)
-          .where(sql`lower(btrim(${user.email})) = ${values.email}`);
-        if (recipients.length > 1)
-          throw new AppError(
-            409,
-            "AMBIGUOUS_EMAIL",
-            "This invitation cannot be assigned safely. Contact support.",
-          );
-        const recipient = recipients[0];
+        const recipient = await verifiedAccount(tx, values.email);
         const data = {
           email: values.email,
           role: values.role,
-          state: recipient?.verified ? ("active" as const) : ("pending" as const),
-          recipientId: recipient?.verified ? recipient.id : null,
-          activatedAt: recipient?.verified ? now : null,
-          expiresAt: new Date(now.getTime() + 7 * 86_400_000),
+          state: recipient ? ("active" as const) : ("pending" as const),
+          recipientId: recipient?.id ?? null,
+          activatedAt: recipient ? now : null,
+          expiresAt: new Date(now.getTime() + INVITATION_TTL),
           generation: existing ? existing.generation + 1 : 1,
+          emailStatus: null,
+          emailedAt: null,
           updatedAt: now,
         };
         const [share] = existing
@@ -254,17 +375,19 @@ export function sharingService(
               .insert(articleShares)
               .values({ ...data, articleId: id, inviterId: actorId })
               .returning();
-        const deliveryId = await message(tx, policy, share);
+        const message = await prepareEmail(tx, policy, share);
         await notify(tx, share, "access_granted", policy.sharingRevision + 1);
         await advance(tx, id);
-        return { deliveryId, shareId: share.id };
+        return { shareId: share.id, message };
       });
+      await deliver(message);
+      return { shareId };
     },
     async changeRole(inputId: unknown, inputShareId: unknown, input: unknown) {
       const id = articleIdSchema.parse(inputId);
       const shareId = articleIdSchema.parse(inputShareId);
       const values = roleSchema.parse(input);
-      return db.transaction(async (tx) => {
+      await db.transaction(async (tx) => {
         const policy = await owner(tx, id, values.revision);
         const [share] = await tx
           .select()
@@ -276,16 +399,7 @@ export function sharingService(
             "SHARE_UNAVAILABLE",
             "This access is no longer active. Send a new invitation.",
           );
-        if (share.role === values.role) return { deliveryId: null };
-        const [updated] = await tx
-          .update(articleShares)
-          .set({ role: values.role, generation: share.generation + 1, updatedAt: new Date() })
-          .where(eq(articleShares.id, shareId))
-          .returning();
-        const deliveryId = null;
-        await notify(tx, updated, "role_changed", policy.sharingRevision + 1);
-        await advance(tx, id);
-        return { deliveryId };
+        await updateRole(tx, policy, share, values.role);
       });
     },
     async revoke(inputId: unknown, inputShareId: unknown, input: unknown) {
@@ -307,11 +421,12 @@ export function sharingService(
         await advance(tx, id);
       });
     },
+    /** Sends the invitation again; an expired invitation is renewed for another seven days. */
     async resend(inputId: unknown, inputShareId: unknown, input: unknown) {
       const id = articleIdSchema.parse(inputId);
       const shareId = articleIdSchema.parse(inputShareId);
       const values = sharingRevisionSchema.parse(input);
-      return db.transaction(async (tx) => {
+      const outgoing = await db.transaction(async (tx) => {
         const policy = await owner(tx, id, values.revision);
         const [share] = await tx
           .select()
@@ -319,143 +434,39 @@ export function sharingService(
           .where(and(eq(articleShares.id, shareId), eq(articleShares.articleId, id)));
         if (!share || share.state === "revoked")
           throw new AppError(404, "SHARE_UNAVAILABLE", "Send a new invitation for this address.");
-        const [event] = await tx
-          .select()
-          .from(emailDeliveries)
-          .where(eq(emailDeliveries.shareId, shareId))
-          .orderBy(sql`${emailDeliveries.createdAt} desc`, sql`${emailDeliveries.id} desc`)
-          .limit(1);
-        if (
-          !expired(share, new Date()) &&
-          event &&
-          event.generation === share.generation &&
-          event.state !== "accepted" &&
-          event.attempts < 3 &&
-          (!event.firstAttemptAt || Date.now() - event.firstAttemptAt.getTime() < 23 * 3_600_000)
-        )
-          return { deliveryId: event.id };
-        if (Date.now() - share.updatedAt.getTime() < 60_000)
+        const now = new Date();
+        if (share.emailedAt && now.getTime() - share.emailedAt.getTime() < RESEND_COOLDOWN)
           throw new AppError(
             429,
             "RESEND_COOLDOWN",
             "Wait a minute before resending this invitation.",
           );
-        if (expired(share, new Date())) {
-          const result = await tx.execute(
-            sql`select count(*)::int as value from article_shares where article_id = ${id} and (state = 'active' or (state = 'pending' and expires_at > now()))`,
+        if (expired(share, now) && (await activeRecipients(tx, id, now)) >= MAX_RECIPIENTS)
+          throw new AppError(
+            429,
+            "RECIPIENT_LIMIT",
+            `You can share an article with up to ${MAX_RECIPIENTS} people.`,
           );
-          if ((result as unknown as { rows: { value: number }[] }).rows[0].value >= 10)
-            throw new AppError(
-              429,
-              "RECIPIENT_LIMIT",
-              "You can share an article with up to 10 people.",
-            );
-        }
+        // The recipient may have verified an account since the first invitation.
+        const recipient = share.state === "pending" ? await verifiedAccount(tx, share.email) : null;
         const [updated] = await tx
           .update(articleShares)
           .set({
             generation: share.generation + 1,
-            expiresAt: new Date(Date.now() + 7 * 86_400_000),
-            updatedAt: new Date(),
+            updatedAt: now,
+            ...(share.state === "pending"
+              ? { expiresAt: new Date(now.getTime() + INVITATION_TTL) }
+              : {}),
+            ...(recipient ? { state: "active", recipientId: recipient.id, activatedAt: now } : {}),
           })
           .where(eq(articleShares.id, shareId))
           .returning();
-        const deliveryId = await message(tx, policy, updated);
+        const message = await prepareEmail(tx, policy, updated);
+        if (recipient) await notify(tx, updated, "access_granted", policy.sharingRevision + 1);
         await advance(tx, id);
-        return { deliveryId };
+        return message;
       });
-    },
-    async claim() {
-      // The caller uses POST with a verified DB session; this independently rechecks identity.
-      const [account] = await db.select().from(user).where(eq(user.id, actorId));
-      if (!account?.emailVerified)
-        throw new AppError(
-          403,
-          "VERIFY_EMAIL",
-          "Verify your account email before receiving shared articles.",
-        );
-      const candidates = await db
-        .select({ articleId: articleShares.articleId })
-        .from(articleShares)
-        .where(
-          and(
-            eq(articleShares.email, account.email.trim().toLowerCase()),
-            eq(articleShares.state, "pending"),
-            gt(articleShares.expiresAt, new Date()),
-          ),
-        )
-        .orderBy(asc(articleShares.articleId))
-        .limit(100);
-      let claimed = 0;
-      await db.transaction(async (tx) => {
-        for (const candidate of candidates) {
-          const [policy] = await tx
-            .select()
-            .from(articles)
-            .where(eq(articles.id, candidate.articleId))
-            .for("update");
-          if (!policy) continue;
-          const [identity] = await tx.select().from(user).where(eq(user.id, actorId));
-          if (!identity?.emailVerified)
-            throw new AppError(403, "VERIFY_EMAIL", "Verify your account email first.");
-          const duplicates = await tx
-            .select({ id: user.id })
-            .from(user)
-            .where(sql`lower(btrim(${user.email})) = ${identity.email.trim().toLowerCase()}`);
-          if (duplicates.length !== 1) continue;
-          const [share] = await tx
-            .update(articleShares)
-            .set({
-              state: "active",
-              recipientId: actorId,
-              activatedAt: new Date(),
-              updatedAt: new Date(),
-            })
-            .where(
-              and(
-                eq(articleShares.articleId, policy.id),
-                eq(articleShares.email, identity.email.trim().toLowerCase()),
-                eq(articleShares.state, "pending"),
-                gt(articleShares.expiresAt, new Date()),
-              ),
-            )
-            .returning();
-          if (!share) continue;
-          await advance(tx, policy.id);
-          await notify(tx, share, "access_granted", policy.sharingRevision + 1);
-          claimed++;
-        }
-      });
-      return { claimed };
-    },
-    async invitation(input: unknown): Promise<InvitationStatus> {
-      const id = articleIdSchema.parse(input);
-      const [share] = await db.select().from(articleShares).where(eq(articleShares.id, id));
-      if (!share || share.state === "revoked" || expired(share, new Date()))
-        return { state: "unavailable" };
-      const [account] = await db.select().from(user).where(eq(user.id, actorId));
-      if (!account?.emailVerified || account.email.trim().toLowerCase() !== share.email)
-        return { state: "wrong_account" };
-      if (share.state !== "active" || share.recipientId !== actorId)
-        return { state: "unavailable" };
-      return { state: "available", articleId: share.articleId };
-    },
-    async pending() {
-      const [account] = await db.select().from(user).where(eq(user.id, actorId));
-      if (!account?.emailVerified)
-        throw new AppError(403, "VERIFY_EMAIL", "Verify your account email first.");
-      const rows = await db
-        .select({ id: articleShares.id, expiresAt: articleShares.expiresAt })
-        .from(articleShares)
-        .where(
-          and(
-            eq(articleShares.email, account.email.trim().toLowerCase()),
-            eq(articleShares.state, "pending"),
-            gt(articleShares.expiresAt, new Date()),
-          ),
-        )
-        .limit(100);
-      return rows;
+      await deliver(outgoing);
     },
   };
 }
