@@ -13,3 +13,35 @@ export type Person = {
 };
 
 export type PresenceState = "idle" | "viewing" | "editing";
+
+/** What every client in a room can see about a participant. Set only by the auth endpoint. */
+export type CollaboratorInfo = {
+  name: string;
+  /** `var(--color-collab-N)`; the Tiptap caret applies it as a custom property value. */
+  color: string;
+  colorIndex: PresenceColorIndex;
+};
+
+/** Titles live in Postgres, so a rename is announced to the room rather than synced as CRDT. */
+export type RoomEvent = { type: "title"; title: string };
+
+/** The only Liveblocks operations the server needs; tests substitute an in-memory fake. */
+export type RoomGateway = {
+  ensureRoom(roomId: string): Promise<void>;
+  readDocument(roomId: string): Promise<Uint8Array>;
+  writeDocument(roomId: string, update: Uint8Array): Promise<void>;
+  authorize(
+    userId: string,
+    info: CollaboratorInfo,
+    roomId: string,
+    access: "write" | "read",
+  ): Promise<{ status: number; body: string }>;
+  deleteRoom(roomId: string): Promise<void>;
+};
+
+declare global {
+  interface Liveblocks {
+    UserMeta: { id: string; info: CollaboratorInfo };
+    RoomEvent: RoomEvent;
+  }
+}

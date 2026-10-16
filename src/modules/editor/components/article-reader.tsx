@@ -1,33 +1,23 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { EditorContent, useEditor } from "@tiptap/react";
-import { ArrowLeftIcon, ChartNoAxesColumnIcon, DownloadIcon, EyeIcon } from "lucide-react";
+import { ChartNoAxesColumnIcon, DownloadIcon, EyeIcon } from "lucide-react";
 import { Button } from "@/common-components/ui/button";
 import { documentExtensions } from "@/modules/editor/utils/editor-extensions";
 import { documentInsights } from "@/modules/editor/utils/document-insights";
 import { EditorRail } from "@/modules/editor/components/editor-rail";
 import { articleRequest, ArticleRequestError } from "@/modules/articles/data/articles-client";
 import type { ArticleDetail } from "@/modules/articles/types";
-import type { ArticleAccess } from "@/modules/sharing/types";
 
 export type ReaderArticle = Pick<
   ArticleDetail,
   "id" | "title" | "content" | "ownerName" | "createdAt" | "updatedAt"
 > & { canDownload: boolean };
 const extensions = documentExtensions(true);
-export function ArticleReader({
-  initial,
-  publicView = false,
-  onAccessLost,
-}: {
-  initial: ReaderArticle;
-  publicView?: boolean;
-  onAccessLost?: () => void;
-}) {
+/** The anonymous `/view` page: the saved snapshot, refreshed while the page stays open. */
+export function ArticleReader({ initial }: { initial: ReaderArticle }) {
   const [article, setArticle] = useState<ReaderArticle | null>(initial);
   const [railOpen, setRailOpen] = useState(false);
-  const [role, setRole] = useState("Viewer");
   const [error, setError] = useState("");
   const editor = useEditor({
     extensions,
@@ -58,33 +48,19 @@ export function ArticleReader({
     async function refresh() {
       if (document.hidden || lost) return;
       try {
-        if (publicView) {
-          const next = await articleRequest<ReaderArticle>(`/api/public/articles/${initial.id}`, {
-            signal: controller.signal,
-          });
-          if (!gone) {
-            setArticle(next);
-            setError("");
-          }
-        } else {
-          const access = await articleRequest<ArticleAccess>(`/api/articles/${initial.id}/access`, {
-            signal: controller.signal,
-          });
-          if (!gone) {
-            setArticle((current) =>
-              current ? { ...current, canDownload: access.canDownload } : current,
-            );
-            setRole(access.role);
-            setError("");
-          }
+        const next = await articleRequest<ReaderArticle>(`/api/public/articles/${initial.id}`, {
+          signal: controller.signal,
+        });
+        if (!gone) {
+          setArticle(next);
+          setError("");
         }
       } catch (error) {
         if (gone) return;
         if (error instanceof ArticleRequestError && [401, 403, 404].includes(error.status)) {
           lost = true;
           setArticle(null);
-          onAccessLost?.();
-        } else setError("Could not refresh access. Downloads will recheck your permission.");
+        } else setError("Could not refresh this article. Downloads will recheck access.");
       }
     }
     const timer = setInterval(() => void refresh(), 30_000);
@@ -99,58 +75,32 @@ export function ArticleReader({
       window.removeEventListener("online", refresh);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [initial.id, publicView, onAccessLost]);
+  }, [initial.id]);
   if (!article)
     return (
       <div className="mx-auto max-w-190 px-6 py-16">
         <h1 className="text-heading-xl text-paper">Article unavailable</h1>
         <p role="status" className="text-body text-fog mt-4">
-          Your viewing access ended, or the article was removed.
+          The owner stopped sharing this link, or the article was removed.
         </p>
-        <Link
-          href="/articles"
-          className="text-ui text-signal-tint mt-6 inline-block underline underline-offset-4"
-        >
-          Back to articles
-        </Link>
       </div>
     );
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <div className="bg-void border-graphite-soft flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-2 border-b px-5 py-2 sm:px-6">
         <div className="flex min-w-0 items-center gap-3">
-          {!publicView ? (
-            <Button
-              variant="subtle"
-              size="icon"
-              nativeButton={false}
-              render={<Link href="/articles" />}
-              aria-label="Back to articles"
-            >
-              <ArrowLeftIcon aria-hidden="true" />
-            </Button>
-          ) : null}
           <span className="border-graphite text-caption text-fog inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5">
             <EyeIcon aria-hidden="true" className="size-3.5" />
-            {publicView ? "View only" : `${role} · View only`}
+            View only
           </span>
         </div>
         <div className="flex items-center gap-2">
-          {role === "Editor" && !publicView ? (
-            <Button variant="outline" size="sm" onClick={() => window.location.reload()}>
-              Open editor
-            </Button>
-          ) : null}
           {article.canDownload ? (
             <Button
               variant="outline"
               size="sm"
               nativeButton={false}
-              render={
-                <a
-                  href={`${publicView ? "/api/public" : "/api"}/articles/${article.id}/download`}
-                />
-              }
+              render={<a href={`/api/public/articles/${article.id}/download`} />}
             >
               <DownloadIcon aria-hidden="true" />
               Download TXT

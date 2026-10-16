@@ -33,7 +33,7 @@ export default async function Page({ params }: PageProps<"/view/[articleId]">) {
           Log in
         </Button>
       </header>
-      <ArticleReader initial={article} publicView />
+      <ArticleReader initial={article} />
     </div>
   );
 }

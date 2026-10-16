@@ -14,6 +14,8 @@ export function articleReaderService(
   db: ArticleDatabase,
   actorId: string | null,
   publicOnly = false,
+  /** Brings the saved snapshot up to the live document before a download; false if unchanged. */
+  refresh?: (id: string) => Promise<boolean>,
 ) {
   async function read(input: unknown, download = false) {
     const id = articleIdSchema.parse(input);
@@ -40,7 +42,9 @@ export function articleReaderService(
   return {
     read,
     async download(input: unknown) {
-      const article = await read(input, true);
+      let article = await read(input, true);
+      // A stale snapshot is still a valid download, so a failed refresh never blocks it.
+      if (await refresh?.(article.id).catch(() => false)) article = await read(input, true);
       const text = `${article.title}\n\n${documentInsights(article.content).text}\n`;
       const filename =
         article.title

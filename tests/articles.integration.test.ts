@@ -5,6 +5,7 @@ import { eq, count } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { articleService } from "@/modules/articles/data/article-service";
 import { articleHttp } from "@/modules/articles/data/article-http";
+import { articleRepository } from "@/modules/articles/data/article-repository";
 import { validateDocument } from "@/modules/articles/data/validate-document";
 import { documentInsights } from "@/modules/editor/utils/document-insights";
 import { articleListSchema } from "@/modules/articles/schemas";
@@ -56,11 +57,13 @@ describe("Persistent articles through committed PostgreSQL migrations", () => {
     expect(article.revision).toBe(1);
     expect(await owner.detail(id)).toEqual(article);
   });
-  it("persists title/content together, derives search text and advances revision", async () => {
-    const saved = await owner.update(id, { title: "A document", content: document, revision: 1 });
+  it("renames, stores the snapshot's search text and advances revision", async () => {
+    const saved = await owner.update(id, { title: "A document" });
     expect(saved.revision).toBe(2);
-    expect(saved.content).toEqual(validateDocument(document));
     expect((await owner.detail(id)).title).toBe("A document");
+    // Bodies arrive only through the collaboration snapshot; see the collaboration tests.
+    const content = validateDocument(document);
+    await articleRepository(db).updateDocument(id, content, documentInsights(content).text);
     const [row] = await db
       .select()
       .from(articleDocuments)
@@ -72,26 +75,20 @@ describe("Persistent articles through committed PostgreSQL migrations", () => {
     expect((await other.list({})).items).toEqual([]);
     for (const operation of [
       () => other.detail(id),
-      () => other.update(id, { revision: 2, title: "Stolen" }),
+      () => other.update(id, { title: "Stolen" }),
       () => other.delete(id),
     ])
       await expect(operation()).rejects.toMatchObject({ status: 404 });
     expect((await owner.detail(id)).title).toBe("A document");
   });
-  it("rejects stale saves without changing either document or metadata", async () => {
-    await expect(
-      owner.update(id, { revision: 1, title: "Stale", content: EMPTY_DOCUMENT }),
-    ).rejects.toMatchObject({ status: 409 });
-    expect((await owner.detail(id)).revision).toBe(2);
-  });
-  it("lets exactly one simultaneous writer advance a revision", async () => {
+  it("lets simultaneous renames both land, last write wins", async () => {
     const results = await Promise.allSettled([
-      owner.update(id, { revision: 2, title: "Winner one" }),
-      owner.update(id, { revision: 2, title: "Winner two" }),
+      owner.update(id, { title: "Winner one" }),
+      owner.update(id, { title: "Winner two" }),
     ]);
-    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
-    expect(results.filter((r) => r.status === "rejected")).toHaveLength(1);
-    expect((await owner.detail(id)).revision).toBe(3);
+    expect(results.every((r) => r.status === "fulfilled")).toBe(true);
+    expect(["Winner one", "Winner two"]).toContain((await owner.detail(id)).title);
+    expect((await owner.detail(id)).revision).toBe(4);
   });
   it("searches full document text and treats SQL wildcards literally", async () => {
     expect((await owner.list({ q: "100% literal_search" })).total).toBe(1);
@@ -116,27 +113,16 @@ describe("Persistent articles through committed PostgreSQL migrations", () => {
       expect(descending.items.map((r) => r.id)).toEqual(ascending.items.map((r) => r.id).reverse());
     }
   });
-  it("validates inputs and rolls back unsupported documents", async () => {
+  it("validates inputs and refuses document bodies over HTTP", async () => {
     await expect(owner.create({ ownerId: "other" })).rejects.toThrow();
     await expect(owner.create({ title: "" })).rejects.toThrow();
     await expect(owner.detail("123")).rejects.toThrow();
+    await expect(owner.update(id, { title: "" })).rejects.toThrow();
     await expect(
-      owner.update(id, {
-        revision: 3,
-        title: "No commit",
-        content: { type: "doc", content: [{ type: "unknown" }] },
-      }),
-    ).rejects.toMatchObject({ status: 422 });
-    expect((await owner.detail(id)).revision).toBe(3);
+      owner.update(id, { title: "No commit", content: EMPTY_DOCUMENT }),
+    ).rejects.toThrow();
+    await expect(owner.update(id, { revision: 4, title: "No commit" })).rejects.toThrow();
     expect((await owner.detail(id)).title).not.toBe("No commit");
-  });
-  it("guards collaborative mode against the local JSON writer", async () => {
-    await db.update(articles).set({ documentMode: "collaborative" }).where(eq(articles.id, id));
-    await expect(owner.update(id, { revision: 3, content: EMPTY_DOCUMENT })).rejects.toMatchObject({
-      status: 409,
-      code: "COLLABORATIVE_DOCUMENT",
-    });
-    await db.update(articles).set({ documentMode: "local" }).where(eq(articles.id, id));
   });
   it("enforces the article quota under simultaneous creation", async () => {
     const rows = await db
@@ -236,12 +222,10 @@ describe("Persistent articles through committed PostgreSQL migrations", () => {
       expect(created.headers.get("cache-control")).toContain("no-store");
       const value = await created.json();
       expect((await handle(request("GET"), value.id)).status).toBe(200);
-      expect(
-        (await handle(request("PATCH", '{"revision":1,"title":"Renamed"}'), value.id)).status,
-      ).toBe(200);
-      expect(
-        (await handle(request("PATCH", '{"revision":1,"title":"Stale"}'), value.id)).status,
-      ).toBe(409);
+      expect((await handle(request("PATCH", '{"title":"Renamed"}'), value.id)).status).toBe(200);
+      expect((await handle(request("PATCH", '{"content":{"type":"doc"}}'), value.id)).status).toBe(
+        400,
+      );
       expect((await handle(request("DELETE"), value.id)).status).toBe(204);
       expect((await handle(request("GET"), value.id)).status).toBe(404);
     });

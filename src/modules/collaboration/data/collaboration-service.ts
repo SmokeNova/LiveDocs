@@ -1,0 +1,106 @@
+import { isDeepStrictEqual } from "node:util";
+import { eq } from "drizzle-orm";
+import {
+  articleRepository,
+  type ArticleDatabase,
+} from "@/modules/articles/data/article-repository";
+import { validateDocument } from "@/modules/articles/data/validate-document";
+import { articleIdSchema } from "@/modules/articles/schemas";
+import { decodeDocument, encodeDocument } from "@/modules/collaboration/utils/document-codec";
+import {
+  articleIdFromRoom,
+  presenceColor,
+  presenceColorIndex,
+  roomIdFor,
+} from "@/modules/collaboration/utils/presence";
+import type { RoomGateway } from "@/modules/collaboration/types";
+import { documentInsights } from "@/modules/editor/utils/document-insights";
+import {
+  requireCapability,
+  resolveArticleAccess,
+  unavailable,
+} from "@/modules/sharing/data/article-access";
+import { user } from "@/server/db/auth-schema";
+import { AppError } from "@/server/errors";
+
+/**
+ * Liveblocks owns the live document; Postgres keeps the portable snapshot that lists, search,
+ * public reading and downloads use. Access always comes from our grants, never from the room.
+ */
+export function collaborationService(db: ArticleDatabase, rooms: RoomGateway) {
+  /** Moves a saved article into its room exactly once, under the article row lock. */
+  async function seed(id: string) {
+    await db.transaction(async (tx) => {
+      const repo = articleRepository(tx);
+      const row = await repo.lockArticle(id);
+      if (!row) throw unavailable();
+      if (row.documentMode === "collaborative") return;
+      const content = await repo.readDocument(id);
+      if (!content) throw unavailable();
+      const roomId = roomIdFor(id);
+      await rooms.ensureRoom(roomId);
+      // An earlier attempt may have seeded the room and then failed to commit: never duplicate.
+      if (decodeDocument(await rooms.readDocument(roomId)) === null)
+        await rooms.writeDocument(roomId, encodeDocument(content));
+      await repo.setDocumentMode(id, "collaborative");
+    });
+  }
+
+  /** Copies the live document into Postgres. Callers authorize first. */
+  async function refresh(id: string) {
+    return db.transaction(async (tx) => {
+      const repo = articleRepository(tx);
+      // The lock orders concurrent refreshes, so an older read never overwrites a newer one.
+      const row = await repo.lockArticle(id);
+      if (!row || row.documentMode !== "collaborative") return false;
+      const live = decodeDocument(await rooms.readDocument(roomIdFor(id)));
+      if (!live) return false;
+      let content;
+      try {
+        content = validateDocument(live);
+      } catch (error) {
+        if (!(error instanceof AppError)) throw error;
+        // Keep the last valid snapshot; the live document is unaffected.
+        console.error(`Collaboration snapshot skipped: ${error.code}.`);
+        return false;
+      }
+      // ProseMirror builds prototype-less attrs; compare plain JSON like Postgres returns.
+      if (isDeepStrictEqual(await repo.readDocument(id), JSON.parse(JSON.stringify(content))))
+        return false;
+      await repo.updateDocument(id, content, documentInsights(content).text);
+      await repo.touch(id);
+      return true;
+    });
+  }
+
+  return {
+    refresh,
+    async authorize(actorId: string, room: unknown) {
+      const id = articleIdFromRoom(room);
+      const { policy, access } = await resolveArticleAccess(db, id, actorId);
+      if (policy.documentMode === "local") await seed(id);
+      const [profile] = await db.select({ name: user.name }).from(user).where(eq(user.id, actorId));
+      const colorIndex = presenceColorIndex(actorId);
+      return rooms.authorize(
+        actorId,
+        { name: profile?.name ?? "Collaborator", color: presenceColor(colorIndex), colorIndex },
+        roomIdFor(id),
+        access.canEdit ? "write" : "read",
+      );
+    },
+    async sync(actorId: string, input: unknown) {
+      const id = articleIdSchema.parse(input);
+      const { access } = await resolveArticleAccess(db, id, actorId);
+      requireCapability(access, "canEdit");
+      return { updated: await refresh(id) };
+    },
+    async removeRoom(id: string) {
+      try {
+        await rooms.deleteRoom(roomIdFor(id));
+      } catch {
+        // The article and its grants are already gone, so the orphaned room admits nobody.
+        console.error("Could not delete a collaboration room. Remove it from the dashboard.");
+      }
+    },
+  };
+}
