@@ -9,6 +9,7 @@ import {
   updateArticleSchema,
 } from "@/modules/articles/schemas";
 import { EMPTY_DOCUMENT, MAX_ARTICLES } from "@/modules/articles/constants";
+import type { ArticleDetail } from "@/modules/articles/types";
 import { AppError } from "@/server/errors";
 import {
   resolveArticleAccess,
@@ -23,7 +24,11 @@ const notFound = () =>
 export function articleService(
   db: ArticleDatabase,
   actorId: string,
-  hooks: { afterDelete?: (id: string) => Promise<void> } = {},
+  hooks: {
+    afterDelete?: (id: string) => Promise<void>;
+    /** Announces a rename to people already in the article's live room. */
+    afterRename?: (article: ArticleDetail) => Promise<void>;
+  } = {},
 ) {
   if (!actorId) throw new AppError(401, "UNAUTHENTICATED", "Sign in to access your articles.");
   return {
@@ -65,13 +70,15 @@ export function articleService(
     async update(inputId: unknown, input: unknown) {
       const id = articleIdSchema.parse(inputId);
       const values = updateArticleSchema.parse(input);
-      return db.transaction(async (tx) => {
+      const article = await db.transaction(async (tx) => {
         const repo = articleRepository(tx);
         const { access } = await resolveArticleAccess(tx, id, actorId, { lock: true });
         requireCapability(access, "canEdit");
         await repo.updateMetadata(id, values.title);
         return (await repo.find(id, access))!;
       });
+      await hooks.afterRename?.(article);
+      return article;
     },
     async delete(input: unknown) {
       const id = articleIdSchema.parse(input);

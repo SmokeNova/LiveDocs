@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useStatus, useSyncStatus } from "@liveblocks/react";
+import { useLostConnectionListener, useStatus, useSyncStatus } from "@liveblocks/react";
 import { FileLockIcon } from "lucide-react";
 import { Button } from "@/common-components/ui/button";
 import { authClient } from "@/lib/auth-client";
@@ -18,6 +18,7 @@ import { useAccount } from "@/modules/account/components/account-provider";
 import { accountPerson } from "@/modules/account/data/account-person";
 import { CollaborationRoom } from "@/modules/collaboration/components/collaboration-room";
 import { RoomAvatars } from "@/modules/collaboration/components/room-avatars";
+import { useAccessEvents } from "@/modules/collaboration/state/use-access-events";
 import { useDocumentSynced } from "@/modules/collaboration/state/use-document-synced";
 import { useSnapshotSync } from "@/modules/collaboration/state/use-snapshot-sync";
 import { useWorkspaceChrome } from "@/modules/shell/state/workspace-chrome";
@@ -195,7 +196,17 @@ function ArticleWorkspace({ article, access }: { article: ArticleDetail; access:
   const { schedule, flush } = useSnapshotSync(article.id, editable, refreshLists);
   const synced = useDocumentSynced();
   const connection = useStatus();
+  // Sharing changes reconnect the room for a moment; only a lasting loss counts as offline.
+  const [lost, setLost] = React.useState(false);
+  useLostConnectionListener((event) => setLost(event !== "restored"));
   const syncStatus = useSyncStatus({ smooth: true });
+  useAccessEvents(
+    editable,
+    React.useCallback(
+      () => void client.invalidateQueries({ queryKey: ["access", article.id] }),
+      [article.id, client],
+    ),
+  );
   const self = React.useMemo(() => accountPerson(account), [account]);
   const { save: saveTitle, isDirty: titleDirty } = title;
 
@@ -252,7 +263,7 @@ function ArticleWorkspace({ article, access }: { article: ArticleDetail; access:
       ? "title-error"
       : !synced || connection === "initial" || connection === "connecting"
         ? "connecting"
-        : connection !== "connected"
+        : lost || connection === "disconnected"
           ? "offline"
           : !editable
             ? "live"

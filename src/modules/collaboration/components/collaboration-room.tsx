@@ -1,11 +1,14 @@
 "use client";
 import * as React from "react";
-import { LiveblocksProvider, RoomProvider } from "@liveblocks/react";
+import { LiveblocksProvider, RoomProvider, useErrorListener } from "@liveblocks/react";
 import { roomIdFor } from "@/modules/collaboration/utils/presence";
 
+const ACCESS_ENDED = "Your access to this article ended, or the article was removed.";
+
 /**
- * One Liveblocks client per article and role. Remounting on a role change discards any cached
- * token, so a downgraded Editor reconnects read-only (or is refused) instead of keeping write.
+ * One Liveblocks client per article and role, so a role change starts a fresh connection. The
+ * room's permissions are enforced by Liveblocks on every connect; sharing changes reconnect the
+ * room, and a removed member is refused with 4001.
  */
 export function CollaborationRoom({
   articleId,
@@ -44,8 +47,17 @@ export function CollaborationRoom({
   return (
     <LiveblocksProvider authEndpoint={authenticate} preventUnsavedChanges>
       <RoomProvider id={roomIdFor(articleId)} initialPresence={{}}>
+        <RefusalListener onRefused={refused} />
         {children}
       </RoomProvider>
     </LiveblocksProvider>
   );
+}
+
+function RefusalListener({ onRefused }: { onRefused: React.RefObject<(message: string) => void> }) {
+  useErrorListener((error) => {
+    if (error.context.type === "ROOM_CONNECTION_ERROR" && error.context.code === 4001)
+      onRefused.current(ACCESS_ENDED);
+  });
+  return null;
 }

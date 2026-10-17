@@ -22,20 +22,27 @@ export type CollaboratorInfo = {
   colorIndex: PresenceColorIndex;
 };
 
-/** Titles live in Postgres, so a rename is announced to the room rather than synced as CRDT. */
-export type RoomEvent = { type: "title"; title: string };
+/**
+ * Sent by our server only (clients trust events with `connectionId === -1`). Titles live in
+ * Postgres, so a rename is announced rather than synced as CRDT; `access` asks every client to
+ * re-check its grant at once.
+ */
+export type RoomEvent = { type: "title"; title: string } | { type: "access" };
+
+export type RoomAccess = "write" | "read";
 
 /** The only Liveblocks operations the server needs; tests substitute an in-memory fake. */
 export type RoomGateway = {
   ensureRoom(roomId: string): Promise<void>;
   readDocument(roomId: string): Promise<Uint8Array>;
   writeDocument(roomId: string, update: Uint8Array): Promise<void>;
-  authorize(
-    userId: string,
-    info: CollaboratorInfo,
-    roomId: string,
-    access: "write" | "read",
-  ): Promise<{ status: number; body: string }>;
+  /** Mirrors one member's grant into the room's permissions; `null` removes them. */
+  setAccess(roomId: string, userId: string, access: RoomAccess | null): Promise<void>;
+  /** An ID token: who the user is. What they may do comes from the room's permissions. */
+  identify(userId: string, info: CollaboratorInfo): Promise<{ status: number; body: string }>;
+  /** Drops every open connection, so each one re-checks the room's permissions to reconnect. */
+  disconnectAll(roomId: string): Promise<void>;
+  broadcast(roomId: string, event: RoomEvent): Promise<void>;
   deleteRoom(roomId: string): Promise<void>;
 };
 

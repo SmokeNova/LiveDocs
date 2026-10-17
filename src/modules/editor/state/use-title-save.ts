@@ -1,28 +1,33 @@
 "use client";
 import * as React from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useBroadcastEvent, useEventListener } from "@liveblocks/react";
+import { useEventListener } from "@liveblocks/react";
 import { articleRequest } from "@/modules/articles/data/articles-client";
 import type { ArticleDetail } from "@/modules/articles/types";
 
 const DEBOUNCE_MS = 600;
 
+/** What the server stores for a typed title. */
+const stored = (title: string) => title.trim() || "Untitled";
+
 /**
- * Titles are saved over HTTP (the last rename wins) and announced to the room so everyone's
- * heading updates at once. Saves run one at a time so an older request never lands last.
+ * Titles are saved over HTTP (the last rename wins) and the server announces each rename to the
+ * room so everyone's heading updates at once. Saves run one at a time so an older request never
+ * lands last.
  */
 export function useTitleSave(articleId: string, initial: string) {
   const client = useQueryClient();
-  const broadcast = useBroadcastEvent();
   const [title, setTitle] = React.useState(initial);
   const [state, setState] = React.useState<"idle" | "saving" | "error">("idle");
   const pending = React.useRef<string | null>(null);
   const timer = React.useRef<ReturnType<typeof setTimeout>>(undefined);
   const chain = React.useRef<Promise<boolean>>(Promise.resolve(true));
 
-  useEventListener(({ event }) => {
-    // A local edit in progress wins over a rename that arrives meanwhile.
-    if (event.type === "title" && pending.current === null) setTitle(event.title);
+  useEventListener(({ event, connectionId }) => {
+    // Any member can broadcast, Viewers included, so only the server's announcements count.
+    // A local edit in progress wins, and our own rename (with its spaces as typed) is kept.
+    if (connectionId !== -1 || event.type !== "title" || pending.current !== null) return;
+    setTitle((current) => (stored(current) === event.title ? current : event.title));
   });
 
   const save = React.useCallback(() => {
@@ -34,13 +39,12 @@ export function useTitleSave(articleId: string, initial: string) {
       try {
         const saved = await articleRequest<ArticleDetail>(`/api/articles/${articleId}`, {
           method: "PATCH",
-          body: JSON.stringify({ title: next.trim() || "Untitled" }),
+          body: JSON.stringify({ title: stored(next) }),
         });
         if (pending.current === next) pending.current = null;
         setState(pending.current === null ? "idle" : "saving");
         client.setQueryData(["article", articleId], saved);
         void client.invalidateQueries({ queryKey: ["articles"] });
-        broadcast({ type: "title", title: saved.title });
         return true;
       } catch {
         setState("error");
@@ -48,7 +52,7 @@ export function useTitleSave(articleId: string, initial: string) {
       }
     });
     return chain.current;
-  }, [articleId, broadcast, client]);
+  }, [articleId, client]);
 
   const change = React.useCallback(
     (value: string) => {

@@ -25,7 +25,8 @@ import { AppError } from "@/server/errors";
 
 /**
  * Liveblocks owns the live document; Postgres keeps the portable snapshot that lists, search,
- * public reading and downloads use. Access always comes from our grants, never from the room.
+ * public reading and downloads use. Access always comes from our grants; a room's permissions are
+ * only a copy, widened here from Postgres and narrowed by sharing changes.
  */
 export function collaborationService(db: ArticleDatabase, rooms: RoomGateway) {
   /** Moves a saved article into its room exactly once, under the article row lock. */
@@ -75,18 +76,28 @@ export function collaborationService(db: ArticleDatabase, rooms: RoomGateway) {
 
   return {
     refresh,
+    /**
+     * Copies the actor's current grant into the room's permissions and returns an ID token.
+     * Liveblocks checks those permissions on every connect, so sharing can narrow them later.
+     */
     async authorize(actorId: string, room: unknown) {
       const id = articleIdFromRoom(room);
-      const { policy, access } = await resolveArticleAccess(db, id, actorId);
+      // Strangers are refused before anything is created.
+      const { policy } = await resolveArticleAccess(db, id, actorId);
       if (policy.documentMode === "local") await seed(id);
-      const [profile] = await db.select({ name: user.name }).from(user).where(eq(user.id, actorId));
+      const name = await db.transaction(async (tx) => {
+        // Sharing changes lock this row for update, so a revoke can't land between reading the
+        // grant and copying it, and be undone by this request.
+        const { access } = await resolveArticleAccess(tx, id, actorId, { lock: "share" });
+        await rooms.setAccess(roomIdFor(id), actorId, access.canEdit ? "write" : "read");
+        const [profile] = await tx
+          .select({ name: user.name })
+          .from(user)
+          .where(eq(user.id, actorId));
+        return profile?.name ?? "Collaborator";
+      });
       const colorIndex = presenceColorIndex(actorId);
-      return rooms.authorize(
-        actorId,
-        { name: profile?.name ?? "Collaborator", color: presenceColor(colorIndex), colorIndex },
-        roomIdFor(id),
-        access.canEdit ? "write" : "read",
-      );
+      return rooms.identify(actorId, { name, color: presenceColor(colorIndex), colorIndex });
     },
     async sync(actorId: string, input: unknown) {
       const id = articleIdSchema.parse(input);

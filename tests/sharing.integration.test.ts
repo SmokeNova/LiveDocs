@@ -12,6 +12,7 @@ import {
   sharingService,
   type InvitationMail,
 } from "@/modules/sharing/data/sharing-service";
+import { roomAccess } from "@/modules/collaboration/data/room-access";
 import { notificationService } from "@/modules/notifications/data/notification-service";
 import { resolveArticleAccess } from "@/modules/sharing/data/article-access";
 import { sharingHttp } from "@/modules/sharing/data/sharing-http";
@@ -34,7 +35,13 @@ describe("Sharing permissions through committed migrations", () => {
       return delivered;
     },
   };
-  const sharing = (id = "owner") => sharingService(db, id, mail);
+  // These articles never go live, so rooms are untouched; collaboration tests cover the mirror.
+  const rooms = roomAccess({
+    setAccess: async () => {},
+    disconnectAll: async () => {},
+    broadcast: async () => {},
+  });
+  const sharing = (id = "owner") => sharingService(db, id, mail, rooms);
   const article = (id = "owner") => articleService(db, id);
   let id: string;
   async function invite(email = "viewer@example.com", role: "Viewer" | "Editor" = "Viewer") {
@@ -307,12 +314,17 @@ describe("Sharing permissions through committed migrations", () => {
     expect(sent[0].key).not.toBe(sent[1].key);
   });
   it("records a provider exception as a failed email without losing access", async () => {
-    const throwing = sharingService(db, "owner", {
-      origin: () => origin,
-      send: async () => {
-        throw new Error("Provider timeout");
+    const throwing = sharingService(
+      db,
+      "owner",
+      {
+        origin: () => origin,
+        send: async () => {
+          throw new Error("Provider timeout");
+        },
       },
-    });
+      rooms,
+    );
     await throwing.invite(id, { revision: 1, email: "viewer@example.com", role: "Viewer" });
     expect((await sharing().state(id)).shares[0]).toMatchObject({
       state: "active",
@@ -320,12 +332,17 @@ describe("Sharing permissions through committed migrations", () => {
     });
   });
   it("rolls back grant and notification creation when mail configuration or shared quotas reject the request", async () => {
-    const missing = sharingService(db, "owner", {
-      origin: () => {
-        throw new Error("Missing configuration");
+    const missing = sharingService(
+      db,
+      "owner",
+      {
+        origin: () => {
+          throw new Error("Missing configuration");
+        },
+        send: mail.send,
       },
-      send: mail.send,
-    });
+      rooms,
+    );
     await expect(
       missing.invite(id, { revision: 1, email: "viewer@example.com", role: "Viewer" }),
     ).rejects.toThrow();

@@ -21,15 +21,30 @@ the public page keep working from the saved snapshot.
 
 | Piece                           | Responsibility                                                                                                  |
 | ------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `POST /api/liveblocks-auth`     | Verified session, exact origin, rate limit, central grant check, then a token for exactly one `article:<uuid>`  |
+| `POST /api/liveblocks-auth`     | Verified session, exact origin, rate limit, central grant check, copies the grant into the room, then ID token  |
 | Room seeding                    | Under the article row lock: create the private room, write the saved JSON only if the room is empty, flip mode  |
 | `POST /api/articles/:uuid/sync` | Owner/Editor only. The server reads the room, validates the document and updates `article_documents` if changed |
-| `PATCH /api/articles/:uuid`     | Title only (`{title}`); last rename wins and is broadcast to the room                                           |
+| `PATCH /api/articles/:uuid`     | Title only (`{title}`); last rename wins and the server broadcasts it to the room                               |
 | Downloads                       | Signed-in downloads refresh the snapshot first; public downloads serve the snapshot as-is                       |
 | Delete                          | Deletes the article, then its room (best effort, logged)                                                        |
 
-- **Tokens:** Owners and Editors get `*:write`; Viewers get `*:read` plus `room:presence:write`,
-  so Liveblocks itself rejects their document writes. Rooms are created with no default access.
+- **Access:** the auth endpoint returns a Liveblocks **ID token** (who you are). What you may do
+  lives in the room's permissions, which Liveblocks checks on every connect: Owners and Editors
+  get `*:write`; Viewers get `*:read` plus `room:presence:write`, so Liveblocks rejects their
+  document writes even from a modified client. Rooms have no default access.
+- **Grants stay the source of truth.** The auth endpoint copies your current grant into the room
+  each time you connect (under a shared lock on the article row, so it can't undo a concurrent
+  revoke). Sharing only ever narrows the room: a revoke or downgrade removes or lowers the member
+  in Liveblocks and reconnects the room **before** the change commits. Liveblocks keeps open
+  connections as they are when permissions change, so the reconnect is what makes every client
+  re-check (we drop the room's empty Storage document, which disconnects everyone and leaves the
+  Yjs document alone). If Liveblocks can't be updated the change rolls back and the Owner retries.
+  Everyone else in the room sees a reconnect of about a quarter of a second.
+- **Server events:** after a sharing change the server broadcasts `{type: "access"}` and after a
+  rename `{type: "title"}`. Clients trust only server events (`connectionId === -1`), because any
+  member, Viewers included, can broadcast. `access` (or the room reporting read-only while the UI
+  is editable) re-checks the grant at once; a refused reconnect (4001) shows the unavailable
+  screen.
 - **Snapshots:** clients request a sync 10 s after the last local change (at most every 30 s),
   on leaving, before sharing, and once on open to catch up. The server never trusts document
   content from the browser; it reads Liveblocks directly. Concurrent syncs are ordered by the
@@ -43,11 +58,12 @@ the public page keep working from the saved snapshot.
 
 - The snapshot can lag the live document by about 10 s, longer if every tab closes abruptly; the
   next open catches it up.
-- Revoking or downgrading access is enforced by Liveblocks only when a new token is issued.
-  Tokens last 60 minutes and the Liveblocks client reuses them across reconnects. Our editor's
-  30 s access check remounts the room with a new client on any role change, so normal browsers
-  lose write access within about 30 s (verified live). A modified client that keeps its old token
-  can keep writing for up to 60 minutes after a downgrade or revocation (also verified live).
+- Revoking or downgrading takes effect for open connections within about a second, including a
+  modified client (verified live on 17 October 2026). Upgrades apply on the person's next connect,
+  which the `access` event triggers at once.
+- Signing out or resetting a password does not end an ID token already issued (up to 60 minutes)
+  while the person still holds a grant; Liveblocks has no per-user disconnect. Removing their
+  access does.
 - Free plan: up to 10 simultaneous connections per room, 3,000 multi-person minutes per month
   (solo editing is free), and the Liveblocks badge stays visible.
 - Comments, mentions, offline editing, version history and the `ydocUpdated` webhook are not used.

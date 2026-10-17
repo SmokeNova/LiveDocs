@@ -13,7 +13,10 @@ import { collaborationHttp } from "@/modules/collaboration/data/collaboration-ht
 import { decodeDocument, encodeDocument } from "@/modules/collaboration/utils/document-codec";
 import { caretOptions } from "@/modules/collaboration/utils/carets";
 import { articleIdFromRoom, roomIdFor } from "@/modules/collaboration/utils/presence";
-import type { RoomGateway } from "@/modules/collaboration/types";
+import { roomAccess } from "@/modules/collaboration/data/room-access";
+import type { RoomAccess, RoomEvent, RoomGateway } from "@/modules/collaboration/types";
+import { sharingService } from "@/modules/sharing/data/sharing-service";
+import { AppError } from "@/server/errors";
 import { articleDocuments, articles, articleShares } from "@/server/db/schema";
 import { user } from "@/server/db/auth-schema";
 
@@ -23,11 +26,19 @@ const paragraph = (text: string): JSONContent => ({
 });
 const doc = (...content: JSONContent[]): JSONContent => ({ type: "doc", content });
 
-/** In-memory stand-in for Liveblocks: one Yjs document per room. */
+/** In-memory stand-in for Liveblocks: one Yjs document and one permission list per room. */
 function fakeRooms() {
   const rooms = new Map<string, Y.Doc>();
   const writes: string[] = [];
-  const tokens: { userId: string; roomId: string; access: string; name: string }[] = [];
+  const tokens: { userId: string; name: string }[] = [];
+  const accesses = new Map<string, Map<string, RoomAccess>>();
+  /** Every permission change, reconnect and broadcast, in order. */
+  const calls: string[] = [];
+  const events: { roomId: string; event: RoomEvent }[] = [];
+  const failures: Partial<Record<"setAccess" | "disconnectAll" | "broadcast", Error>> = {};
+  const fail = (name: keyof typeof failures) => {
+    if (failures[name]) throw failures[name];
+  };
   const gateway: RoomGateway = {
     async ensureRoom(roomId) {
       if (!rooms.has(roomId)) rooms.set(roomId, new Y.Doc());
@@ -39,9 +50,26 @@ function fakeRooms() {
       writes.push(roomId);
       Y.applyUpdate(rooms.get(roomId)!, update);
     },
-    async authorize(userId, info, roomId, access) {
-      tokens.push({ userId, roomId, access, name: info.name });
-      return { status: 200, body: JSON.stringify({ token: `${userId}:${access}` }) };
+    async setAccess(roomId, userId, access) {
+      fail("setAccess");
+      calls.push(`access:${userId}:${access}`);
+      const room = accesses.get(roomId) ?? new Map<string, RoomAccess>();
+      if (access) room.set(userId, access);
+      else room.delete(userId);
+      accesses.set(roomId, room);
+    },
+    async identify(userId, info) {
+      tokens.push({ userId, name: info.name });
+      return { status: 200, body: JSON.stringify({ token: `id:${userId}` }) };
+    },
+    async disconnectAll() {
+      fail("disconnectAll");
+      calls.push("disconnect");
+    },
+    async broadcast(roomId, event) {
+      fail("broadcast");
+      calls.push(`event:${event.type}`);
+      events.push({ roomId, event });
     },
     async deleteRoom(roomId) {
       rooms.delete(roomId);
@@ -53,7 +81,9 @@ function fakeRooms() {
     Y.applyUpdate(next, encodeDocument(content));
     rooms.set(roomId, next);
   };
-  return { rooms, writes, tokens, gateway, type };
+  /** What Liveblocks would let this user do on their next connect. */
+  const accessOf = (roomId: string, userId: string) => accesses.get(roomId)?.get(userId) ?? null;
+  return { rooms, writes, tokens, calls, events, failures, gateway, type, accessOf };
 }
 
 describe("Live collaboration through committed migrations", () => {
@@ -132,11 +162,8 @@ describe("Live collaboration through committed migrations", () => {
     );
     const [row] = await db.select().from(articles).where(eq(articles.id, id));
     expect(row.documentMode).toBe("collaborative");
-    expect(fake.tokens.at(-1)).toMatchObject({
-      userId: "owner",
-      access: "write",
-      name: "Olive Owner",
-    });
+    expect(fake.tokens.at(-1)).toEqual({ userId: "owner", name: "Olive Owner" });
+    expect(fake.accessOf(roomIdFor(id), "owner")).toBe("write");
   });
 
   it("seeds once when two people open a saved article at the same moment", async () => {
@@ -159,7 +186,8 @@ describe("Live collaboration through committed migrations", () => {
   it("gives Editors write, Viewers read-only, and refuses everyone else", async () => {
     await service.authorize("editor", roomIdFor(id));
     await service.authorize("viewer", roomIdFor(id));
-    expect(fake.tokens.map((token) => token.access)).toEqual(["write", "read"]);
+    expect(fake.accessOf(roomIdFor(id), "editor")).toBe("write");
+    expect(fake.accessOf(roomIdFor(id), "viewer")).toBe("read");
     await expect(service.authorize("stranger", roomIdFor(id))).rejects.toMatchObject({
       status: 404,
     });
@@ -227,6 +255,117 @@ describe("Live collaboration through committed migrations", () => {
       );
   });
 
+  describe("Narrowing access in a live room", () => {
+    const mail = { origin: () => "https://livedocs.test", send: async () => true };
+    const sharing = () => sharingService(db, "owner", mail, roomAccess(fake.gateway));
+    const revision = async () => (await sharing().state(id)).revision;
+    const shareOf = async (recipientId: string) =>
+      (await db.select().from(articleShares).where(eq(articleShares.recipientId, recipientId)))[0];
+    const room = () => roomIdFor(id);
+    beforeEach(async () => {
+      for (const member of ["owner", "editor", "viewer"]) await service.authorize(member, room());
+      fake.calls.length = 0;
+    });
+
+    it("removes a revoked member from the room and reconnects it, then announces the change", async () => {
+      const editor = await shareOf("editor");
+      await sharing().revoke(id, editor.id, { revision: await revision() });
+      expect(fake.accessOf(room(), "editor")).toBeNull();
+      expect(fake.calls).toEqual(["access:editor:null", "disconnect", "event:access"]);
+      expect((await shareOf("editor")).state).toBe("revoked");
+      await expect(service.authorize("editor", room())).rejects.toMatchObject({ status: 404 });
+      expect(fake.accessOf(room(), "owner")).toBe("write");
+    });
+
+    it("makes a downgraded Editor read-only in the room; upgrades apply on the next connect", async () => {
+      const editor = await shareOf("editor");
+      await sharing().changeRole(id, editor.id, { revision: await revision(), role: "Viewer" });
+      expect(fake.accessOf(room(), "editor")).toBe("read");
+      expect(fake.calls).toEqual(["access:editor:read", "disconnect", "event:access"]);
+
+      fake.calls.length = 0;
+      const viewer = await shareOf("viewer");
+      await sharing().changeRole(id, viewer.id, { revision: await revision(), role: "Editor" });
+      // Never widened from sharing: the room stays as strict as it was until Postgres says so.
+      expect(fake.calls).toEqual(["event:access"]);
+      expect(fake.accessOf(room(), "viewer")).toBe("read");
+      await service.authorize("viewer", room());
+      expect(fake.accessOf(room(), "viewer")).toBe("write");
+    });
+
+    it("also narrows the room when re-inviting someone with a lower role", async () => {
+      await sharing().invite(id, {
+        revision: await revision(),
+        email: "editor@example.com",
+        role: "Viewer",
+      });
+      expect(fake.accessOf(room(), "editor")).toBe("read");
+      expect(fake.calls.slice(0, 2)).toEqual(["access:editor:read", "disconnect"]);
+    });
+
+    it("keeps the grant when Liveblocks can't be narrowed, so write access never outlives it", async () => {
+      const editor = await shareOf("editor");
+      const before = await revision();
+      fake.failures.disconnectAll = new Error("Liveblocks unavailable");
+      await expect(sharing().revoke(id, editor.id, { revision: before })).rejects.toThrow();
+      expect((await shareOf("editor")).state).toBe("active");
+      expect(await revision()).toBe(before);
+      fake.failures.setAccess = new Error("Liveblocks unavailable");
+      await expect(
+        sharing().changeRole(id, editor.id, { revision: before, role: "Viewer" }),
+      ).rejects.toThrow();
+      expect((await shareOf("editor")).role).toBe("Editor");
+    });
+
+    it("still revokes when realtime is not configured, and a failed announcement is not fatal", async () => {
+      fake.failures.setAccess = new AppError(503, "REALTIME_NOT_CONFIGURED", "Not configured.");
+      fake.failures.broadcast = new Error("Liveblocks unavailable");
+      const editor = await shareOf("editor");
+      await sharing().revoke(id, editor.id, { revision: await revision() });
+      expect((await shareOf("editor")).state).toBe("revoked");
+    });
+
+    it("leaves Liveblocks alone for pending invitations and articles that never went live", async () => {
+      const pending = await sharing().invite(id, {
+        revision: await revision(),
+        email: "unknown@example.com",
+        role: "Editor",
+      });
+      fake.calls.length = 0;
+      await sharing().revoke(id, pending.shareId, { revision: await revision() });
+      expect(fake.calls).toEqual(["event:access"]);
+
+      const local = (await articleService(db, "owner").create({ title: "Not live" })).id;
+      await db.insert(articleShares).values({
+        articleId: local,
+        email: "editor@example.com",
+        recipientId: "editor",
+        inviterId: "owner",
+        role: "Editor",
+        state: "active",
+        expiresAt: new Date(Date.now() + 86400000),
+      });
+      const [grant] = await db
+        .select()
+        .from(articleShares)
+        .where(eq(articleShares.articleId, local));
+      fake.calls.length = 0;
+      await sharing().revoke(local, grant.id, {
+        revision: (await sharing().state(local)).revision,
+      });
+      expect(fake.calls).toEqual([]);
+    });
+
+    it("hands renames to the server-side announcer", async () => {
+      const renamed: string[] = [];
+      await articleService(db, "editor", {
+        afterRename: async (article) =>
+          void renamed.push(`${article.documentMode}:${article.title}`),
+      }).update(id, { title: "Renamed live" });
+      expect(renamed).toEqual(["collaborative:Renamed live"]);
+    });
+  });
+
   describe("HTTP boundary", () => {
     const origin = "https://livedocs.test";
     const handler = (session: { user: { id: string } } | null = { user: { id: "owner" } }) =>
@@ -245,7 +384,7 @@ describe("Live collaboration through committed migrations", () => {
     it("returns the Liveblocks token only to verified, same-origin members", async () => {
       const ok = await handler()(post(JSON.stringify({ room: roomIdFor(id) })), "room-auth");
       expect(ok.status).toBe(200);
-      expect(await ok.json()).toEqual({ token: "owner:write" });
+      expect(await ok.json()).toEqual({ token: "id:owner" });
       expect(ok.headers.get("cache-control")).toContain("no-store");
       expect(
         (await handler(null)(post(JSON.stringify({ room: roomIdFor(id) })), "room-auth")).status,

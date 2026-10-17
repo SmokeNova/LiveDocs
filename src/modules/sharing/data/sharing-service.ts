@@ -18,6 +18,7 @@ import {
 } from "@/modules/sharing/schemas";
 import { reserveAuthEmailRequest } from "@/modules/auth/data/auth-email-budget";
 import type { AuthEmailTemplate } from "@/modules/auth/data/auth-email-template";
+import type { RoomAccessControl } from "@/modules/collaboration/data/room-access";
 import { AppError } from "@/server/errors";
 import type { InvitationContext, SharingState } from "@/modules/sharing/types";
 
@@ -27,6 +28,7 @@ export type InvitationMail = {
   send: (to: string, template: AuthEmailTemplate, idempotencyKey: string) => Promise<boolean>;
 };
 type Share = typeof articleShares.$inferSelect;
+type Policy = typeof articles.$inferSelect;
 type Outgoing = { shareId: string; generation: number; to: string; template: AuthEmailTemplate };
 
 const INVITATION_TTL = 7 * 86_400_000;
@@ -165,7 +167,12 @@ export async function invitationContext(
   };
 }
 
-export function sharingService(db: ArticleDatabase, actorId: string, mail: InvitationMail) {
+export function sharingService(
+  db: ArticleDatabase,
+  actorId: string,
+  mail: InvitationMail,
+  rooms: RoomAccessControl,
+) {
   async function owner(tx: ArticleTransaction, id: string, revision?: number) {
     const result = await resolveArticleAccess(tx, id, actorId, { lock: true });
     requireCapability(result.access, "canManageSharing");
@@ -180,7 +187,7 @@ export function sharingService(db: ArticleDatabase, actorId: string, mail: Invit
   /** Reserves shared provider budgets in the transaction, so a rejected email rolls back access. */
   async function prepareEmail(
     tx: ArticleTransaction,
-    policy: typeof articles.$inferSelect,
+    policy: Policy,
     share: Share,
   ): Promise<Outgoing> {
     const origin = mail.origin();
@@ -248,13 +255,29 @@ export function sharingService(db: ArticleDatabase, actorId: string, mail: Invit
         ),
       );
   }
+  /**
+   * Narrows the live room before the transaction commits. Liveblocks keeps open connections as
+   * they are, so the room is reconnected and Liveblocks re-checks everyone against the narrower
+   * permissions. If that fails, the change rolls back rather than leaving write access live.
+   */
+  async function restrictRoom(policy: Policy, share: Share, access: "read" | null) {
+    if (policy.documentMode !== "collaborative" || share.state !== "active" || !share.recipientId)
+      return;
+    await rooms.restrict(policy.id, share.recipientId, access);
+  }
+  /** After commit: open editors re-check their access now instead of at their next poll. */
+  async function announce(policy: Policy) {
+    if (policy.documentMode === "collaborative")
+      await rooms.announce(policy.id, { type: "access" });
+  }
   async function updateRole(
     tx: ArticleTransaction,
-    policy: typeof articles.$inferSelect,
+    policy: Policy,
     share: Share,
     role: Share["role"],
   ) {
     if (share.role === role) return;
+    if (role === "Viewer") await restrictRoom(policy, share, "read");
     const [updated] = await tx
       .update(articleShares)
       .set({ role, generation: share.generation + 1, updatedAt: new Date() })
@@ -309,8 +332,8 @@ export function sharingService(db: ArticleDatabase, actorId: string, mail: Invit
     async policy(inputId: unknown, input: unknown) {
       const id = articleIdSchema.parse(inputId);
       const values = policySchema.parse(input);
-      await db.transaction(async (tx) => {
-        await owner(tx, id, values.revision);
+      const policy = await db.transaction(async (tx) => {
+        const current = await owner(tx, id, values.revision);
         await tx
           .update(articles)
           .set({
@@ -323,12 +346,14 @@ export function sharingService(db: ArticleDatabase, actorId: string, mail: Invit
             sharingRevision: sql`${articles.sharingRevision} + 1`,
           })
           .where(eq(articles.id, id));
+        return current;
       });
+      await announce(policy);
     },
     async invite(inputId: unknown, input: unknown) {
       const id = articleIdSchema.parse(inputId);
       const values = inviteSchema.parse(input);
-      const { shareId, message } = await db.transaction(async (tx) => {
+      const { shareId, message, policy } = await db.transaction(async (tx) => {
         const policy = await owner(tx, id, values.revision);
         const [inviter] = await tx
           .select({ email: user.email })
@@ -344,7 +369,7 @@ export function sharingService(db: ArticleDatabase, actorId: string, mail: Invit
         if (existing && existing.state !== "revoked" && !expired(existing, now)) {
           // Inviting someone who already has access simply updates their role.
           await updateRole(tx, policy, existing, values.role);
-          return { shareId: existing.id, message: null };
+          return { shareId: existing.id, message: null, policy };
         }
         if ((await activeRecipients(tx, id, now)) >= MAX_RECIPIENTS)
           throw new AppError(
@@ -378,8 +403,9 @@ export function sharingService(db: ArticleDatabase, actorId: string, mail: Invit
         const message = await prepareEmail(tx, policy, share);
         await notify(tx, share, "access_granted", policy.sharingRevision + 1);
         await advance(tx, id);
-        return { shareId: share.id, message };
+        return { shareId: share.id, message, policy };
       });
+      await announce(policy);
       await deliver(message);
       return { shareId };
     },
@@ -387,7 +413,7 @@ export function sharingService(db: ArticleDatabase, actorId: string, mail: Invit
       const id = articleIdSchema.parse(inputId);
       const shareId = articleIdSchema.parse(inputShareId);
       const values = roleSchema.parse(input);
-      await db.transaction(async (tx) => {
+      const policy = await db.transaction(async (tx) => {
         const policy = await owner(tx, id, values.revision);
         const [share] = await tx
           .select()
@@ -400,14 +426,21 @@ export function sharingService(db: ArticleDatabase, actorId: string, mail: Invit
             "This access is no longer active. Send a new invitation.",
           );
         await updateRole(tx, policy, share, values.role);
+        return policy;
       });
+      await announce(policy);
     },
     async revoke(inputId: unknown, inputShareId: unknown, input: unknown) {
       const id = articleIdSchema.parse(inputId);
       const shareId = articleIdSchema.parse(inputShareId);
       const values = sharingRevisionSchema.parse(input);
-      await db.transaction(async (tx) => {
-        await owner(tx, id, values.revision);
+      const policy = await db.transaction(async (tx) => {
+        const policy = await owner(tx, id, values.revision);
+        const [current] = await tx
+          .select()
+          .from(articleShares)
+          .where(and(eq(articleShares.id, shareId), eq(articleShares.articleId, id)));
+        if (current) await restrictRoom(policy, current, null);
         const [share] = await tx
           .update(articleShares)
           .set({
@@ -419,7 +452,9 @@ export function sharingService(db: ArticleDatabase, actorId: string, mail: Invit
           .returning();
         if (!share) throw new AppError(404, "SHARE_UNAVAILABLE", "This access is unavailable.");
         await advance(tx, id);
+        return policy;
       });
+      await announce(policy);
     },
     /** Sends the invitation again; an expired invitation is renewed for another seven days. */
     async resend(inputId: unknown, inputShareId: unknown, input: unknown) {

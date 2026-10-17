@@ -3,6 +3,7 @@ import * as React from "react";
 import type { JSONContent } from "@tiptap/core";
 import { Placeholder } from "@tiptap/extensions";
 import { EditorContent, useEditor } from "@tiptap/react";
+import { useRoom } from "@liveblocks/react";
 import { useLiveblocksExtension } from "@liveblocks/react-tiptap";
 import { ySyncPluginKey } from "y-prosemirror";
 import { LoadingSpinner } from "@/common-components/feedback/loading-spinner";
@@ -42,6 +43,7 @@ export function RichTextEditor({
   React.useEffect(() => {
     updateRef.current = onContentChange;
   }, [onContentChange]);
+  const room = useRoom();
   const liveblocks = useLiveblocksExtension({ comments: false, mentions: false });
   const collaboration = liveblocks.extend({
     addExtensions() {
@@ -50,32 +52,35 @@ export function RichTextEditor({
       );
     },
   });
-  const editor = useEditor({
-    extensions: [...documentExtensions(!editable, true), placeholder, collaboration],
-    editable,
-    immediatelyRender: false,
-    shouldRerenderOnTransaction: false,
-    enableContentCheck: true,
-    onContentError: ({ editor: current, disableCollaboration }) => {
-      // Never sync a document this schema cannot represent.
-      disableCollaboration();
-      current.setEditable(false, false);
-    },
-    onUpdate: ({ editor: current, transaction }) =>
-      updateRef.current(current.getJSON(), !transaction.getMeta(ySyncPluginKey)?.isChangeOrigin),
-    editorProps: {
-      attributes: {
-        "aria-label": "Article body",
-        "aria-multiline": "true",
-        class: "livedocs-editor",
-        role: "textbox",
-        spellcheck: String(account.spellcheck),
+  const editor = useEditor(
+    {
+      extensions: [...documentExtensions(!editable, true), placeholder, collaboration],
+      editable,
+      immediatelyRender: false,
+      shouldRerenderOnTransaction: false,
+      enableContentCheck: true,
+      onContentError: ({ editor: current, disableCollaboration }) => {
+        // Never sync a document this schema cannot represent.
+        disableCollaboration();
+        current.setEditable(false, false);
+      },
+      onUpdate: ({ editor: current, transaction }) =>
+        updateRef.current(current.getJSON(), !transaction.getMeta(ySyncPluginKey)?.isChangeOrigin),
+      editorProps: {
+        attributes: {
+          "aria-label": "Article body",
+          "aria-multiline": "true",
+          class: "livedocs-editor",
+          role: "textbox",
+          spellcheck: String(account.spellcheck),
+        },
       },
     },
-  });
-  React.useEffect(() => {
-    editor?.view.dom.setAttribute("spellcheck", String(account.spellcheck));
-  }, [account.spellcheck, editor]);
+    // The room can be replaced after the first render (React re-runs the RoomProvider's effect in
+    // development, and a role change remounts it); an editor left on the old room's destroyed
+    // document would show nothing and send nothing. Rebuilding is safe: content lives in Yjs.
+    [room, account.spellcheck],
+  );
   return (
     <>
       {editable ? <EditorToolbar editor={synced ? editor : null} /> : null}
