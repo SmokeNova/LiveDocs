@@ -136,3 +136,25 @@ export const articleDocuments = pgTable(
     check("article_documents_size", sql`octet_length(${table.content}::text) <= 262144`),
   ],
 );
+
+/**
+ * Images uploaded to Cloudinary for an article. The document holds only the delivery URL; this row
+ * exists for upload limits and cleanup. The Cloudinary public ID is derived from both IDs.
+ */
+export const articleImages = pgTable(
+  "article_images",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    articleId: uuid("article_id")
+      .notNull()
+      .references(() => articles.id, { onDelete: "cascade" }),
+    uploadedBy: text("uploaded_by").references(() => user.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    /** When the saved document stopped referencing the image; cleared if it comes back. */
+    detachedAt: timestamp("detached_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("article_images_article_idx").on(t.articleId, t.detachedAt),
+    index("article_images_uploader_idx").on(t.uploadedBy, t.createdAt),
+  ],
+);

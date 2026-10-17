@@ -29,6 +29,13 @@
       "when": 1792085964303,
       "tag": "0003_simplify_invitation_email",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1792255968465,
+      "tag": "0004_article_images",
+      "breakpoints": true
     }
   ]
 }

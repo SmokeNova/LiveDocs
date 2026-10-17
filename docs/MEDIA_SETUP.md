@@ -1,0 +1,68 @@
+# Images and downloads
+
+Owners and Editors can upload images into an article from the toolbar, by pasting or by dropping
+files. Image files live in Cloudinary. The document and Postgres store only each image's
+delivery URL. Every reader with download access can save an article as plain text, Markdown or
+HTML.
+
+## Setup
+
+1. Create a free account at [cloudinary.com](https://cloudinary.com) (no card needed).
+2. In the Cloudinary console, open **Settings → API Keys** and copy the **API environment
+   variable**. It looks like `cloudinary://<api_key>:<api_secret>@<cloud_name>`.
+3. Set it as `CLOUDINARY_URL` in `.env.local`, and in the Vercel project for deployments. It is
+   server-only; the API secret never reaches the browser.
+4. Apply migration `0004_article_images` (`pnpm db:migrate`), then run `pnpm db:check`.
+
+Without `CLOUDINARY_URL`, uploads explain that they aren't configured and image cleanup is
+skipped. Everything else (URL images, downloads, collaboration) keeps working.
+
+## How uploads work
+
+| Step                              | What happens                                                                                                                                                             |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Pick, paste or drop               | The browser checks the type (PNG, JPEG, WebP, GIF; never SVG) and size (≤ 10 MB) and shows a local preview with a progress bar where the image will go                   |
+| `POST /api/articles/:uuid/images` | Verified session, exact origin, rate limit, Owner/Editor grant, per-article and per-day limits; records a row and signs one upload                                       |
+| Upload                            | The browser sends the file straight to Cloudinary, so bytes never pass through Vercel                                                                                    |
+| Insert                            | The browser preloads the optimised URL (`f_auto,q_auto,c_limit,w_1600`), then swaps the preview for a real image node. Alt text starts as the filename and can be edited |
+
+- **The preview is local only.** It's a ProseMirror decoration, not a document node, so
+  collaborators and the saved snapshot never see a `blob:` URL. It is anchored with a Yjs relative
+  position because remote edits replace the whole ProseMirror document.
+- **Signed parameters** fix the public ID (`livedocs/articles/<articleId>/<imageId>`), the allowed
+  formats, `overwrite: false` (a reused signature can't replace an image) and an incoming
+  `c_limit,w_2560,h_2560` resize, so stored originals stay small. Signatures expire after an hour.
+- **Limits:** 100 images per article (removed images stop counting) and 200 uploads per person a
+  day, plus the shared 60 requests a minute. Cloudinary Free rejects files over 10 MB.
+
+## Cleanup
+
+- **Article deleted:** after the row is gone, every file under the article's prefix is deleted
+  (`delete_resources_by_prefix`). Best effort and logged, like the Liveblocks room.
+- **Image removed from a live article:** each time a changed snapshot is saved, uploads the
+  document no longer shows are marked `detached_at` (uploads under an hour old are skipped, since
+  they may still be in flight). An image that comes back, for example through undo, is unmarked.
+  Images detached for more than seven days are deleted from Cloudinary, and then their rows; a
+  Cloudinary failure leaves the rows to retry on the next snapshot. No cron job is needed.
+- Articles are always hard-deleted. Shares, documents, notifications and image rows go with them
+  through cascading foreign keys.
+
+## Downloads
+
+`GET /api/articles/:uuid/download?format=txt|md|html` and its public twin. TXT is the default. The
+permission check, snapshot refresh (signed-in only) and filename cleanup are shared.
+
+- **Markdown:** GitHub-flavoured, from `@tiptap/markdown`. Underline is written as `<u>`;
+  alignment has no Markdown form and is dropped.
+- **HTML:** a standalone, light, printable page from `@tiptap/static-renderer`, with inline styles.
+  Images stay remote URLs. Responses carry `Content-Security-Policy: sandbox`.
+
+## Limits
+
+- If someone copies an uploaded image into a different article and the original article is
+  deleted, or the image is removed from it for a week, the copy breaks.
+- An image removed from an article that is never edited again stays in Cloudinary until the
+  article is deleted, because the sweep runs only when a snapshot changes.
+- Delivery URLs are public but unguessable, like any CDN image.
+- Account deletion isn't built yet; when it is, it must delete the account's articles through the
+  article service so their images are removed too.

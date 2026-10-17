@@ -21,3 +21,4 @@ export const createArticleSchema = z
   .object({ title: articleTitleSchema.default("Untitled") })
   .strict();
 export const updateArticleSchema = z.object({ title: articleTitleSchema }).strict();
+export const exportFormatSchema = z.enum(["txt", "md", "html"]).default("txt");

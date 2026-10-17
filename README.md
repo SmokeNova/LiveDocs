@@ -14,6 +14,7 @@ A collaborative article editor in development, with private and shared writing, 
 - **Article API and storage:** [Articles setup](docs/ARTICLES_SETUP.md)
 - **Sharing and public access:** [Sharing setup](docs/SHARING_SETUP.md), and [implementation contract](docs/SHARING_IMPLEMENTATION_PLAN.md).
 - **Realtime collaboration:** [Realtime setup](docs/REALTIME_SETUP.md).
+- **Images and downloads:** [Media setup](docs/MEDIA_SETUP.md).
 - **Database and Vercel setup:** [Authentication setup](docs/AUTH_SETUP.md)
 - **Account emails and recovery:** [Email setup](docs/EMAIL_SETUP.md).
 
@@ -65,7 +66,8 @@ and authenticated pages do.
 | Editor            | Live Liveblocks/Yjs document, named carets and avatars, title saves and server-pulled Postgres snapshots                       |
 | Insights          | Length, structure, outline with current-section tracking and details; desktop rail, tablet/phone sheet                         |
 | Sharing           | Owner-managed Viewer/Editor grants, invitations that activate on email verification, email status and a notification inbox     |
-| Public reading    | Anonymous UUID link, read-only prose/Insights and owner-controlled saved TXT downloads                                         |
+| Public reading    | Anonymous UUID link, read-only prose/Insights and owner-controlled TXT, Markdown and HTML downloads                            |
+| Images            | Cloudinary direct uploads (toolbar, paste, drop) with local previews, limits and cleanup on delete or removal                  |
 | Settings          | Persisted profile/preferences; unavailable operations explained in place                                                       |
 | Authentication    | Login/sign-up/sign-out, verification OTP, password recovery, Argon2id credentials and database sessions; email slice validated |
 | Account data      | Real name/email in the account menu; persisted name, spellcheck and editor width preferences                                   |
@@ -74,7 +76,7 @@ and authenticated pages do.
 
 ### Deliberately not built yet
 
-Uploads, publishing, imports, comments and OAuth. Account verification
+Publishing, imports, PDF export, comments and OAuth. Account verification
 and password recovery are implemented and validated; see the email review. Comments and synthetic
 collaboration remain removed; a real sharing notification inbox is now implemented.
 Photos, email changes and account deletion are visibly unavailable in settings; their old demo
@@ -110,7 +112,7 @@ controls do not perform backend operations.
 | Quality gates | ESLint, Prettier, Husky, commitlint         | Enforced pre-commit                                   |
 
 **Deferred by design** (see the implementation plan): Zustand,
-Cloudinary and Playwright. Resend now provides account emails; see the email setup above.
+Playwright. Resend now provides account emails and Cloudinary stores uploaded images; see the setup docs above.
 
 ---
 
@@ -353,7 +355,7 @@ Decorative motion must degrade under `prefers-reduced-motion` (`motion-reduce:an
 The shared 64px app header spans the viewport on articles, editor and settings, with 20px phone /
 24px desktop side padding. The main content keeps its existing gutters. The editor has no second
 bar: it portals into the shared header (`HeaderSlot`, `modules/shell`) its centred title with a
-rename popover and a save-state/role line, plus live avatars, Download, Insights and Share. Search
+rename popover and a save-state/role line, plus live avatars, a Download menu (TXT, Markdown, HTML), Insights and Share. Search
 shrinks to an icon there; phones fold Insights, Download, search and "Here now" into a ⋯ menu.
 Below it, a left-aligned 44px toolbar (text-style menu with previews and shortcuts, tooltips, link
 and image popovers, live word count) sits over a darker canvas that holds a raised document page
@@ -484,7 +486,7 @@ land.
 ## Scripts
 
 `pnpm test` runs Vitest unit tests and migration-backed PostgreSQL integration tests with PGlite.
-The current suite has 113 tests across eleven files, including auth/OTP/recovery, session boundaries,
+The current suite has 126 tests across thirteen files, including image uploads, export formats, auth/OTP/recovery, session boundaries,
 safe auth logging, mail budgets, article CRUD/isolation, sharing/claim/invitation email/download contracts,
 save queues, validation and UI class merging. Automated auth
 tests use a recording sender and do not send real emails or require a Resend key. Browser checks

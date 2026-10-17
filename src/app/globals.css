@@ -245,9 +245,9 @@
   --topbar-height: 64px;
   --workspace-topbar-height: 64px;
   --toolbar-height: 44px;
-  /* The editor page: the prose measure plus 64px margins (comfortable / wide). */
-  --sheet-width: 808px;
-  --sheet-width-wide: 888px;
+  /* The editor page: the prose measure plus 48px margins (comfortable / wide). */
+  --sheet-width: 776px;
+  --sheet-width-wide: 856px;
 
   /* Motion — consumed as `duration-(--duration-fast)`. */
   --duration-instant: 80ms;

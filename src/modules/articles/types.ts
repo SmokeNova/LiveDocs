@@ -52,3 +52,14 @@ export type ArticleDetail = {
   ownerName: string;
   access: import("@/modules/sharing/types").ArticleAccess;
 };
+
+export type ExportFormat =
+  (typeof import("@/modules/articles/constants").EXPORT_FORMATS)[number]["id"];
+
+/** What every download format is built from: the saved snapshot and its public metadata. */
+export type ExportSource = {
+  title: string;
+  content: import("@tiptap/core").JSONContent;
+  ownerName: string;
+  updatedAt: string;
+};

@@ -13,6 +13,7 @@ import {
   presenceColorIndex,
   roomIdFor,
 } from "@/modules/collaboration/utils/presence";
+import type { JSONContent } from "@tiptap/core";
 import type { RoomGateway } from "@/modules/collaboration/types";
 import { documentInsights } from "@/modules/editor/utils/document-insights";
 import {
@@ -28,7 +29,14 @@ import { AppError } from "@/server/errors";
  * public reading and downloads use. Access always comes from our grants; a room's permissions are
  * only a copy, widened here from Postgres and narrowed by sharing changes.
  */
-export function collaborationService(db: ArticleDatabase, rooms: RoomGateway) {
+export function collaborationService(
+  db: ArticleDatabase,
+  rooms: RoomGateway,
+  hooks: {
+    /** Runs after a changed snapshot commits (image cleanup); its failures never fail a sync. */
+    afterSnapshot?: (id: string, content: JSONContent) => Promise<void>;
+  } = {},
+) {
   /** Moves a saved article into its room exactly once, under the article row lock. */
   async function seed(id: string) {
     await db.transaction(async (tx) => {
@@ -49,7 +57,7 @@ export function collaborationService(db: ArticleDatabase, rooms: RoomGateway) {
 
   /** Copies the live document into Postgres. Callers authorize first. */
   async function refresh(id: string) {
-    return db.transaction(async (tx) => {
+    const saved = await db.transaction(async (tx) => {
       const repo = articleRepository(tx);
       // The lock orders concurrent refreshes, so an older read never overwrites a newer one.
       const row = await repo.lockArticle(id);
@@ -70,8 +78,13 @@ export function collaborationService(db: ArticleDatabase, rooms: RoomGateway) {
         return false;
       await repo.updateDocument(id, content, documentInsights(content).text);
       await repo.touch(id);
-      return true;
+      return content;
     });
+    if (!saved) return false;
+    await hooks.afterSnapshot?.(id, saved).catch(() => {
+      console.error("Image cleanup after a snapshot failed; it retries on the next one.");
+    });
+    return true;
   }
 
   return {

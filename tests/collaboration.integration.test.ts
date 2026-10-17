@@ -210,6 +210,25 @@ describe("Live collaboration through committed migrations", () => {
     expect(results.total).toBe(1);
   });
 
+  it("hands only changed snapshots to image cleanup, and a cleanup failure never fails a sync", async () => {
+    const seen: string[] = [];
+    let fail = false;
+    const withHook = collaborationService(db, fake.gateway, {
+      afterSnapshot: async (articleId, content) => {
+        seen.push(`${articleId}:${content.content?.[0]?.content?.[0]?.text}`);
+        if (fail) throw new Error("Cloudinary is down");
+      },
+    });
+    await withHook.authorize("editor", roomIdFor(id));
+    fake.type(roomIdFor(id), doc(paragraph("First change.")));
+    expect(await withHook.sync("editor", id)).toEqual({ updated: true });
+    expect(await withHook.sync("editor", id)).toEqual({ updated: false });
+    fail = true;
+    fake.type(roomIdFor(id), doc(paragraph("Second change.")));
+    expect(await withHook.sync("editor", id)).toEqual({ updated: true });
+    expect(seen).toEqual([`${id}:First change.`, `${id}:Second change.`]);
+  });
+
   it("lets only Editors and Owners request a snapshot, and skips articles not yet live", async () => {
     await expect(service.sync("viewer", id)).rejects.toMatchObject({ status: 403 });
     await expect(service.sync("stranger", id)).rejects.toMatchObject({ status: 404 });

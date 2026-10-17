@@ -3,11 +3,13 @@ import type * as React from "react";
 import { useEffect, useMemo, useState } from "react";
 import { EditorContent, useEditor } from "@tiptap/react";
 import Link from "next/link";
-import { ChartNoAxesColumnIcon, DownloadIcon, EyeIcon, Link2OffIcon } from "lucide-react";
+import { ChartNoAxesColumnIcon, EyeIcon, Link2OffIcon } from "lucide-react";
 import { BrandMark } from "@/common-components/brand/brand-mark";
 import { StatusScreen } from "@/common-components/feedback/status-screen";
 import { Button } from "@/common-components/ui/button";
 import { DocumentPage } from "@/modules/editor/components/document-page";
+import { DownloadMenu } from "@/modules/editor/components/download-menu";
+import { useDownload } from "@/modules/editor/state/use-download";
 import { useActiveHeading } from "@/modules/editor/state/use-active-heading";
 import { documentExtensions } from "@/modules/editor/utils/editor-extensions";
 import { documentInsights } from "@/modules/editor/utils/document-insights";
@@ -25,6 +27,10 @@ export function ArticleReader({ initial }: { initial: ReaderArticle }) {
   const [article, setArticle] = useState<ReaderArticle | null>(initial);
   const [railOpen, setRailOpen] = useState(false);
   const [error, setError] = useState("");
+  const download = useDownload(
+    initial.canDownload ? `/api/public/articles/${initial.id}/download` : undefined,
+    setError,
+  );
   const editor = useEditor({
     extensions,
     content: initial.content,
@@ -111,15 +117,7 @@ export function ArticleReader({ initial }: { initial: ReaderArticle }) {
           View only
         </span>
         {article.canDownload ? (
-          <Button
-            variant="subtle"
-            size="icon"
-            nativeButton={false}
-            aria-label="Download as TXT"
-            render={<a href={`/api/public/articles/${article.id}/download`} />}
-          >
-            <DownloadIcon aria-hidden="true" />
-          </Button>
+          <DownloadMenu pending={download.pending} onDownload={download.download} />
         ) : null}
         <Button
           variant="subtle"
