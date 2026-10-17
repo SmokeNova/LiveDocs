@@ -516,38 +516,31 @@
   content: attr(data-placeholder);
 }
 
-.prose-livedocs [data-presence-highlight] {
+/* Other people's carets and selections; --presence is always a collaborator token. */
+.prose-livedocs .collaboration-carets__selection {
   background: color-mix(in srgb, var(--presence) 24%, transparent);
 }
 
-.prose-livedocs [data-remote-caret] {
+.prose-livedocs .collaboration-carets__caret {
   position: relative;
-  display: inline-block;
-  width: 2px;
-  height: 1.15em;
-  margin-inline: 1px;
-  background: var(--presence);
-  vertical-align: text-bottom;
+  margin-inline: -1px;
+  border-inline-start: 2px solid var(--presence);
+  word-break: normal;
+  pointer-events: none;
 }
 
-.prose-livedocs [data-remote-caret-label] {
+.prose-livedocs .collaboration-carets__label {
   position: absolute;
   top: -21px;
-  left: -1px;
+  left: -2px;
   border-radius: var(--radius-sm) var(--radius-sm) var(--radius-sm) 0;
   background: var(--presence);
   padding: 3px 6px;
   color: var(--color-void);
   font-size: var(--text-label);
+  font-style: normal;
   line-height: 1;
   font-weight: var(--font-weight-medium);
   white-space: nowrap;
-}
-
-.prose-livedocs[data-presence-visible="false"] [data-remote-caret] {
-  display: none;
-}
-
-.prose-livedocs[data-presence-visible="false"] [data-presence-highlight] {
-  background: transparent;
+  user-select: none;
 }

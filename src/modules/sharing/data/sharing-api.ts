@@ -2,6 +2,7 @@ import "server-only";
 import { sharingHttp } from "@/modules/sharing/data/sharing-http";
 import { sharingFor } from "@/modules/sharing/data/sharing-server";
 import { notificationService } from "@/modules/notifications/data/notification-service";
+import { collaboration } from "@/modules/collaboration/data/collaboration-server";
 import { articleReaderService } from "@/modules/articles/data/article-reader-service";
 import { resolveArticleAccess } from "@/modules/sharing/data/article-access";
 import { getVerifiedSession } from "@/server/auth/session";
@@ -15,7 +16,14 @@ export const handleSharingRequest = sharingHttp({
   session: getVerifiedSession,
   sharing: sharingFor,
   notifications: (actor) => notificationService(getDb(), actor),
-  reader: (actor, publicOnly) => articleReaderService(getDb(), actor, publicOnly),
+  reader: (actor, publicOnly) =>
+    // Anonymous downloads serve the snapshot as-is, so they cannot drive Liveblocks reads.
+    articleReaderService(
+      getDb(),
+      actor,
+      publicOnly,
+      publicOnly ? undefined : (id) => collaboration().refresh(id),
+    ),
   access: async (actor, id) =>
     (await resolveArticleAccess(getDb(), articleIdSchema.parse(id), actor)).access,
 });

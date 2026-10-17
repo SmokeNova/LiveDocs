@@ -2,10 +2,10 @@
 
 A collaborative article editor in development, with private and shared writing, public reading and durable documents.
 
-> **Current phase: sharing with revision-protected editing.** Accounts, preferences, UUID articles and Tiptap
-> documents persist in Postgres. The list and command palette use authenticated APIs; the editor
-> saves revisions with conflict protection. Email Viewer/Editor grants, invitations, notifications,
-> public reading and optional TXT downloads are implemented. Realtime is a later slice.
+> **Current phase: realtime collaboration.** Accounts, preferences and UUID articles persist in
+> Postgres. Owners and Editors write together live through Liveblocks (Yjs) with named carets and
+> presence; the server keeps a validated Postgres snapshot for lists, search, public reading and
+> downloads. Email Viewer/Editor grants, invitations and notifications are implemented.
 
 - **Technical plan:** `../IMPLEMENTATION_PLAN.md`
 - **Visual system:** `../DESIGN.md`
@@ -13,6 +13,7 @@ A collaborative article editor in development, with private and shared writing, 
 - **Current implementation scope:** [Articles plan](docs/ARTICLES_IMPLEMENTATION_PLAN.md)
 - **Article API and storage:** [Articles setup](docs/ARTICLES_SETUP.md)
 - **Sharing and public access:** [Sharing setup](docs/SHARING_SETUP.md), and [implementation contract](docs/SHARING_IMPLEMENTATION_PLAN.md).
+- **Realtime collaboration:** [Realtime setup](docs/REALTIME_SETUP.md).
 - **Database and Vercel setup:** [Authentication setup](docs/AUTH_SETUP.md)
 - **Account emails and recovery:** [Email setup](docs/EMAIL_SETUP.md).
 
@@ -61,7 +62,7 @@ and authenticated pages do.
 | Common components | shadcn/Base UI primitives restyled onto LiveDocs tokens, plus LiveDocs-native primitives                                       |
 | App shell         | Top bar, primary nav, account menu, real article search/create palette and toasts                                              |
 | Articles list     | Owned UUID articles, URL filters/search/sorting, server pagination and confirmed permanent delete                              |
-| Editor            | Detail API, editable title, rich text, serialized autosave, revision conflicts and draft recovery                              |
+| Editor            | Live Liveblocks/Yjs document, named carets and avatars, title saves and server-pulled Postgres snapshots                       |
 | Insights          | Live document statistics and navigable heading outline, desktop rail/mobile dialog                                             |
 | Sharing           | Owner-managed Viewer/Editor grants, invitations that activate on email verification, email status and a notification inbox     |
 | Public reading    | Anonymous UUID link, read-only prose/Insights and owner-controlled saved TXT downloads                                         |
@@ -73,7 +74,7 @@ and authenticated pages do.
 
 ### Deliberately not built yet
 
-Liveblocks/Yjs, uploads, publishing, imports and OAuth. Account verification
+Uploads, publishing, imports, comments and OAuth. Account verification
 and password recovery are implemented and validated; see the email review. Comments and synthetic
 collaboration remain removed; a real sharing notification inbox is now implemented.
 Photos, email changes and account deletion are visibly unavailable in settings; their old demo
@@ -83,10 +84,8 @@ controls do not perform backend operations.
 
 - **Toasts are a design-phase stand-in.** `ToastViewport` exists so the visual language is defined;
   swap it for `sonner` in the functional build, keeping the same tokens.
-- **Realtime has a separate writer.** Migrate local JSON to collaborative mode before enabling Yjs;
-  the HTTP editor must never compete with a CRDT snapshot writer. See the articles plan.
-- **Draft recovery is best effort.** Session storage and unload warnings supplement acknowledged
-  API saves; they cannot guarantee recovery after a crash or a browser history navigation.
+- **Snapshots lag the live document slightly.** The Postgres copy trails Liveblocks by about ten
+  seconds while someone types. See the realtime setup for revocation and free-plan limits.
 
 ---
 
@@ -100,7 +99,7 @@ controls do not perform backend operations.
 | Icons         | `lucide-react`                              | Import icons directly, never a barrel re-export       |
 | Class merging | `clsx` + `tailwind-merge` (`cn()`)          | `src/lib/utils.ts`                                    |
 | Variants      | `class-variance-authority`                  | One `cva()` per component, colocated                  |
-| Editor        | Tiptap 3                                    | Validated JSON documents and revisioned autosave      |
+| Editor        | Tiptap 3 + Liveblocks (Yjs)                 | Live CRDT document, validated Postgres snapshots      |
 | Client data   | TanStack Query 5                            | Account-scoped article query cache                    |
 | Auth          | Better Auth 1.7.7 + Argon2id                | Email/password, database sessions                     |
 | Database      | Neon Postgres + Drizzle + node-postgres     | Transaction-capable pool, explicit migrations         |
@@ -110,7 +109,7 @@ controls do not perform backend operations.
 | Animation     | `tw-animate-css`                            | Enter/exit utilities for Base UI popups               |
 | Quality gates | ESLint, Prettier, Husky, commitlint         | Enforced pre-commit                                   |
 
-**Deferred by design** (see the implementation plan): Liveblocks/Yjs, Zustand,
+**Deferred by design** (see the implementation plan): Zustand,
 Cloudinary and Playwright. Resend now provides account emails; see the email setup above.
 
 ---

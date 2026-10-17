@@ -2,7 +2,6 @@ import {
   articleRepository,
   type ArticleDatabase,
 } from "@/modules/articles/data/article-repository";
-import { validateDocument } from "@/modules/articles/data/validate-document";
 import {
   articleIdSchema,
   articleListSchema,
@@ -10,7 +9,7 @@ import {
   updateArticleSchema,
 } from "@/modules/articles/schemas";
 import { EMPTY_DOCUMENT, MAX_ARTICLES } from "@/modules/articles/constants";
-import { documentInsights } from "@/modules/editor/utils/document-insights";
+import type { ArticleDetail } from "@/modules/articles/types";
 import { AppError } from "@/server/errors";
 import {
   resolveArticleAccess,
@@ -22,7 +21,15 @@ const notFound = () =>
   new AppError(404, "NOT_FOUND", "This article does not exist or is unavailable to your account.");
 
 /** Every entry point supplies a database-validated actor; future grants extend this boundary. */
-export function articleService(db: ArticleDatabase, actorId: string) {
+export function articleService(
+  db: ArticleDatabase,
+  actorId: string,
+  hooks: {
+    afterDelete?: (id: string) => Promise<void>;
+    /** Announces a rename to people already in the article's live room. */
+    afterRename?: (article: ArticleDetail) => Promise<void>;
+  } = {},
+) {
   if (!actorId) throw new AppError(401, "UNAUTHENTICATED", "Sign in to access your articles.");
   return {
     async list(input: unknown) {
@@ -59,35 +66,19 @@ export function articleService(db: ArticleDatabase, actorId: string) {
         return (await repo.find(id, accessCapabilities("Owner", "owner", true)))!;
       });
     },
+    /** Titles are metadata: the last rename wins. Bodies are written only by collaboration. */
     async update(inputId: unknown, input: unknown) {
       const id = articleIdSchema.parse(inputId);
       const values = updateArticleSchema.parse(input);
-      return db.transaction(async (tx) => {
+      const article = await db.transaction(async (tx) => {
         const repo = articleRepository(tx);
         const { access } = await resolveArticleAccess(tx, id, actorId, { lock: true });
         requireCapability(access, "canEdit");
-        const current = await repo.find(id, access);
-        if (!current) throw notFound();
-        if (current.revision !== values.revision)
-          throw new AppError(
-            409,
-            "REVISION_CONFLICT",
-            "This article changed in another tab. Download your draft, then load the latest version.",
-          );
-        if (current.documentMode !== "local")
-          throw new AppError(
-            409,
-            "COLLABORATIVE_DOCUMENT",
-            "This document is managed by collaboration. Reload to use the collaborative editor.",
-          );
-        if (values.content !== undefined) {
-          const content = validateDocument(values.content);
-          const { text } = documentInsights(content);
-          await repo.updateDocument(id, content, text);
-        }
-        await repo.updateMetadata(id, values.title ?? current.title);
+        await repo.updateMetadata(id, values.title);
         return (await repo.find(id, access))!;
       });
+      await hooks.afterRename?.(article);
+      return article;
     },
     async delete(input: unknown) {
       const id = articleIdSchema.parse(input);
@@ -96,6 +87,7 @@ export function articleService(db: ArticleDatabase, actorId: string) {
         requireCapability(access, "canDelete");
         await articleRepository(tx).remove(actorId, id);
       });
+      await hooks.afterDelete?.(id);
     },
   };
 }

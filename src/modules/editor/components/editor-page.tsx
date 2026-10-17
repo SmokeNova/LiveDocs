@@ -5,21 +5,27 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useLostConnectionListener, useStatus, useSyncStatus } from "@liveblocks/react";
 import { FileLockIcon } from "lucide-react";
 import { Button } from "@/common-components/ui/button";
 import { authClient } from "@/lib/auth-client";
 import { LoadingSpinner } from "@/common-components/feedback/loading-spinner";
 import type { ArticleDetail } from "@/modules/articles/types";
 import { articleRequest, ArticleRequestError } from "@/modules/articles/data/articles-client";
-import { DraftSaveQueue } from "@/modules/editor/utils/draft-save-queue";
 import { documentInsights } from "@/modules/editor/utils/document-insights";
+import { useTitleSave } from "@/modules/editor/state/use-title-save";
 import { useAccount } from "@/modules/account/components/account-provider";
+import { accountPerson } from "@/modules/account/data/account-person";
+import { CollaborationRoom } from "@/modules/collaboration/components/collaboration-room";
+import { RoomAvatars } from "@/modules/collaboration/components/room-avatars";
+import { useAccessEvents } from "@/modules/collaboration/state/use-access-events";
+import { useDocumentSynced } from "@/modules/collaboration/state/use-document-synced";
+import { useSnapshotSync } from "@/modules/collaboration/state/use-snapshot-sync";
 import { useWorkspaceChrome } from "@/modules/shell/state/workspace-chrome";
-import { EditorTopBar } from "./editor-top-bar";
+import { EditorTopBar, type EditorStatus } from "./editor-top-bar";
 import { EditorRail } from "./editor-rail";
 import { ShareDialog } from "@/modules/sharing/components/share-dialog";
 import type { ArticleAccess } from "@/modules/sharing/types";
-import { ArticleReader } from "@/modules/editor/components/article-reader";
 
 const RichTextEditor = dynamic(
   () => import("./rich-text-editor").then((module) => module.RichTextEditor),
@@ -105,14 +111,15 @@ function ArticleUnavailable({
   );
 }
 
+/** Polls our grants for every role; a role change remounts the room with a fresh token. */
 function AccessWorkspace({ article }: { article: ArticleDetail }) {
   const client = useQueryClient();
+  const [refused, setRefused] = React.useState<string | null>(null);
   const clearContent = React.useCallback(() => {
     client.removeQueries({ queryKey: ["article", article.id], exact: true });
     void client.invalidateQueries({ queryKey: ["articles"] });
   }, [article.id, client]);
   const access = useQuery({
-    enabled: article.access.canEdit,
     queryKey: ["access", article.id],
     queryFn: () => articleRequest<ArticleAccess>(`/api/articles/${article.id}/access`),
     initialData: article.access,
@@ -126,89 +133,101 @@ function AccessWorkspace({ article }: { article: ArticleDetail }) {
   });
   const lost =
     access.error instanceof ArticleRequestError && [401, 403, 404].includes(access.error.status);
-  if (!article.access.canEdit)
+  React.useEffect(() => {
+    if (lost) clearContent();
+  }, [clearContent, lost]);
+  const onRefused = React.useCallback(
+    (message: string) => {
+      clearContent();
+      setRefused(message);
+    },
+    [clearContent],
+  );
+  if (lost || refused)
     return (
-      <ArticleReader
-        initial={{ ...article, canDownload: article.access.canDownload }}
-        onAccessLost={clearContent}
+      <AccessEnded
+        message={refused ?? "Your access to this article ended, or the article was removed."}
       />
     );
+  const current = access.data ?? article.access;
   return (
-    <ArticleWorkspace article={article} access={lost ? null : (access.data ?? article.access)} />
+    <CollaborationRoom key={current.role} articleId={article.id} onRefused={onRefused}>
+      <ArticleWorkspace article={article} access={current} />
+    </CollaborationRoom>
   );
 }
 
-function ArticleWorkspace({
-  article,
-  access,
-}: {
-  article: ArticleDetail;
-  access: ArticleAccess | null;
-}) {
+function AccessEnded({ message }: { message: string }) {
+  return (
+    <div className="mx-auto w-full max-w-190 px-6 py-16">
+      <h1 className="text-heading-xl text-paper">This article isn’t available</h1>
+      <p role="alert" className="text-body text-fog mt-4">
+        {message}
+      </p>
+      <div className="mt-6 flex flex-wrap gap-3">
+        <Button variant="outline" onClick={() => window.location.reload()}>
+          Check again
+        </Button>
+        <Button variant="subtle" nativeButton={false} render={<Link href="/articles" />}>
+          Back to articles
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function ArticleWorkspace({ article, access }: { article: ArticleDetail; access: ArticleAccess }) {
   const account = useAccount();
   const client = useQueryClient();
   const router = useRouter();
   const { setNavigationGuard } = useWorkspaceChrome();
+  const editable = access.canEdit;
   const [railOpen, setRailOpen] = React.useState(
     () => typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches,
   );
-  const [editorGeneration, setEditorGeneration] = React.useState(0);
   const [shareOpen, setShareOpen] = React.useState(false);
-  const discardOnReload = React.useRef(false);
-  const [queue] = React.useState(
-    () =>
-      new DraftSaveQueue(article, async (draft, revision) => {
-        const result = await articleRequest<ArticleDetail>(`/api/articles/${article.id}`, {
-          method: "PATCH",
-          body: JSON.stringify({ ...draft, revision }),
-        });
-        client.setQueryData(["article", article.id], result);
-        void client.invalidateQueries({ queryKey: ["articles"] });
-        return result;
-      }),
+  const [content, setContent] = React.useState(article.content);
+  const insights = React.useMemo(() => documentInsights(content), [content]);
+  const title = useTitleSave(article.id, article.title);
+  const refreshLists = React.useCallback(
+    () => void client.invalidateQueries({ queryKey: ["articles"] }),
+    [client],
   );
-  const state = React.useSyncExternalStore(queue.subscribe, queue.getSnapshot, queue.getSnapshot);
-  const accessEnded = !access?.canEdit || state.status === "unavailable";
-  React.useEffect(() => {
-    if (!access?.canEdit)
-      queue.pause("Your editing access ended. Download your local draft before leaving.");
-    if (!access || state.status === "unavailable") {
-      client.removeQueries({ queryKey: ["article", article.id], exact: true });
-      void client.invalidateQueries({ queryKey: ["articles"] });
-    }
-  }, [access, article.id, client, queue, state.status]);
-  const insights = React.useMemo(
-    () => documentInsights(state.draft.content),
-    [state.draft.content],
+  const { schedule, flush } = useSnapshotSync(article.id, editable, refreshLists);
+  const synced = useDocumentSynced();
+  const connection = useStatus();
+  // Sharing changes reconnect the room for a moment; only a lasting loss counts as offline.
+  const [lost, setLost] = React.useState(false);
+  useLostConnectionListener((event) => setLost(event !== "restored"));
+  const syncStatus = useSyncStatus({ smooth: true });
+  useAccessEvents(
+    editable,
+    React.useCallback(
+      () => void client.invalidateQueries({ queryKey: ["access", article.id] }),
+      [article.id, client],
+    ),
   );
-  const recoveryKey = `livedocs:draft:v1:${account.id}:${article.id}`;
-  const [recovery, setRecovery] = React.useState<null | {
-    title: string;
-    content: ArticleDetail["content"];
-  }>(() => {
-    try {
-      const stored = sessionStorage.getItem(recoveryKey);
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (typeof parsed.title === "string" && parsed.content?.type === "doc") return parsed;
-      }
-    } catch {
-      /* Recovery is best effort; network acknowledgements remain the durable source. */
-    }
-    return null;
-  });
+  const self = React.useMemo(() => accountPerson(account), [account]);
+  const { save: saveTitle, isDirty: titleDirty } = title;
+
+  // Catch the saved copy up with anything a previous session left only in the live document.
   React.useEffect(() => {
-    setNavigationGuard(accessEnded ? async () => true : queue.flush);
+    if (synced) void flush({ force: true });
+  }, [flush, synced]);
+
+  const leave = React.useCallback(async () => {
+    const saved = await saveTitle();
+    if (saved) await flush();
+    return saved;
+  }, [flush, saveTitle]);
+  React.useEffect(() => {
+    setNavigationGuard(leave);
     function beforeUnload(event: BeforeUnloadEvent) {
-      if (queue.isDirty() && !discardOnReload.current) {
-        event.preventDefault();
-        event.returnValue = "";
-      }
+      if (titleDirty()) event.preventDefault();
     }
     function guardLink(event: MouseEvent) {
       if (
-        accessEnded ||
-        !queue.isDirty() ||
+        !titleDirty() ||
         event.button !== 0 ||
         event.ctrlKey ||
         event.metaKey ||
@@ -226,37 +245,31 @@ function ArticleWorkspace({
         return;
       event.preventDefault();
       event.stopPropagation();
-      void queue.flush().then((ok) => {
+      void leave().then((ok) => {
         if (ok) router.push(anchor.pathname + anchor.search);
       });
     }
     window.addEventListener("beforeunload", beforeUnload);
     document.addEventListener("click", guardLink, true);
     return () => {
-      queue.stop();
       setNavigationGuard(null);
       window.removeEventListener("beforeunload", beforeUnload);
       document.removeEventListener("click", guardLink, true);
     };
-  }, [accessEnded, queue, recoveryKey, router, setNavigationGuard]);
-  React.useEffect(() => {
-    try {
-      if (queue.isDirty()) sessionStorage.setItem(recoveryKey, JSON.stringify(state.draft));
-      else if (!recovery) sessionStorage.removeItem(recoveryKey);
-    } catch {
-      /* Private storage can be unavailable. */
-    }
-  }, [queue, recovery, recoveryKey, state.draft, state.status]);
-  function downloadDraft() {
-    const url = URL.createObjectURL(
-      new Blob([JSON.stringify(state.draft, null, 2)], { type: "application/json" }),
-    );
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `article-${article.id}-draft.json`;
-    link.click();
-    URL.revokeObjectURL(url);
-  }
+  }, [leave, router, setNavigationGuard, titleDirty]);
+
+  const status: EditorStatus =
+    title.state === "error"
+      ? "title-error"
+      : !synced || connection === "initial" || connection === "connecting"
+        ? "connecting"
+        : lost || connection === "disconnected"
+          ? "offline"
+          : !editable
+            ? "live"
+            : syncStatus === "synchronizing" || title.state === "saving"
+              ? "saving"
+              : "saved";
   function jumpToHeading(index: number) {
     document
       .querySelectorAll<HTMLElement>(
@@ -265,138 +278,70 @@ function ArticleWorkspace({
       [index]?.scrollIntoView({ block: "center", behavior: "instant" });
     if (window.matchMedia("(max-width: 1023px)").matches) setRailOpen(false);
   }
-  if (accessEnded) {
-    if (access && !queue.isDirty())
-      return (
-        <ArticleReader
-          initial={{
-            ...article,
-            ...state.draft,
-            updatedAt: state.updatedAt,
-            canDownload: access.canDownload,
-          }}
-        />
-      );
-    return (
-      <div className="mx-auto w-full max-w-190 px-6 py-16">
-        <h1 className="text-heading-xl text-paper">Editing access ended</h1>
-        <p role="alert" className="text-body text-fog mt-4">
-          {state.error ?? "You can no longer edit this article."}
-        </p>
-        <p className="text-ui text-fog mt-3">
-          {queue.isDirty()
-            ? "Your unsaved text remains on this device. Download it before leaving."
-            : "Reopen the article to check your current viewing access."}
-        </p>
-        <div className="mt-6 flex flex-wrap gap-3">
-          {queue.isDirty() ? (
-            <Button variant="outline" onClick={downloadDraft}>
-              Download local draft
-            </Button>
-          ) : null}
-          <Button variant="outline" onClick={() => window.location.reload()}>
-            Check viewing access
-          </Button>
-          <Button variant="subtle" onClick={() => router.push("/articles")}>
-            Back to articles
-          </Button>
-        </div>
-      </div>
-    );
-  }
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <EditorTopBar
-        title={state.draft.title}
-        status={state.status}
-        onSave={() => void queue.flush()}
+        title={title.title}
+        status={status}
+        role={access.role}
+        readOnly={!editable}
+        presence={<RoomAvatars self={self} />}
         onBack={async () => {
-          if (await queue.flush()) router.push("/articles");
+          if (await leave()) router.push("/articles");
         }}
         railOpen={railOpen}
         onToggleRail={() => setRailOpen((open) => !open)}
-        role={access?.role}
-        onShare={access?.canManageSharing ? () => setShareOpen(true) : undefined}
+        onShare={access.canManageSharing ? () => setShareOpen(true) : undefined}
+        downloadHref={access.canDownload ? `/api/articles/${article.id}/download` : undefined}
       />
-      {access?.canManageSharing ? (
+      {access.canManageSharing ? (
         <ShareDialog
           articleId={article.id}
-          title={state.draft.title}
+          title={title.title}
           open={shareOpen}
           onOpenChange={setShareOpen}
-          beforeShare={queue.flush}
+          beforeShare={async () => {
+            await saveTitle();
+            await flush({ force: true });
+            return true;
+          }}
         />
       ) : null}
-      {recovery ? (
-        <div
-          role="status"
-          className="bg-obsidian text-ui text-mist flex flex-wrap items-center gap-3 px-5 py-3"
-        >
-          <span className="flex-1">An unsaved draft from this tab is available.</span>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              queue.edit(recovery);
-              setEditorGeneration((value) => value + 1);
-              setRecovery(null);
-            }}
-          >
-            Restore draft
-          </Button>
-          <Button
-            variant="subtle"
-            size="sm"
-            onClick={() => {
-              sessionStorage.removeItem(recoveryKey);
-              setRecovery(null);
-            }}
-          >
-            Discard draft
-          </Button>
-        </div>
-      ) : null}
-      {state.error ? (
+      {title.state === "error" ? (
         <div
           role="alert"
           className="bg-danger/8 text-ui text-mist flex flex-wrap items-center gap-3 px-5 py-3"
         >
-          <span className="min-w-0 flex-1">{state.error}</span>
-          <Button variant="outline" size="sm" onClick={downloadDraft}>
-            Download draft
+          <span className="min-w-0 flex-1">
+            The title couldn’t be saved. Your writing is still saving live.
+          </span>
+          <Button variant="outline" size="sm" onClick={() => void saveTitle()}>
+            Retry title
           </Button>
-          {state.status === "conflict" ? (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                discardOnReload.current = true;
-                sessionStorage.removeItem(recoveryKey);
-                window.location.reload();
-              }}
-            >
-              Discard and load latest
-            </Button>
-          ) : (
-            <Button variant="outline" size="sm" onClick={() => void queue.flush()}>
-              Retry save
-            </Button>
-          )}
         </div>
+      ) : null}
+      {status === "offline" ? (
+        <p role="status" className="bg-obsidian text-ui text-mist px-5 py-3">
+          {editable
+            ? "You’re offline. Keep writing; your changes sync when the connection returns."
+            : "Reconnecting to the live article…"}
+        </p>
       ) : null}
       <div className="relative flex min-h-0 flex-1 flex-col">
         <RichTextEditor
-          key={editorGeneration}
-          initialContent={state.draft.content}
-          title={state.draft.title}
-          onTitleChange={(title) => queue.edit({ title })}
-          onContentChange={(content) => queue.edit({ content })}
-          disabled={article.documentMode !== "local"}
+          editable={editable}
+          title={title.title}
+          onTitleChange={title.change}
+          onContentChange={(next, local) => {
+            setContent(next);
+            if (local) schedule();
+          }}
           words={insights.words}
           createdAt={article.createdAt}
           ownerName={article.ownerName}
         />
         <EditorRail
+          readOnly={!editable}
           open={railOpen}
           onOpenChange={setRailOpen}
           insights={insights}

@@ -30,10 +30,13 @@ export async function resolveArticleAccess(
   db: ArticleDatabase | ArticleTransaction,
   id: string,
   actorId: string | null,
-  options: { lock?: boolean; publicOnly?: boolean } = {},
+  /** `share` lets concurrent readers in but waits for sharing changes, which lock for update. */
+  options: { lock?: boolean | "share"; publicOnly?: boolean } = {},
 ) {
   const query = db.select().from(articles).where(eq(articles.id, id));
-  const [policy] = await (options.lock ? query.for("update") : query);
+  const [policy] = await (options.lock
+    ? query.for(options.lock === "share" ? "share" : "update")
+    : query);
   if (!policy) throw unavailable();
   let access: ArticleAccess | undefined;
   if (options.publicOnly) {

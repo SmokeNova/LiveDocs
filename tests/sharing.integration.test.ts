@@ -5,12 +5,14 @@ import { eq } from "drizzle-orm";
 import { beforeAll, beforeEach, afterAll, describe, it, expect } from "vitest";
 import { articleService } from "@/modules/articles/data/article-service";
 import { articleReaderService } from "@/modules/articles/data/article-reader-service";
+import { articleRepository } from "@/modules/articles/data/article-repository";
 import {
   claimInvitations,
   invitationContext,
   sharingService,
   type InvitationMail,
 } from "@/modules/sharing/data/sharing-service";
+import { roomAccess } from "@/modules/collaboration/data/room-access";
 import { notificationService } from "@/modules/notifications/data/notification-service";
 import { resolveArticleAccess } from "@/modules/sharing/data/article-access";
 import { sharingHttp } from "@/modules/sharing/data/sharing-http";
@@ -33,7 +35,13 @@ describe("Sharing permissions through committed migrations", () => {
       return delivered;
     },
   };
-  const sharing = (id = "owner") => sharingService(db, id, mail);
+  // These articles never go live, so rooms are untouched; collaboration tests cover the mirror.
+  const rooms = roomAccess({
+    setAccess: async () => {},
+    disconnectAll: async () => {},
+    broadcast: async () => {},
+  });
+  const sharing = (id = "owner") => sharingService(db, id, mail, rooms);
   const article = (id = "owner") => articleService(db, id);
   let id: string;
   async function invite(email = "viewer@example.com", role: "Viewer" | "Editor" = "Viewer") {
@@ -121,7 +129,7 @@ describe("Sharing permissions through committed migrations", () => {
       canDelete: false,
     });
     expect((await article("editor").detail(id)).ownerName).toBe("owner");
-    await expect(article("viewer").update(id, { revision: 1, title: "No" })).rejects.toMatchObject({
+    await expect(article("viewer").update(id, { title: "No" })).rejects.toMatchObject({
       status: 403,
     });
     for (const who of ["viewer", "editor"]) {
@@ -141,20 +149,21 @@ describe("Sharing permissions through committed migrations", () => {
     expect(
       (await articleReaderService(db, "editor").download(id)).headers.get("content-type"),
     ).toContain("text/plain");
-    const saved = await article("editor").update(id, { revision: 1, title: "Shared edit" });
+    const saved = await article("editor").update(id, { title: "Shared edit" });
     expect(saved.revision).toBe(2);
     expect((await article().detail(id)).title).toBe("Shared edit");
   });
   it("lists All/Mine/Shared and literal search without public-only rows or duplicate grants", async () => {
     await invite();
     const mine = await article("viewer").create({ title: "My article" });
-    await article().update(id, {
-      revision: 1,
-      content: {
+    await articleRepository(db).updateDocument(
+      id,
+      {
         type: "doc",
         content: [{ type: "paragraph", content: [{ type: "text", text: "literal_100%" }] }],
       },
-    });
+      "literal_100%",
+    );
     expect((await article("viewer").list({})).total).toBe(2);
     expect((await article("viewer").list({ scope: "mine" })).items.map((r) => r.id)).toEqual([
       mine.id,
@@ -258,9 +267,9 @@ describe("Sharing permissions through committed migrations", () => {
     expect((await inbox.list(1)).items.every((n) => n.title === null && n.role === null)).toBe(
       true,
     );
-    await expect(
-      article("viewer").update(id, { revision: 1, title: "After revoke" }),
-    ).rejects.toMatchObject({ status: 404 });
+    await expect(article("viewer").update(id, { title: "After revoke" })).rejects.toMatchObject({
+      status: 404,
+    });
     expect((await article().detail(id)).revision).toBe(1);
   });
   it("supports public Insights data and saved TXT while filtering private metadata and enforcing the download flag", async () => {
@@ -272,7 +281,7 @@ describe("Sharing permissions through committed migrations", () => {
     );
     await expect(reader.download(id)).rejects.toMatchObject({ status: 403 });
     await sharing().policy(id, { revision: 2, allowViewerDownloads: true });
-    await article().update(id, { revision: 1, title: "Unsafe / title\r\n.txt" });
+    await article().update(id, { title: "Unsafe / title\r\n.txt" });
     const download = await reader.download(id);
     expect(download.headers.get("content-disposition")).not.toMatch(/[\r\n/]/);
     expect(download.headers.get("cache-control")).toContain("no-store");
@@ -305,12 +314,17 @@ describe("Sharing permissions through committed migrations", () => {
     expect(sent[0].key).not.toBe(sent[1].key);
   });
   it("records a provider exception as a failed email without losing access", async () => {
-    const throwing = sharingService(db, "owner", {
-      origin: () => origin,
-      send: async () => {
-        throw new Error("Provider timeout");
+    const throwing = sharingService(
+      db,
+      "owner",
+      {
+        origin: () => origin,
+        send: async () => {
+          throw new Error("Provider timeout");
+        },
       },
-    });
+      rooms,
+    );
     await throwing.invite(id, { revision: 1, email: "viewer@example.com", role: "Viewer" });
     expect((await sharing().state(id)).shares[0]).toMatchObject({
       state: "active",
@@ -318,12 +332,17 @@ describe("Sharing permissions through committed migrations", () => {
     });
   });
   it("rolls back grant and notification creation when mail configuration or shared quotas reject the request", async () => {
-    const missing = sharingService(db, "owner", {
-      origin: () => {
-        throw new Error("Missing configuration");
+    const missing = sharingService(
+      db,
+      "owner",
+      {
+        origin: () => {
+          throw new Error("Missing configuration");
+        },
+        send: mail.send,
       },
-      send: mail.send,
-    });
+      rooms,
+    );
     await expect(
       missing.invite(id, { revision: 1, email: "viewer@example.com", role: "Viewer" }),
     ).rejects.toThrow();
@@ -355,13 +374,13 @@ describe("Sharing permissions through committed migrations", () => {
   it("orders save/revoke and claim/revoke races without resurrecting access", async () => {
     const grant = await invite("editor@example.com", "Editor");
     const results = await Promise.allSettled([
-      article("editor").update(id, { revision: 1, title: "Racing save" }),
+      article("editor").update(id, { title: "Racing save" }),
       sharing().revoke(id, grant.shareId, { revision: 2 }),
     ]);
     expect(results[1].status).toBe("fulfilled");
-    await expect(
-      article("editor").update(id, { revision: 2, title: "Late save" }),
-    ).rejects.toMatchObject({ status: 404 });
+    await expect(article("editor").update(id, { title: "Late save" })).rejects.toMatchObject({
+      status: 404,
+    });
     const pending = await invite("new@example.com");
     await db.update(user).set({ emailVerified: true }).where(eq(user.id, "new"));
     await Promise.all([
@@ -377,14 +396,15 @@ describe("Sharing permissions through committed migrations", () => {
     ]);
     await expect(article("new").detail(id)).rejects.toMatchObject({ status: 404 });
   });
-  it("keeps stale shared saves at 409 while independently rejecting stale policy changes", async () => {
+  it("lets simultaneous renames both land while still rejecting stale policy changes", async () => {
     await invite("editor@example.com", "Editor");
     const results = await Promise.allSettled([
-      article().update(id, { revision: 1, title: "Owner" }),
-      article("editor").update(id, { revision: 1, title: "Editor" }),
+      article().update(id, { title: "Owner" }),
+      article("editor").update(id, { title: "Editor" }),
     ]);
-    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
-    expect(results.find((r) => r.status === "rejected")).toMatchObject({ reason: { status: 409 } });
+    expect(results.every((r) => r.status === "fulfilled")).toBe(true);
+    expect(["Owner", "Editor"]).toContain((await article().detail(id)).title);
+    expect((await article().detail(id)).revision).toBe(3);
     expect((await sharing().state(id)).revision).toBe(2);
     await expect(
       sharing().policy(id, { revision: 1, publicViewEnabled: true }),

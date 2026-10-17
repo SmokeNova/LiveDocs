@@ -23,11 +23,15 @@ const ReadOnlyTaskItem = TaskItem.extend({
   },
 });
 
-/** Shared server validation/client document schema. Presence is never persisted. */
-export function documentExtensions(readOnly = false) {
+/**
+ * Shared server validation/client document schema. Presence is never persisted. Collaborative
+ * editors take undo/redo from the Yjs undo manager, which only reverts the local user's edits.
+ */
+export function documentExtensions(readOnly = false, collaborative = false) {
   return [
     StarterKit.configure({
       heading: { levels: [1, 2, 3] },
+      ...(collaborative ? { undoRedo: false as const } : {}),
       link: {
         autolink: true,
         openOnClick: readOnly,

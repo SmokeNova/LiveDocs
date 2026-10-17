@@ -1,41 +1,60 @@
 "use client";
+import type * as React from "react";
 import {
+  AlertCircleIcon,
   ArrowLeftIcon,
   ChartNoAxesColumnIcon,
   CheckIcon,
+  CloudOffIcon,
   CloudUploadIcon,
-  AlertCircleIcon,
+  DownloadIcon,
+  EyeIcon,
+  LoaderCircleIcon,
   LockKeyholeIcon,
+  RadioIcon,
   Share2Icon,
 } from "lucide-react";
 import { Button } from "@/common-components/ui/button";
+import type { ArticleRole } from "@/modules/articles/types";
 import { cn } from "@/lib/utils";
+
+export type EditorStatus = "connecting" | "saving" | "saved" | "live" | "offline" | "title-error";
+
+const STATUS = {
+  connecting: { icon: LoaderCircleIcon, label: "Connecting…" },
+  saving: { icon: CloudUploadIcon, label: "Saving…" },
+  saved: { icon: CheckIcon, label: "Saved" },
+  /** Read-only participants have nothing to save; they are watching the live document. */
+  live: { icon: RadioIcon, label: "Live" },
+  offline: { icon: CloudOffIcon, label: "Offline" },
+  "title-error": { icon: AlertCircleIcon, label: "Title not saved" },
+} as const;
 
 export function EditorTopBar({
   title,
   status,
-  onSave,
+  role,
+  readOnly,
+  presence,
   onBack,
   railOpen,
   onToggleRail,
-  role = "Owner",
   onShare,
+  downloadHref,
 }: {
   title: string;
-  status: "saved" | "saving" | "unsaved" | "error" | "conflict" | "unavailable";
-  onSave: () => void;
+  status: EditorStatus;
+  role: ArticleRole;
+  readOnly: boolean;
+  /** Who else is in the room; rendered by the collaboration module. */
+  presence?: React.ReactNode;
   onBack: () => void;
   railOpen: boolean;
   onToggleRail: () => void;
-  role?: string;
   onShare?: () => void;
+  downloadHref?: string;
 }) {
-  const Icon =
-    status === "saved"
-      ? CheckIcon
-      : status === "error" || status === "conflict"
-        ? AlertCircleIcon
-        : CloudUploadIcon;
+  const { icon: Icon, label } = STATUS[status];
   return (
     <div
       role="region"
@@ -48,41 +67,44 @@ export function EditorTopBar({
         </Button>
         <p className="text-ui text-bone max-w-96 truncate font-medium">{title || "Untitled"}</p>
         <span className="text-meta text-ash border-graphite hidden shrink-0 items-center gap-1.5 border-l pl-3 md:flex">
-          <LockKeyholeIcon aria-hidden="true" className="size-3" />
-          {role}
+          {readOnly ? (
+            <EyeIcon aria-hidden="true" className="size-3" />
+          ) : (
+            <LockKeyholeIcon aria-hidden="true" className="size-3" />
+          )}
+          {readOnly ? `${role} · View only` : role}
         </span>
       </div>
       <div className="flex shrink-0 items-center gap-2 sm:gap-4">
-        <button
-          type="button"
-          onClick={onSave}
-          disabled={
-            status === "saving" ||
-            status === "saved" ||
-            status === "conflict" ||
-            status === "unavailable"
-          }
-          aria-label={status === "saved" ? "All changes saved" : "Save article"}
+        {presence}
+        <span
+          role="status"
           className={cn(
-            "text-caption flex h-10 items-center gap-2 rounded-lg px-2 disabled:cursor-default",
-            status === "error" || status === "conflict" ? "text-danger" : "text-fog",
+            "text-caption flex h-10 items-center gap-2 px-2",
+            status === "title-error" ? "text-danger" : "text-fog",
           )}
         >
-          <Icon aria-hidden="true" className="size-4" />
-          <span role="status">
-            {status === "saved"
-              ? "Saved"
-              : status === "saving"
-                ? "Saving…"
-                : status === "unsaved"
-                  ? "Unsaved"
-                  : status === "conflict"
-                    ? "Conflict"
-                    : status === "unavailable"
-                      ? "Read only"
-                      : "Save failed"}
-          </span>
-        </button>
+          <Icon
+            aria-hidden="true"
+            className={cn(
+              "size-4",
+              status === "connecting" && "animate-spin motion-reduce:animate-none",
+            )}
+          />
+          <span className={cn(status === "saved" && "max-sm:sr-only")}>{label}</span>
+        </span>
+        {downloadHref ? (
+          <Button
+            variant="outline"
+            nativeButton={false}
+            render={<a href={downloadHref} />}
+            aria-label="Download TXT"
+            className="max-sm:size-10 max-sm:p-0"
+          >
+            <DownloadIcon aria-hidden="true" />
+            <span className="hidden sm:inline">Download</span>
+          </Button>
+        ) : null}
         {onShare ? (
           <Button
             variant="outline"

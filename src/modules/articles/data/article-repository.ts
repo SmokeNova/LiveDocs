@@ -55,6 +55,31 @@ export function articleRepository(db: Handle) {
         .set({ title, revision: sql`${articles.revision} + 1`, updatedAt: new Date() })
         .where(eq(articles.id, id));
     },
+    /** Marks a content change made outside the title, such as a collaboration snapshot. */
+    async touch(id: string) {
+      await db
+        .update(articles)
+        .set({ revision: sql`${articles.revision} + 1`, updatedAt: new Date() })
+        .where(eq(articles.id, id));
+    },
+    async lockArticle(id: string) {
+      const [row] = await db
+        .select({ documentMode: articles.documentMode })
+        .from(articles)
+        .where(eq(articles.id, id))
+        .for("update");
+      return row;
+    },
+    async readDocument(id: string) {
+      const [row] = await db
+        .select({ content: articleDocuments.content })
+        .from(articleDocuments)
+        .where(eq(articleDocuments.articleId, id));
+      return row?.content;
+    },
+    async setDocumentMode(id: string, documentMode: "local" | "collaborative") {
+      await db.update(articles).set({ documentMode }).where(eq(articles.id, id));
+    },
     async remove(ownerId: string, id: string) {
       return db
         .delete(articles)

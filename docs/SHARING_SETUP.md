@@ -45,4 +45,4 @@ pnpm exec tsx scripts/legacy-verification.ts apply <private-manifest.json>
 
 The script refuses a different target fingerprint. The update affects only unverified listed IDs created before the frozen cutoff, in one transaction. It preserves passwords, sessions, profile preferences and documents. Keep the manifest/credentials out of Git; the configured target’s record is local in the ignored sharing review directory.
 
-See the [implementation contract](SHARING_IMPLEMENTATION_PLAN.md). Shared editing uses HTTP revisions; it does not synchronize simultaneous typing.
+See the [implementation contract](SHARING_IMPLEMENTATION_PLAN.md). Shared editing is realtime; room permissions are copied from these grants and narrowed immediately on revoke or downgrade. See [realtime setup](REALTIME_SETUP.md).

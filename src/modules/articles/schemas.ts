@@ -20,14 +20,4 @@ export const articleListSchema = z.object({
 export const createArticleSchema = z
   .object({ title: articleTitleSchema.default("Untitled") })
   .strict();
-export const updateArticleSchema = z
-  .object({
-    revision: z.number().int().positive(),
-    title: articleTitleSchema.optional(),
-    content: z.unknown().optional(),
-  })
-  .strict()
-  .refine(
-    (input) => input.title !== undefined || input.content !== undefined,
-    "Supply a title or document to update.",
-  );
+export const updateArticleSchema = z.object({ title: articleTitleSchema }).strict();

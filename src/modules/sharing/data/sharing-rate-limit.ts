@@ -21,11 +21,7 @@ export async function reserveSharingRequest(
   `);
   const [row] = (result as unknown as { rows: { count: number }[] }).rows;
   if (!row)
-    throw new AppError(
-      429,
-      "REQUEST_LIMIT",
-      "Too many sharing requests. Wait a minute and try again.",
-    );
+    throw new AppError(429, "REQUEST_LIMIT", "Too many requests. Wait a minute and try again.");
   // Prune stale windows only when this key starts a new window, not on every request.
   if (row.count !== 1) return;
   await db.execute(
