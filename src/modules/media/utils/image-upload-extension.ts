@@ -83,10 +83,12 @@ async function uploadOne(editor: Editor, options: Options, file: File, pos: numb
         removeUploadPlaceholder(tr, id);
         return true;
       })
-      .insertContentAt(at ?? editor.state.selection.from, {
-        type: "image",
-        attrs: { src, alt: altFromFilename(file.name) },
-      })
+      .insertContentAt(
+        at ?? editor.state.selection.from,
+        { type: "image", attrs: { src, alt: altFromFilename(file.name) } },
+        // The writer may have moved on while it uploaded; leave their cursor where it is.
+        { updateSelection: false },
+      )
       .run();
   } catch (error) {
     if (!editor.isDestroyed) editor.view.dispatch(removeUploadPlaceholder(editor.state.tr, id));
