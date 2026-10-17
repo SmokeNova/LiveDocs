@@ -319,18 +319,18 @@ function EditorToolbar({ editor, words }: { editor: Editor | null; words: number
           <DropdownMenuTrigger
             render={
               <Button
-                variant="subtle"
-                className="text-mist h-8 gap-1.5 px-2 sm:min-w-34 sm:justify-between"
+                variant="outline"
+                className="text-mist hover:text-paper aria-expanded:text-paper h-8 gap-2 bg-white/2 pr-2 pl-2.5 sm:w-33 sm:justify-between"
                 disabled={disabled}
               />
             }
             aria-label={`Text style: ${current.type}`}
           >
-            <span className="flex items-center gap-2">
+            <span className="flex min-w-0 items-center gap-2">
               <CurrentIcon aria-hidden="true" className="text-fog size-4" />
-              <span className="max-sm:hidden">{current.short}</span>
+              <span className="truncate max-sm:hidden">{current.short}</span>
             </span>
-            <ChevronDownIcon aria-hidden="true" className="text-ash size-3" />
+            <ChevronDownIcon aria-hidden="true" className="text-fog size-3.5" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="w-64">
             <DropdownMenuRadioGroup
@@ -338,7 +338,7 @@ function EditorToolbar({ editor, words }: { editor: Editor | null; words: number
               onValueChange={(value) => setBlockType(value as BlockType)}
             >
               {BLOCK_TYPES.map(({ type, icon: Icon, preview, keys }) => (
-                <DropdownMenuRadioItem key={type} value={type} className="pr-3">
+                <DropdownMenuRadioItem key={type} value={type}>
                   <Icon aria-hidden="true" />
                   <span className={cn("min-w-0 flex-1 truncate", preview)}>{type}</span>
                   <span className="text-micro text-ash font-mono">{shortcutText(keys)}</span>
