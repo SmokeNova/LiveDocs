@@ -499,10 +499,14 @@ describe("Sharing permissions through committed migrations", () => {
       handle(new Request(`${origin}/api/test?format=${format}`), "public-download", id);
     const txt = await handle(request("GET"), "public-download", id);
     expect(txt.headers.get("content-type")).toBe("text/plain; charset=utf-8");
-    expect(txt.headers.get("content-disposition")).toMatch(/\.txt"$/);
+    expect(txt.headers.get("content-disposition")).toBe(
+      `attachment; filename="A private article.txt"; filename*=UTF-8''A%20private%20article.txt`,
+    );
     const md = await download("md");
     expect(md.headers.get("content-type")).toBe("text/markdown; charset=utf-8");
-    expect(md.headers.get("content-disposition")).toMatch(/\.md"$/);
+    expect(md.headers.get("content-disposition")).toMatch(
+      /\.md"; filename\*=UTF-8''A%20private%20article\.md$/,
+    );
     expect(await md.text()).toMatch(/^# A private article\n/);
     const html = await download("html");
     expect(html.headers.get("content-type")).toBe("text/html; charset=utf-8");

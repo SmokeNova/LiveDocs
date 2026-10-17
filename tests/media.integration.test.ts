@@ -11,9 +11,11 @@ import { mediaService } from "@/modules/media/data/media-service";
 import { MAX_IMAGES_PER_ARTICLE, MAX_UPLOADS_PER_DAY } from "@/modules/media/constants";
 import type { MediaGateway } from "@/modules/media/types";
 import {
+  foreignUploadSource,
   imageDeliveryUrl,
   imageFileError,
   imagePublicId,
+  parseUploadedImage,
   referencedImageIds,
 } from "@/modules/media/utils/image-paths";
 import { AppError } from "@/server/errors";
@@ -184,6 +186,31 @@ describe("Image uploads through committed migrations", () => {
       "https://example.com/livedocs/articles/x.png",
     );
     expect(referencedImageIds(content, id)).toEqual([own]);
+  });
+
+  it("finds images uploaded to another article so a pasted copy can be re-hosted", () => {
+    const image = crypto.randomUUID();
+    const other = crypto.randomUUID();
+    const pasted = urlFor(image, other);
+    expect(parseUploadedImage(pasted)).toEqual({
+      cloudName: "demo",
+      articleId: other,
+      imageId: image,
+    });
+    // The original, untransformed upload, which Cloudinary can fetch and copy.
+    expect(foreignUploadSource(pasted, id)).toBe(
+      `https://res.cloudinary.com/demo/image/upload/livedocs/articles/${other}/${image}`,
+    );
+    // Pasting back into the article it came from needs no copy, whatever the ID's case.
+    expect(foreignUploadSource(pasted, other.toUpperCase())).toBeNull();
+    expect(foreignUploadSource(urlFor(image), id)).toBeNull();
+    expect(foreignUploadSource("https://example.com/livedocs/articles/x.png", id)).toBeNull();
+    expect(
+      foreignUploadSource(
+        `https://evil.example/res.cloudinary.com/x/image/upload/livedocs/articles/${other}/${image}`,
+        id,
+      ),
+    ).toBeNull();
   });
 
   it("deletes an unused image after the grace period and keeps ones that come back", async () => {

@@ -58,7 +58,9 @@ function positionAfter(placeholder: Placeholder, tr: Transaction, state: EditorS
     } catch {
       pos = null;
     }
-  pos ??= tr.mapping.map(placeholder.pos, -1);
+  // Content inserted exactly here goes before the preview, so a batch's images land in the order
+  // they were picked: each one is inserted at its own preview, ahead of the ones still uploading.
+  pos ??= tr.mapping.map(placeholder.pos, 1);
   return Math.max(0, Math.min(pos, tr.doc.content.size));
 }
 

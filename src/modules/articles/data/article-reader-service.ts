@@ -50,7 +50,7 @@ export function articleReaderService(
       return new Response(file.body, {
         headers: {
           "Content-Type": file.contentType,
-          "Content-Disposition": `attachment; filename="${file.filename}"`,
+          "Content-Disposition": file.contentDisposition,
           // Saved HTML is opened as a file; if a browser ever renders this response, run no script.
           "Content-Security-Policy": "sandbox",
           "Cache-Control": "private, no-store",

@@ -18,15 +18,17 @@ export async function requestImageUpload(articleId: string, signal?: AbortSignal
 
 /**
  * Sends the file straight to Cloudinary. XHR rather than fetch because it reports upload progress.
- * Resolves with the stored version, which the delivery URL needs.
+ * `file` may also be an https URL, which Cloudinary fetches itself (copying an image between
+ * articles). Resolves with the stored version, which the delivery URL needs.
  */
 export function sendImage(
   ticket: ImageUploadTicket,
-  file: File,
+  file: File | string,
   onProgress: (fraction: number) => void,
   signal?: AbortSignal,
 ) {
   return new Promise<{ version: number }>((resolve, reject) => {
+    if (signal?.aborted) return reject(new DOMException("Upload cancelled", "AbortError"));
     const form = new FormData();
     for (const [key, value] of Object.entries(ticket.fields)) form.append(key, value);
     form.append("file", file);

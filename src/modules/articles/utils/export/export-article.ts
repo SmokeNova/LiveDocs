@@ -10,7 +10,14 @@ const writers: Record<ExportFormat, (source: ExportSource) => string> = {
   html: toHtml,
 };
 
-/** The file body, type and a header-safe filename for one download format. */
+// RFC 5987: percent-encode everything outside the attr-char set, including ' ( ) *.
+const encodeHeaderValue = (value: string) =>
+  encodeURIComponent(value).replace(
+    /['()*]/g,
+    (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+
+/** The file body, type and header-safe filenames for one download format. */
 export function exportArticle(source: ExportSource, format: ExportFormat) {
   const { extension, mime } = EXPORT_FORMATS.find((entry) => entry.id === format)!;
   const name =
@@ -19,9 +26,20 @@ export function exportArticle(source: ExportSource, format: ExportFormat) {
       .replace(/[^a-zA-Z0-9 _-]/g, "")
       .trim()
       .slice(0, 80) || "article";
+  // Titles in any script keep their name; `filename` stays the ASCII fallback for old clients.
+  const unicodeName =
+    source.title
+      .normalize("NFC")
+      .replace(/[\u0000-\u001f\u007f/\\:*?"<>|]/g, "")
+      .trim()
+      .slice(0, 80) || name;
+  const filename = `${name}.${extension}`;
+  const unicodeFilename = `${unicodeName}.${extension}`;
   return {
     body: writers[format](source),
     contentType: `${mime}; charset=utf-8`,
-    filename: `${name}.${extension}`,
+    filename,
+    unicodeFilename,
+    contentDisposition: `attachment; filename="${filename}"; filename*=UTF-8''${encodeHeaderValue(unicodeFilename)}`,
   };
 }
