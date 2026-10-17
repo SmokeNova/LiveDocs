@@ -5,7 +5,6 @@ import {
   ChartNoAxesColumnIcon,
   CheckIcon,
   CloudOffIcon,
-  DownloadIcon,
   EllipsisIcon,
   LoaderCircleIcon,
   PencilLineIcon,
@@ -24,6 +23,7 @@ import { Input } from "@/common-components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/common-components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/common-components/ui/tooltip";
 import type { ArticleRole } from "@/modules/articles/types";
+import { DownloadMenu, DownloadMenuGroup } from "@/modules/editor/components/download-menu";
 import { RoomAvatars } from "@/modules/collaboration/components/room-avatars";
 import { RoomPeopleMenuGroup } from "@/modules/collaboration/components/room-people";
 import type { Person } from "@/modules/collaboration/types";
@@ -198,23 +198,6 @@ function RenamePopover({
   );
 }
 
-function IconAction({
-  label,
-  children,
-  ...props
-}: React.ComponentProps<typeof Button> & { label: string }) {
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        render={<Button variant="subtle" size="icon" aria-label={label} {...props} />}
-      >
-        {children}
-      </TooltipTrigger>
-      <TooltipContent side="bottom">{label}</TooltipContent>
-    </Tooltip>
-  );
-}
-
 /** The editor's actions in the app header; on phones the secondary ones fold into a menu. */
 export function EditorHeaderActions({
   self,
@@ -235,16 +218,7 @@ export function EditorHeaderActions({
       <div className="mr-1 max-md:hidden">
         <RoomAvatars self={self} />
       </div>
-      {downloadHref ? (
-        <IconAction
-          label="Download as TXT"
-          nativeButton={false}
-          render={<a href={downloadHref} />}
-          className="max-md:hidden"
-        >
-          <DownloadIcon aria-hidden="true" />
-        </IconAction>
-      ) : null}
+      {downloadHref ? <DownloadMenu href={downloadHref} className="max-md:hidden" /> : null}
       <Tooltip>
         <TooltipTrigger
           render={
@@ -291,17 +265,17 @@ export function EditorHeaderActions({
             <ChartNoAxesColumnIcon aria-hidden="true" />
             Insights
           </DropdownMenuItem>
-          {downloadHref ? (
-            <DropdownMenuItem render={<a href={downloadHref} />}>
-              <DownloadIcon aria-hidden="true" />
-              Download as TXT
-            </DropdownMenuItem>
-          ) : null}
           <DropdownMenuItem onClick={() => setPaletteOpen(true)}>
             <SearchIcon aria-hidden="true" />
             Search articles
           </DropdownMenuItem>
           <DropdownMenuSeparator />
+          {downloadHref ? (
+            <>
+              <DownloadMenuGroup href={downloadHref} />
+              <DropdownMenuSeparator />
+            </>
+          ) : null}
           <RoomPeopleMenuGroup self={self} />
         </DropdownMenuContent>
       </DropdownMenu>

@@ -23,6 +23,7 @@ import {
   TableIcon,
   TextQuoteIcon,
   Undo2Icon,
+  UploadIcon,
   type LucideIcon,
 } from "lucide-react";
 
@@ -38,6 +39,7 @@ import { Input } from "@/common-components/ui/input";
 import { Kbd } from "@/common-components/ui/kbd";
 import { Popover, PopoverContent, PopoverTrigger } from "@/common-components/ui/popover";
 import { Separator } from "@/common-components/ui/separator";
+import { IMAGE_MIME_TYPES } from "@/modules/media/constants";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/common-components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { safeDocumentUrl } from "@/modules/editor/utils/document-url";
@@ -135,6 +137,7 @@ const EMPTY_TOOLBAR_STATE = {
   isBold: false,
   isBulletList: false,
   isCode: false,
+  isImage: false,
   isItalic: false,
   isLink: false,
   isOrderedList: false,
@@ -236,6 +239,7 @@ function EditorToolbar({ editor, words }: { editor: Editor | null; words: number
           isBold: currentEditor.isActive("bold"),
           isBulletList: currentEditor.isActive("bulletList"),
           isCode: currentEditor.isActive("code"),
+          isImage: currentEditor.isActive("image"),
           isItalic: currentEditor.isActive("italic"),
           isLink: currentEditor.isActive("link"),
           isOrderedList: currentEditor.isActive("orderedList"),
@@ -426,7 +430,7 @@ function EditorToolbar({ editor, words }: { editor: Editor | null; words: number
         <ToolbarDivider />
 
         <LinkControl editor={editor} active={toolbarState.isLink} />
-        <ImageControl editor={editor} />
+        <ImageControl editor={editor} active={toolbarState.isImage} />
         <ToolbarButton
           label="Insert table"
           pressed={toolbarState.isTable}
@@ -604,22 +608,25 @@ function LinkControl({ editor, active }: { editor: Editor | null; active: boolea
   );
 }
 
-function ImageControl({ editor }: { editor: Editor | null }) {
+function ImageControl({ editor, active }: { editor: Editor | null; active: boolean }) {
   const [open, setOpen] = React.useState(false);
   const [src, setSrc] = React.useState("");
   const [alt, setAlt] = React.useState("");
   const [error, setError] = React.useState("");
+  const fileInput = React.useRef<HTMLInputElement>(null);
   return (
     <ToolbarForm
-      label="Insert image from URL"
-      title="Insert image"
+      label={active ? "Edit image" : "Insert image"}
+      title={active ? "Edit image" : "Insert image"}
       icon={<ImageIcon aria-hidden="true" />}
+      pressed={active}
       editor={editor}
       open={open}
       onOpenChange={setOpen}
       onOpen={() => {
-        setSrc("");
-        setAlt("");
+        const current = active ? editor?.getAttributes("image") : undefined;
+        setSrc(String(current?.src ?? ""));
+        setAlt(String(current?.alt ?? ""));
         setError("");
       }}
       onSubmit={() => {
@@ -627,13 +634,44 @@ function ImageControl({ editor }: { editor: Editor | null }) {
         const url = src.trim();
         if (!safeDocumentUrl(url, true)) return setError("Use an https:// image URL.");
         if (!alt.trim()) return setError("Describe the image for people using screen readers.");
-        editor.chain().focus().setImage({ src: url, alt: alt.trim() }).run();
+        if (active)
+          editor.chain().focus().updateAttributes("image", { src: url, alt: alt.trim() }).run();
+        else editor.chain().focus().setImage({ src: url, alt: alt.trim() }).run();
         setOpen(false);
       }}
     >
+      {active ? null : (
+        <>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="w-full"
+            onClick={() => fileInput.current?.click()}
+          >
+            <UploadIcon aria-hidden="true" />
+            Upload from your device
+          </Button>
+          <input
+            ref={fileInput}
+            type="file"
+            accept={IMAGE_MIME_TYPES.join(",")}
+            multiple
+            hidden
+            onChange={(event) => {
+              const files = Array.from(event.target.files ?? []);
+              event.target.value = "";
+              if (!editor || !files.length) return;
+              setOpen(false);
+              editor.chain().focus().uploadImages(files).run();
+            }}
+          />
+          <p className="text-meta text-ash">PNG, JPEG, WebP or GIF, up to 10 MB. Or use a link:</p>
+        </>
+      )}
       <Input
         size="sm"
-        autoFocus
+        autoFocus={!active}
         value={src}
         onChange={(event) => {
           setSrc(event.target.value);
@@ -646,6 +684,7 @@ function ImageControl({ editor }: { editor: Editor | null }) {
       />
       <Input
         size="sm"
+        autoFocus={active}
         value={alt}
         onChange={(event) => {
           setAlt(event.target.value);
@@ -658,7 +697,7 @@ function ImageControl({ editor }: { editor: Editor | null }) {
       <FieldError id="image-error" message={error} />
       <div className="flex justify-end">
         <Button type="submit" variant="primary" size="sm">
-          Insert image
+          {active ? "Update image" : "Insert image"}
         </Button>
       </div>
     </ToolbarForm>

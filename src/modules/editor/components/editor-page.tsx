@@ -421,6 +421,7 @@ function ArticleWorkspace({ article, access }: { article: ArticleDetail; access:
       ) : null}
       <div className="relative flex min-h-0 flex-1 flex-col">
         <RichTextEditor
+          articleId={article.id}
           editable={editable}
           onContentChange={(next, local) => {
             setContent(next);

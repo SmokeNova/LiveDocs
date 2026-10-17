@@ -11,6 +11,8 @@ import { useAccount } from "@/modules/account/components/account-provider";
 import { useDocumentSynced } from "@/modules/collaboration/state/use-document-synced";
 import { caretOptions } from "@/modules/collaboration/utils/carets";
 import { documentExtensions } from "@/modules/editor/utils/editor-extensions";
+import { ImageUpload } from "@/modules/media/utils/image-upload-extension";
+import { useWorkspaceChrome } from "@/modules/shell/state/workspace-chrome";
 import { DocumentPage } from "./document-page";
 import { EditorToolbar } from "./editor-toolbar";
 
@@ -20,11 +22,13 @@ const placeholder = Placeholder.configure({
 
 /** The article body is the room's live Yjs document; the title lives in the app header. */
 export function RichTextEditor({
+  articleId,
   editable,
   onContentChange,
   onContentProblem,
   words,
 }: {
+  articleId: string;
   editable: boolean;
   /** `local` is false for changes that arrived from other people or the initial load. */
   onContentChange: (content: JSONContent, local: boolean) => void;
@@ -40,6 +44,7 @@ export function RichTextEditor({
     updateRef.current = onContentChange;
     problemRef.current = onContentProblem;
   }, [onContentChange, onContentProblem]);
+  const { notify } = useWorkspaceChrome();
   const room = useRoom();
   const liveblocks = useLiveblocksExtension({ comments: false, mentions: false });
   const collaboration = liveblocks.extend({
@@ -51,7 +56,14 @@ export function RichTextEditor({
   });
   const editor = useEditor(
     {
-      extensions: [...documentExtensions(!editable, true), placeholder, collaboration],
+      extensions: [
+        ...documentExtensions(!editable, true),
+        placeholder,
+        collaboration,
+        ...(editable
+          ? [ImageUpload.configure({ articleId, onError: (message) => notify(message, "danger") })]
+          : []),
+      ],
       editable,
       immediatelyRender: false,
       shouldRerenderOnTransaction: false,

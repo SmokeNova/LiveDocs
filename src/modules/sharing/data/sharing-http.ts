@@ -68,14 +68,15 @@ export function sharingHttp(deps: Dependencies) {
           "Use your LiveDocs workspace to make this change.",
         );
       if (route === "public") return sharingResponse(await deps.reader(null, true).read(id));
-      if (route === "public-download") return await deps.reader(null, true).download(id);
+      const format = () => new URL(request.url).searchParams.get("format");
+      if (route === "public-download") return await deps.reader(null, true).download(id, format());
       const session = await deps.session();
       if (!session)
         throw new AppError(401, "UNAUTHENTICATED", "Sign in with a verified account to continue.");
       const actor = session.user.id;
       await deps.limit?.(actor, route);
       const service = deps.sharing(actor);
-      if (route === "download") return await deps.reader(actor, false).download(id);
+      if (route === "download") return await deps.reader(actor, false).download(id, format());
       if (route === "access") return sharingResponse(await deps.access(actor, id!));
       if (route === "notifications" && request.method === "PATCH")
         return sharingResponse({ updated: await deps.notifications(actor).markAllRead() });

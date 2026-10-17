@@ -1,4 +1,5 @@
-import { articleIdSchema } from "@/modules/articles/schemas";
+import { articleIdSchema, exportFormatSchema } from "@/modules/articles/schemas";
+import { exportArticle } from "@/modules/articles/utils/export/export-article";
 import {
   articleRepository,
   type ArticleDatabase,
@@ -8,7 +9,6 @@ import {
   resolveArticleAccess,
   unavailable,
 } from "@/modules/sharing/data/article-access";
-import { documentInsights } from "@/modules/editor/utils/document-insights";
 
 export function articleReaderService(
   db: ArticleDatabase,
@@ -41,21 +41,18 @@ export function articleReaderService(
   }
   return {
     read,
-    async download(input: unknown) {
+    async download(input: unknown, inputFormat?: unknown) {
+      const format = exportFormatSchema.parse(inputFormat ?? undefined);
       let article = await read(input, true);
       // A stale snapshot is still a valid download, so a failed refresh never blocks it.
       if (await refresh?.(article.id).catch(() => false)) article = await read(input, true);
-      const text = `${article.title}\n\n${documentInsights(article.content).text}\n`;
-      const filename =
-        article.title
-          .normalize("NFKD")
-          .replace(/[^a-zA-Z0-9 _-]/g, "")
-          .trim()
-          .slice(0, 80) || "article";
-      return new Response(text, {
+      const file = exportArticle(article, format);
+      return new Response(file.body, {
         headers: {
-          "Content-Type": "text/plain; charset=utf-8",
-          "Content-Disposition": `attachment; filename="${filename}.txt"`,
+          "Content-Type": file.contentType,
+          "Content-Disposition": `attachment; filename="${file.filename}"`,
+          // Saved HTML is opened as a file; if a browser ever renders this response, run no script.
+          "Content-Security-Policy": "sandbox",
           "Cache-Control": "private, no-store",
           "X-Content-Type-Options": "nosniff",
           "X-Robots-Tag": "noindex, nofollow",

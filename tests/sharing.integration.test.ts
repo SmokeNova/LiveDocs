@@ -494,5 +494,20 @@ describe("Sharing permissions through committed migrations", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toContain("no-store");
     expect((await handle(request("GET"), "public-download", id)).status).toBe(403);
+    await sharing().policy(id, { revision: 2, allowViewerDownloads: true });
+    const download = (format: string) =>
+      handle(new Request(`${origin}/api/test?format=${format}`), "public-download", id);
+    const txt = await handle(request("GET"), "public-download", id);
+    expect(txt.headers.get("content-type")).toBe("text/plain; charset=utf-8");
+    expect(txt.headers.get("content-disposition")).toMatch(/\.txt"$/);
+    const md = await download("md");
+    expect(md.headers.get("content-type")).toBe("text/markdown; charset=utf-8");
+    expect(md.headers.get("content-disposition")).toMatch(/\.md"$/);
+    expect(await md.text()).toMatch(/^# A private article\n/);
+    const html = await download("html");
+    expect(html.headers.get("content-type")).toBe("text/html; charset=utf-8");
+    expect(html.headers.get("content-security-policy")).toBe("sandbox");
+    expect(await html.text()).toContain("<title>A private article</title>");
+    expect((await download("pdf")).status).toBe(400);
   });
 });
