@@ -27,6 +27,7 @@
   --color-void: #070809; /* page canvas, editor writing surface */
   --color-carbon: #0d0e10; /* level 1: chrome, cards, rails */
   --color-obsidian: #15171a; /* level 2: menus, dialogs, popovers */
+  --color-sheet: #111215; /* the editor's document page, raised off the void canvas */
   --color-graphite: #2b2e31; /* hairline borders, level 3 tint */
   --color-smoke: #45494c; /* stronger hairlines, hovered borders */
   --color-ash: #90948f; /* readable placeholders and secondary metadata */
@@ -244,6 +245,9 @@
   --topbar-height: 64px;
   --workspace-topbar-height: 64px;
   --toolbar-height: 44px;
+  /* The editor page: the prose measure plus 64px margins (comfortable / wide). */
+  --sheet-width: 808px;
+  --sheet-width-wide: 888px;
 
   /* Motion — consumed as `duration-(--duration-fast)`. */
   --duration-instant: 80ms;
@@ -416,6 +420,17 @@
   letter-spacing: -0.008em;
 }
 
+/* The title lives in the app header, so document headings start at H1. Nothing is bold. */
+.prose-livedocs .livedocs-editor > h1 {
+  margin-top: 2.5rem;
+  margin-bottom: 0.75rem;
+  color: var(--color-paper);
+  font-size: var(--text-heading-xl);
+  line-height: 1.2;
+  font-weight: var(--font-weight-medium);
+  letter-spacing: -0.02em;
+}
+
 .prose-livedocs .livedocs-editor > h2 {
   margin-top: 2.25rem;
   margin-bottom: 0.625rem;
@@ -424,6 +439,16 @@
   line-height: 1.28;
   font-weight: var(--font-weight-medium);
   letter-spacing: -0.016em;
+}
+
+.prose-livedocs .livedocs-editor > h3 {
+  margin-top: 1.75rem;
+  margin-bottom: 0.5rem;
+  color: var(--color-bone);
+  font-size: var(--text-body-lg);
+  line-height: 1.5;
+  font-weight: var(--font-weight-medium);
+  letter-spacing: -0.011em;
 }
 
 .prose-livedocs .livedocs-editor blockquote {

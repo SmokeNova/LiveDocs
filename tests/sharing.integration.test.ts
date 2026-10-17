@@ -263,6 +263,11 @@ describe("Sharing permissions through committed migrations", () => {
     await inbox.markRead(items[0].id);
     await inbox.markRead(items[0].id);
     expect((await inbox.list(1)).unread).toBe(1);
+    expect(await notificationService(db, "stranger").markAllRead()).toBe(0);
+    expect((await inbox.list(1)).unread).toBe(1);
+    expect(await inbox.markAllRead()).toBe(1);
+    expect(await inbox.markAllRead()).toBe(0);
+    expect((await inbox.list(1)).unread).toBe(0);
     await sharing().revoke(id, grant.shareId, { revision: 3 });
     expect((await inbox.list(1)).items.every((n) => n.title === null && n.role === null)).toBe(
       true,

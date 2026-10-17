@@ -65,7 +65,18 @@ export function useTitleSave(articleId: string, initial: string) {
     [save],
   );
 
+  /** A deliberate rename: saved at once, resolving to whether it was stored. */
+  const commit = React.useCallback(
+    (value: string) => {
+      setTitle(value);
+      pending.current = value;
+      setState("saving");
+      return save();
+    },
+    [save],
+  );
+
   React.useEffect(() => () => clearTimeout(timer.current), []);
   const isDirty = React.useCallback(() => pending.current !== null, []);
-  return { title, state, change, save, isDirty };
+  return { title, state, change, commit, save, isDirty };
 }

@@ -2,13 +2,8 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import {
-  CheckIcon,
-  UserRoundIcon,
-  SlidersHorizontalIcon,
-  ShieldCheckIcon,
-  ArrowUpRightIcon,
-} from "lucide-react";
+import { CheckIcon, UserRoundIcon, SlidersHorizontalIcon, ShieldCheckIcon } from "lucide-react";
+import { Badge } from "@/common-components/ui/badge";
 import { Button } from "@/common-components/ui/button";
 import { Input } from "@/common-components/ui/input";
 import { Label } from "@/common-components/ui/label";
@@ -46,6 +41,7 @@ export function SettingsPage({ loading = false }: { loading?: boolean } = {}) {
   const [editorWidth, setEditorWidth] = React.useState<Account["editorWidth"]>(account.editorWidth);
   const [pending, startTransition] = React.useTransition();
   const [error, setError] = React.useState<string | null>(null);
+  const active = useActiveSection();
   const dirty =
     name !== account.name ||
     spellcheck !== account.spellcheck ||
@@ -96,14 +92,17 @@ export function SettingsPage({ loading = false }: { loading?: boolean } = {}) {
             <a
               key={id}
               href={`#${id}`}
-              className="text-ui text-fog hover:text-bone flex min-h-11 shrink-0 items-center gap-3 rounded-lg px-3 transition-colors duration-(--duration-fast) hover:bg-white/4 motion-reduce:transition-none"
+              aria-current={active === id ? "true" : undefined}
+              className={cn(
+                "text-ui flex min-h-11 shrink-0 items-center gap-3 rounded-lg px-3 font-medium",
+                "transition-[color,background] duration-(--duration-fast) motion-reduce:transition-none",
+                active === id
+                  ? "text-signal-tint bg-white/5"
+                  : "text-fog hover:text-bone hover:bg-white/4",
+              )}
             >
               <Icon aria-hidden="true" className="size-4" />
               {label}
-              <ArrowUpRightIcon
-                aria-hidden="true"
-                className="text-ash ml-auto hidden size-3 lg:block"
-              />
             </a>
           ))}
         </nav>
@@ -278,50 +277,76 @@ export function SettingsPage({ loading = false }: { loading?: boolean } = {}) {
                     account removed.
                   </p>
                 </div>
-                <Button variant="destructive-outline" disabled className="shrink-0">
+                <Badge variant="neutral" shape="pill" className="shrink-0">
                   Coming later
-                </Button>
+                </Badge>
               </div>
             </section>
           </fieldset>
-          <div className="bg-void/95 border-graphite sticky bottom-0 mt-8 border-t py-4">
-            {error ? (
-              <p id="settings-error" role="alert" className="text-ui text-danger mb-3">
-                {error}
-              </p>
-            ) : null}
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p role="status" className="text-caption text-fog basis-full sm:basis-auto">
-                {loading
-                  ? "Loading preferences…"
-                  : pending
-                    ? "Saving your preferences…"
-                    : dirty
-                      ? "You have unsaved changes"
-                      : "All changes saved"}
-              </p>
-              <div className="ml-auto flex gap-2">
-                <Button
-                  type="button"
-                  variant="subtle"
-                  disabled={loading || pending || !dirty}
-                  onClick={reset}
+          <p role="status" className="sr-only">
+            {loading
+              ? "Loading preferences…"
+              : pending
+                ? "Saving your preferences…"
+                : dirty
+                  ? "You have unsaved changes"
+                  : "All changes saved"}
+          </p>
+          {dirty || pending || error ? (
+            <div className="sticky bottom-4 z-10 mt-8">
+              <div
+                className={cn(
+                  "bg-obsidian shadow-panel flex flex-wrap items-center gap-3 rounded-xl px-4 py-3 ring-1 ring-white/8 ring-inset",
+                  "animate-in fade-in-0 slide-in-from-bottom-2 duration-(--duration-base) ease-(--ease-out) motion-reduce:animate-none",
+                )}
+              >
+                <p
+                  id={error ? "settings-error" : undefined}
+                  role={error ? "alert" : undefined}
+                  className={cn("text-caption min-w-0 flex-1", error ? "text-danger" : "text-mist")}
                 >
-                  Reset
-                </Button>
-                <Button
-                  type="submit"
-                  variant="primary"
-                  size="lg"
-                  disabled={loading || pending || !dirty}
-                >
-                  {pending ? "Saving…" : "Save changes"}
-                </Button>
+                  {error ?? (pending ? "Saving your preferences…" : "You have unsaved changes")}
+                </p>
+                <div className="ml-auto flex gap-2">
+                  <Button
+                    type="button"
+                    variant="subtle"
+                    disabled={loading || pending || !dirty}
+                    onClick={reset}
+                  >
+                    Discard
+                  </Button>
+                  <Button type="submit" variant="primary" disabled={loading || pending || !dirty}>
+                    {pending ? "Saving…" : "Save changes"}
+                  </Button>
+                </div>
               </div>
             </div>
-          </div>
+          ) : null}
         </form>
       </div>
     </>
   );
+}
+
+/** The section nearest the top of the viewport, for the side navigation's current marker. */
+function useActiveSection() {
+  const [active, setActive] = React.useState<string>(sections[0].id);
+  React.useEffect(() => {
+    const visible = new Map<string, boolean>();
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) visible.set(entry.target.id, entry.isIntersecting);
+        const first = sections.find((section) => visible.get(section.id));
+        if (first) setActive(first.id);
+      },
+      { rootMargin: "-80px 0px -55% 0px" },
+    );
+    for (const section of sections) {
+      const element = document.getElementById(section.id);
+      if (element) observer.observe(element);
+    }
+    return () => observer.disconnect();
+  }, []);
+  return active;
 }

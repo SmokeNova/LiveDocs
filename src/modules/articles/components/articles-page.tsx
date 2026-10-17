@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { PlusIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import { PlusIcon, ChevronLeftIcon, ChevronRightIcon, CloudAlertIcon } from "lucide-react";
 import { Button } from "@/common-components/ui/button";
 import { Skeleton } from "@/common-components/ui/skeleton";
 import {
@@ -129,9 +129,10 @@ export function ArticlesPage({
       {error ? (
         <div
           role="alert"
-          className="border-danger/30 text-ui text-danger mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4"
+          className="border-danger/24 bg-danger/6 text-ui text-mist mb-4 flex flex-wrap items-center gap-3 rounded-xl border p-4"
         >
-          <span>{error.message}</span>
+          <CloudAlertIcon aria-hidden="true" className="text-danger size-4 shrink-0" />
+          <span className="min-w-0 flex-1">{error.message}</span>
           <Button
             variant="outline"
             onClick={() => {

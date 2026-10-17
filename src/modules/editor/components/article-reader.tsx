@@ -1,8 +1,14 @@
 "use client";
+import type * as React from "react";
 import { useEffect, useMemo, useState } from "react";
 import { EditorContent, useEditor } from "@tiptap/react";
-import { ChartNoAxesColumnIcon, DownloadIcon, EyeIcon } from "lucide-react";
+import Link from "next/link";
+import { ChartNoAxesColumnIcon, DownloadIcon, EyeIcon, Link2OffIcon } from "lucide-react";
+import { BrandMark } from "@/common-components/brand/brand-mark";
+import { StatusScreen } from "@/common-components/feedback/status-screen";
 import { Button } from "@/common-components/ui/button";
+import { DocumentPage } from "@/modules/editor/components/document-page";
+import { useActiveHeading } from "@/modules/editor/state/use-active-heading";
 import { documentExtensions } from "@/modules/editor/utils/editor-extensions";
 import { documentInsights } from "@/modules/editor/utils/document-insights";
 import { EditorRail } from "@/modules/editor/components/editor-rail";
@@ -41,6 +47,7 @@ export function ArticleReader({ initial }: { initial: ReaderArticle }) {
     () => documentInsights(article?.content ?? { type: "doc", content: [] }),
     [article?.content],
   );
+  const activeHeading = useActiveHeading(insights.headings, Boolean(editor));
   useEffect(() => {
     let gone = false;
     let lost = false;
@@ -78,86 +85,103 @@ export function ArticleReader({ initial }: { initial: ReaderArticle }) {
   }, [initial.id]);
   if (!article)
     return (
-      <div className="mx-auto max-w-190 px-6 py-16">
-        <h1 className="text-heading-xl text-paper">Article unavailable</h1>
-        <p role="status" className="text-body text-fog mt-4">
-          The owner stopped sharing this link, or the article was removed.
-        </p>
+      <div className="flex h-dvh flex-col">
+        <ReaderHeader />
+        <StatusScreen
+          icon={Link2OffIcon}
+          title="Article unavailable"
+          description="The owner stopped sharing this link, or the article was removed."
+          announce="status"
+          actions={
+            <Button variant="outline" nativeButton={false} render={<Link href="/login" />}>
+              Log in to LiveDocs
+            </Button>
+          }
+        />
       </div>
     );
+  const updated = new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(
+    new Date(article.updatedAt),
+  );
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <div className="bg-void border-graphite-soft flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-2 border-b px-5 py-2 sm:px-6">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="border-graphite text-caption text-fog inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5">
-            <EyeIcon aria-hidden="true" className="size-3.5" />
-            View only
-          </span>
-        </div>
-        <div className="flex items-center gap-2">
-          {article.canDownload ? (
-            <Button
-              variant="outline"
-              size="sm"
-              nativeButton={false}
-              render={<a href={`/api/public/articles/${article.id}/download`} />}
-            >
-              <DownloadIcon aria-hidden="true" />
-              Download TXT
-            </Button>
-          ) : null}
+    <div className="flex h-dvh flex-col">
+      <ReaderHeader>
+        <span className="border-graphite text-caption text-fog hidden h-8 items-center gap-1.5 rounded-full border px-2.5 sm:inline-flex">
+          <EyeIcon aria-hidden="true" className="size-3.5" />
+          View only
+        </span>
+        {article.canDownload ? (
           <Button
             variant="subtle"
-            aria-label="Article insights"
-            aria-expanded={railOpen}
-            onClick={() => setRailOpen((v) => !v)}
+            size="icon"
+            nativeButton={false}
+            aria-label="Download as TXT"
+            render={<a href={`/api/public/articles/${article.id}/download`} />}
           >
-            <ChartNoAxesColumnIcon aria-hidden="true" />
-            <span className="hidden sm:inline">Insights</span>
+            <DownloadIcon aria-hidden="true" />
           </Button>
-        </div>
-      </div>
+        ) : null}
+        <Button
+          variant="subtle"
+          aria-label="Article insights"
+          aria-expanded={railOpen}
+          aria-controls="editor-insights"
+          onClick={() => setRailOpen((v) => !v)}
+          className={railOpen ? "text-signal-tint hover:text-signal-tint bg-white/6" : undefined}
+        >
+          <ChartNoAxesColumnIcon aria-hidden="true" className="size-4" />
+          <span className="hidden sm:inline">Insights</span>
+        </Button>
+      </ReaderHeader>
       {error ? (
-        <p role="status" className="text-caption text-fog px-5 py-2">
+        <p
+          role="status"
+          className="text-caption text-fog bg-warning/8 border-graphite border-b px-5 py-2.5"
+        >
           {error}
         </p>
       ) : null}
       <div className="relative flex min-h-0 flex-1 flex-col">
         <div
           id="editor-scroll"
-          className="min-h-0 flex-1 overflow-y-auto lg:has-[+aside]:pr-(--rail-width)"
+          className="bg-void flex min-h-0 flex-1 flex-col overflow-y-auto sm:px-6 sm:py-8 lg:has-[+aside]:pr-[calc(var(--rail-width)+24px)]"
         >
-          <article className="mx-auto max-w-190 px-6 pt-10 pb-24 sm:px-10 sm:pt-14">
+          <DocumentPage>
             <h1 className="text-heading-xl sm:text-title text-paper font-medium break-words">
               {article.title}
             </h1>
-            <div className="text-caption text-fog mt-4 mb-10 flex flex-wrap items-center gap-x-3 gap-y-1">
+            <p className="text-caption text-fog mt-4 mb-10 flex flex-wrap items-center gap-x-3 gap-y-1">
               <span>{article.ownerName}</span>
-              <span aria-hidden="true">·</span>
-              <span className="tabular-nums">
-                {insights.words} {insights.words === 1 ? "word" : "words"}
-              </span>
               <span aria-hidden="true">·</span>
               {/* The reader's own time zone; the server render may differ by a day. */}
               <time dateTime={article.updatedAt} suppressHydrationWarning>
-                Updated{" "}
-                {new Intl.DateTimeFormat("en", { month: "short", day: "numeric" }).format(
-                  new Date(article.updatedAt),
-                )}
+                Updated {updated}
               </time>
-            </div>
+            </p>
             <EditorContent
               editor={editor}
               aria-busy={!editor}
               className="prose prose-livedocs max-w-none"
             />
-          </article>
+          </DocumentPage>
         </div>
         <EditorRail
           readOnly
           open={railOpen}
           onOpenChange={setRailOpen}
           insights={insights}
+          activeHeading={activeHeading}
+          details={[
+            { label: "Author", value: <span className="truncate">{article.ownerName}</span> },
+            {
+              label: "Updated",
+              value: (
+                <time dateTime={article.updatedAt} suppressHydrationWarning>
+                  {updated}
+                </time>
+              ),
+            },
+          ]}
           onHeadingClick={(index) => {
             editor?.view.dom
               .querySelectorAll<HTMLElement>("h1,h2,h3")
@@ -167,5 +191,22 @@ export function ArticleReader({ initial }: { initial: ReaderArticle }) {
         />
       </div>
     </div>
+  );
+}
+
+/** The public page's header: the app header's look, without workspace navigation. */
+function ReaderHeader({ children }: { children?: React.ReactNode }) {
+  return (
+    <header className="bg-carbon bg-header-sheen border-graphite shadow-header z-20 flex h-(--workspace-topbar-height) shrink-0 items-center justify-between gap-3 border-b px-5 sm:px-6">
+      <Link href="/" className="rounded-md" aria-label="LiveDocs">
+        <BrandMark withWordmark className="max-sm:[&>span]:hidden" />
+      </Link>
+      <div className="flex items-center gap-1.5 sm:gap-2.5">
+        {children}
+        <Button variant="outline" nativeButton={false} render={<Link href="/login" />}>
+          Log in
+        </Button>
+      </div>
+    </header>
   );
 }

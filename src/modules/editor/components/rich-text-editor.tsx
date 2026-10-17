@@ -11,38 +11,35 @@ import { useAccount } from "@/modules/account/components/account-provider";
 import { useDocumentSynced } from "@/modules/collaboration/state/use-document-synced";
 import { caretOptions } from "@/modules/collaboration/utils/carets";
 import { documentExtensions } from "@/modules/editor/utils/editor-extensions";
-import { cn } from "@/lib/utils";
+import { DocumentPage } from "./document-page";
 import { EditorToolbar } from "./editor-toolbar";
 
 const placeholder = Placeholder.configure({
   placeholder: "Start writing, or paste something you’re working on…",
 });
 
-/** The article body is the room's live Yjs document; only the title is saved over HTTP. */
+/** The article body is the room's live Yjs document; the title lives in the app header. */
 export function RichTextEditor({
   editable,
-  title,
-  onTitleChange,
   onContentChange,
+  onContentProblem,
   words,
-  createdAt,
-  ownerName,
 }: {
   editable: boolean;
-  title: string;
-  onTitleChange: (title: string) => void;
   /** `local` is false for changes that arrived from other people or the initial load. */
   onContentChange: (content: JSONContent, local: boolean) => void;
+  /** The live document holds content this schema cannot represent; editing was paused. */
+  onContentProblem: () => void;
   words: number;
-  createdAt: string;
-  ownerName: string;
 }) {
   const account = useAccount();
   const synced = useDocumentSynced();
   const updateRef = React.useRef(onContentChange);
+  const problemRef = React.useRef(onContentProblem);
   React.useEffect(() => {
     updateRef.current = onContentChange;
-  }, [onContentChange]);
+    problemRef.current = onContentProblem;
+  }, [onContentChange, onContentProblem]);
   const room = useRoom();
   const liveblocks = useLiveblocksExtension({ comments: false, mentions: false });
   const collaboration = liveblocks.extend({
@@ -63,6 +60,7 @@ export function RichTextEditor({
         // Never sync a document this schema cannot represent.
         disableCollaboration();
         current.setEditable(false, false);
+        problemRef.current();
       },
       onUpdate: ({ editor: current, transaction }) =>
         updateRef.current(current.getJSON(), !transaction.getMeta(ySyncPluginKey)?.isChangeOrigin),
@@ -83,62 +81,20 @@ export function RichTextEditor({
   );
   return (
     <>
-      {editable ? <EditorToolbar editor={synced ? editor : null} /> : null}
+      {editable ? <EditorToolbar editor={synced ? editor : null} words={words} /> : null}
       <div
         id="editor-scroll"
-        className="min-h-0 flex-1 overflow-y-auto lg:has-[+aside]:pr-(--rail-width)"
+        className="bg-void flex min-h-0 flex-1 flex-col overflow-y-auto sm:px-6 sm:py-8 lg:has-[+aside]:pr-[calc(var(--rail-width)+24px)]"
       >
         {synced ? null : <LoadingSpinner label="Opening the live document…" />}
-        <article
-          className={cn(
-            "mx-auto px-6 pt-10 pb-40 sm:px-10 sm:pt-14",
-            account.editorWidth === "wide" ? "max-w-210" : "max-w-190",
-            !synced && "hidden",
-          )}
-        >
-          {editable ? (
-            <>
-              <label htmlFor="article-title" className="sr-only">
-                Article title
-              </label>
-              <textarea
-                id="article-title"
-                aria-label="Article title"
-                value={title}
-                onChange={(event) => onTitleChange(event.target.value)}
-                placeholder="Untitled"
-                maxLength={200}
-                rows={1}
-                className="text-heading-xl sm:text-title text-paper placeholder:text-ash block field-sizing-content w-full resize-none overflow-hidden rounded-sm bg-transparent font-medium outline-none focus-visible:shadow-none"
-              />
-            </>
-          ) : (
-            <h1 className="text-heading-xl sm:text-title text-paper font-medium break-words">
-              {title}
-            </h1>
-          )}
-          <div className="text-caption text-ash mt-4 mb-10 flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="text-fog">{ownerName}</span>
-            <span aria-hidden="true">·</span>
-            <span className="tabular-nums">
-              {words} {words === 1 ? "word" : "words"}
-            </span>
-            <span aria-hidden="true">·</span>
-            {/* The reader's own time zone; the server render may differ by a day. */}
-            <time dateTime={createdAt} suppressHydrationWarning>
-              Created{" "}
-              {new Intl.DateTimeFormat("en", { month: "short", day: "numeric" }).format(
-                new Date(createdAt),
-              )}
-            </time>
-          </div>
+        <DocumentPage wide={account.editorWidth === "wide"} hidden={!synced}>
           <EditorContent
             editor={editor}
             aria-busy={!synced}
             aria-readonly={!editable}
             className="prose prose-livedocs max-w-none"
           />
-        </article>
+        </DocumentPage>
       </div>
     </>
   );

@@ -8,19 +8,19 @@ Run `pnpm db:migrate` and `pnpm db:check` against the intended approved target. 
 
 Existing article APIs now list owned and active grants, expose role/capabilities/owner display name, allow Owner/Editor saves, and keep deletion owner-only. All/Mine/Shared/search/counts/pagination preserve the existing URL contract and owner creation quota.
 
-| Path                                           | Methods and behavior                                                       |
-| ---------------------------------------------- | -------------------------------------------------------------------------- |
-| `/api/articles/:uuid/sharing`                  | Owner GET/PATCH policy; PATCH carries `revision` and public/download flags |
-| `/api/articles/:uuid/shares`                   | Owner POST `{revision,email,role}`; one Viewer/Editor address              |
-| `/api/articles/:uuid/shares/:shareUuid`        | Owner PATCH `{revision,role}` or DELETE `{revision}`                       |
-| `/api/articles/:uuid/shares/:shareUuid/resend` | Owner POST `{revision}`; resend (renews an expired invitation)             |
-| `/api/articles/:uuid/access`                   | Authenticated GET minimal capabilities                                     |
-| `/api/articles/:uuid/download`                 | Authenticated GET saved TXT; permission checked                            |
-| `/api/notifications`                           | Current verified account GET `?page=1`, twenty rows/page                   |
-| `/api/notifications/:uuid`                     | Current account PATCH mark-read                                            |
-| `/api/public/articles/:uuid`                   | Anonymous GET approved public projection                                   |
-| `/api/public/articles/:uuid/download`          | Anonymous GET permitted public TXT                                         |
-| `/view/:uuid`                                  | Anonymous read-only article/Insights, noindex/nofollow                     |
+| Path                                           | Methods and behavior                                                            |
+| ---------------------------------------------- | ------------------------------------------------------------------------------- |
+| `/api/articles/:uuid/sharing`                  | Owner GET/PATCH policy; PATCH carries `revision` and public/download flags      |
+| `/api/articles/:uuid/shares`                   | Owner POST `{revision,email,role}`; one Viewer/Editor address                   |
+| `/api/articles/:uuid/shares/:shareUuid`        | Owner PATCH `{revision,role}` or DELETE `{revision}`                            |
+| `/api/articles/:uuid/shares/:shareUuid/resend` | Owner POST `{revision}`; resend (renews an expired invitation)                  |
+| `/api/articles/:uuid/access`                   | Authenticated GET minimal capabilities                                          |
+| `/api/articles/:uuid/download`                 | Authenticated GET saved TXT; permission checked                                 |
+| `/api/notifications`                           | Current verified account GET `?page=1` (twenty rows/page); PATCH marks all read |
+| `/api/notifications/:uuid`                     | Current account PATCH mark-read                                                 |
+| `/api/public/articles/:uuid`                   | Anonymous GET approved public projection                                        |
+| `/api/public/articles/:uuid/download`          | Anonymous GET permitted public TXT                                              |
+| `/view/:uuid`                                  | Anonymous read-only article/Insights, noindex/nofollow                          |
 
 Mutations require the exact configured Origin, reject cross-site fetches and use strict input schemas. Sharing JSON bodies are capped at 8 KiB; existing document requests retain their established bounds. Responses are non-cacheable. Missing/inaccessible private articles return indistinguishable 404; denied operations on accessible articles return 403; stale revisions return 409.
 

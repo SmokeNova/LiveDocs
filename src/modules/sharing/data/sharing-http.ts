@@ -49,7 +49,7 @@ export function sharingHttp(deps: Dependencies) {
         share: ["PATCH", "DELETE"],
         resend: ["POST"],
         access: ["GET"],
-        notifications: ["GET"],
+        notifications: ["GET", "PATCH"],
         notification: ["PATCH"],
         public: ["GET"],
         download: ["GET"],
@@ -77,6 +77,8 @@ export function sharingHttp(deps: Dependencies) {
       const service = deps.sharing(actor);
       if (route === "download") return await deps.reader(actor, false).download(id);
       if (route === "access") return sharingResponse(await deps.access(actor, id!));
+      if (route === "notifications" && request.method === "PATCH")
+        return sharingResponse({ updated: await deps.notifications(actor).markAllRead() });
       if (route === "notifications")
         return sharingResponse(
           await deps.notifications(actor).list(new URL(request.url).searchParams.get("page") ?? 1),

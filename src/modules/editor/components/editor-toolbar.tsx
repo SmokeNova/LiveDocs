@@ -1,5 +1,6 @@
 "use client";
 
+import * as React from "react";
 import type { Editor } from "@tiptap/react";
 import { useEditorState } from "@tiptap/react";
 import {
@@ -7,15 +8,22 @@ import {
   AlignLeftIcon,
   AlignRightIcon,
   ChevronDownIcon,
+  Heading1Icon,
+  Heading2Icon,
+  Heading3Icon,
   ImageIcon,
   LinkIcon,
   ListIcon,
   ListOrderedIcon,
   ListTodoIcon,
   MinusIcon,
+  PilcrowIcon,
   Redo2Icon,
+  SquareCodeIcon,
   TableIcon,
+  TextQuoteIcon,
   Undo2Icon,
+  type LucideIcon,
 } from "lucide-react";
 
 import { Button } from "@/common-components/ui/button";
@@ -26,32 +34,102 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/common-components/ui/dropdown-menu";
+import { Input } from "@/common-components/ui/input";
+import { Kbd } from "@/common-components/ui/kbd";
+import { Popover, PopoverContent, PopoverTrigger } from "@/common-components/ui/popover";
 import { Separator } from "@/common-components/ui/separator";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/common-components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { safeDocumentUrl } from "@/modules/editor/utils/document-url";
-import { useWorkspaceChrome } from "@/modules/shell/state/workspace-chrome";
 
-const BLOCK_TYPES = [
-  "Paragraph",
-  "Heading 1",
-  "Heading 2",
-  "Heading 3",
-  "Quote",
-  "Code block",
-] as const;
+type BlockType = "Text" | "Heading 1" | "Heading 2" | "Heading 3" | "Quote" | "Code block";
 
-type BlockType = (typeof BLOCK_TYPES)[number];
+/** Each style previews itself in the menu; shortcuts are Tiptap's defaults. */
+const BLOCK_TYPES: {
+  type: BlockType;
+  short: string;
+  icon: LucideIcon;
+  preview: string;
+  keys: string[];
+}[] = [
+  { type: "Text", short: "Text", icon: PilcrowIcon, preview: "text-ui", keys: ["Mod", "Alt", "0"] },
+  {
+    type: "Heading 1",
+    short: "Heading 1",
+    icon: Heading1Icon,
+    preview: "text-subheading text-paper font-medium",
+    keys: ["Mod", "Alt", "1"],
+  },
+  {
+    type: "Heading 2",
+    short: "Heading 2",
+    icon: Heading2Icon,
+    preview: "text-body-lg text-paper font-medium",
+    keys: ["Mod", "Alt", "2"],
+  },
+  {
+    type: "Heading 3",
+    short: "Heading 3",
+    icon: Heading3Icon,
+    preview: "text-body-sm text-bone font-medium",
+    keys: ["Mod", "Alt", "3"],
+  },
+  {
+    type: "Quote",
+    short: "Quote",
+    icon: TextQuoteIcon,
+    preview: "text-ui text-fog",
+    keys: ["Mod", "Shift", "B"],
+  },
+  {
+    type: "Code block",
+    short: "Code",
+    icon: SquareCodeIcon,
+    preview: "font-mono text-caption",
+    keys: ["Mod", "Alt", "C"],
+  },
+];
 
 const MARKS = [
-  { id: "bold", label: "B", aria: "Bold", className: "font-strong text-caption" },
-  { id: "italic", label: "I", aria: "Italic", className: "italic text-caption" },
-  { id: "underline", label: "U", aria: "Underline", className: "underline text-caption" },
-  { id: "strike", label: "S", aria: "Strikethrough", className: "line-through text-caption" },
-  { id: "code", label: "</>", aria: "Inline code", className: "font-mono text-[11px]" },
+  {
+    id: "bold",
+    label: "B",
+    aria: "Bold",
+    className: "font-strong text-caption",
+    keys: ["Mod", "B"],
+  },
+  {
+    id: "italic",
+    label: "I",
+    aria: "Italic",
+    className: "italic text-caption",
+    keys: ["Mod", "I"],
+  },
+  {
+    id: "underline",
+    label: "U",
+    aria: "Underline",
+    className: "underline text-caption",
+    keys: ["Mod", "U"],
+  },
+  {
+    id: "strike",
+    label: "S",
+    aria: "Strikethrough",
+    className: "line-through text-caption",
+    keys: ["Mod", "Shift", "S"],
+  },
+  {
+    id: "code",
+    label: "</>",
+    aria: "Inline code",
+    className: "font-mono text-[11px]",
+    keys: ["Mod", "E"],
+  },
 ] as const;
 
 const EMPTY_TOOLBAR_STATE = {
-  block: "Paragraph" as BlockType,
+  block: "Text" as BlockType,
   canRedo: false,
   canUndo: false,
   isBold: false,
@@ -73,15 +151,78 @@ function getBlockType(editor: Editor): BlockType {
   if (editor.isActive("heading", { level: 3 })) return "Heading 3";
   if (editor.isActive("blockquote")) return "Quote";
   if (editor.isActive("codeBlock")) return "Code block";
-  return "Paragraph";
+  return "Text";
+}
+
+/** The toolbar only renders in the browser, so the platform can be read during render. */
+const isMac = () => typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
+
+function shortcutText(keys: readonly string[]) {
+  const mac = isMac();
+  const names: Record<string, string> = mac
+    ? { Mod: "⌘", Alt: "⌥", Shift: "⇧" }
+    : { Mod: "Ctrl", Alt: "Alt", Shift: "Shift" };
+  return keys.map((key) => names[key] ?? key).join(mac ? "" : "+");
 }
 
 function ToolbarDivider() {
-  return <Separator orientation="vertical" className="bg-graphite mx-2 h-5" />;
+  return (
+    <Separator
+      orientation="vertical"
+      className="bg-graphite mx-1.5 h-5 data-vertical:self-center"
+    />
+  );
 }
 
-function EditorToolbar({ editor }: { editor: Editor | null }) {
-  const { notify } = useWorkspaceChrome();
+type ToolbarButtonProps = Omit<React.ComponentProps<typeof Button>, "aria-label" | "render"> & {
+  label: string;
+  /** Another trigger (a popover's) to render instead of the default button. */
+  render?: React.ReactElement;
+  keys?: readonly string[];
+  pressed?: boolean;
+};
+
+/** A 28px toolbar button whose tooltip names it and shows its shortcut. */
+function ToolbarButton({
+  label,
+  keys,
+  pressed,
+  render,
+  className,
+  children,
+  ...props
+}: ToolbarButtonProps) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          render ?? (
+            <Button
+              variant="subtle"
+              size="icon-toolbar"
+              aria-label={label}
+              aria-pressed={pressed}
+              className={cn(
+                "relative",
+                pressed && "text-paper hover:text-paper bg-white/6",
+                className,
+              )}
+              {...props}
+            />
+          )
+        }
+      >
+        {children}
+      </TooltipTrigger>
+      <TooltipContent side="bottom">
+        {label}
+        {keys ? <Kbd>{shortcutText(keys)}</Kbd> : null}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+function EditorToolbar({ editor, words }: { editor: Editor | null; words: number }) {
   const toolbarState =
     useEditorState({
       editor,
@@ -132,41 +273,6 @@ function EditorToolbar({ editor }: { editor: Editor | null }) {
     else editor.chain().focus().toggleCode().run();
   };
 
-  const editLink = () => {
-    if (!editor) return;
-
-    const currentHref = String(editor.getAttributes("link").href ?? "");
-    const href = window.prompt("Enter a link URL", currentHref || "https://");
-    if (href === null) return;
-
-    if (!href.trim()) {
-      editor.chain().focus().extendMarkRange("link").unsetLink().run();
-      return;
-    }
-
-    if (!safeDocumentUrl(href.trim())) {
-      notify("Use an HTTP, HTTPS, email or telephone link.");
-      return;
-    }
-    editor.chain().focus().extendMarkRange("link").setLink({ href: href.trim() }).run();
-  };
-
-  const insertImage = () => {
-    if (!editor) return;
-
-    const src = window.prompt("Enter an image URL", "https://");
-    if (!src?.trim()) return;
-    if (!safeDocumentUrl(src.trim(), true)) {
-      notify("Use an HTTPS image URL.");
-      return;
-    }
-
-    const alt = window.prompt("Describe the image for screen readers");
-    if (!alt?.trim()) return;
-
-    editor.chain().focus().setImage({ src: src.trim(), alt: alt.trim() }).run();
-  };
-
   const markIsActive = (mark: (typeof MARKS)[number]["id"]) => {
     if (mark === "bold") return toolbarState.isBold;
     if (mark === "italic") return toolbarState.isItalic;
@@ -175,55 +281,67 @@ function EditorToolbar({ editor }: { editor: Editor | null }) {
     return toolbarState.isCode;
   };
 
+  const current = BLOCK_TYPES.find((entry) => entry.type === toolbarState.block) ?? BLOCK_TYPES[0];
+  const CurrentIcon = current.icon;
+  const disabled = !editor;
+
   return (
     <div
       role="toolbar"
       aria-label="Formatting"
       className={cn(
-        "bg-carbon border-graphite z-15 flex h-(--toolbar-height) shrink-0 items-center",
-        "justify-start overflow-x-auto overscroll-x-contain border-b px-2 sm:justify-center",
+        "bg-carbon border-graphite z-15 flex h-(--toolbar-height) shrink-0 items-center border-b",
+        "overflow-x-auto overscroll-x-contain px-2 sm:px-3",
+        "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
       )}
     >
-      <div className="mx-0 flex w-full max-w-[776px] min-w-max items-center justify-start gap-0.5 sm:mx-auto sm:justify-center">
-        <Button
-          variant="subtle"
-          size="icon-toolbar"
-          aria-label="Undo"
-          disabled={!editor || !toolbarState.canUndo}
+      <div className="flex w-full min-w-max items-center gap-0.5">
+        <ToolbarButton
+          label="Undo"
+          keys={["Mod", "Z"]}
+          disabled={disabled || !toolbarState.canUndo}
           onClick={() => editor?.chain().focus().undo().run()}
         >
           <Undo2Icon aria-hidden="true" />
-        </Button>
-        <Button
-          variant="subtle"
-          size="icon-toolbar"
-          aria-label="Redo"
-          disabled={!editor || !toolbarState.canRedo}
+        </ToolbarButton>
+        <ToolbarButton
+          label="Redo"
+          keys={["Mod", "Shift", "Z"]}
+          disabled={disabled || !toolbarState.canRedo}
           onClick={() => editor?.chain().focus().redo().run()}
         >
           <Redo2Icon aria-hidden="true" />
-        </Button>
+        </ToolbarButton>
 
         <ToolbarDivider />
 
         <DropdownMenu>
           <DropdownMenuTrigger
             render={
-              <Button variant="outline" className="w-30 justify-between" disabled={!editor} />
+              <Button
+                variant="subtle"
+                className="text-mist h-8 gap-1.5 px-2 sm:min-w-34 sm:justify-between"
+                disabled={disabled}
+              />
             }
-            aria-label="Block type"
+            aria-label={`Text style: ${current.type}`}
           >
-            {toolbarState.block}
-            <ChevronDownIcon aria-hidden="true" className="size-2.5" />
+            <span className="flex items-center gap-2">
+              <CurrentIcon aria-hidden="true" className="text-fog size-4" />
+              <span className="max-sm:hidden">{current.short}</span>
+            </span>
+            <ChevronDownIcon aria-hidden="true" className="text-ash size-3" />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-40">
+          <DropdownMenuContent align="start" className="w-64">
             <DropdownMenuRadioGroup
               value={toolbarState.block}
               onValueChange={(value) => setBlockType(value as BlockType)}
             >
-              {BLOCK_TYPES.map((type) => (
-                <DropdownMenuRadioItem key={type} value={type}>
-                  {type}
+              {BLOCK_TYPES.map(({ type, icon: Icon, preview, keys }) => (
+                <DropdownMenuRadioItem key={type} value={type} className="pr-3">
+                  <Icon aria-hidden="true" />
+                  <span className={cn("min-w-0 flex-1 truncate", preview)}>{type}</span>
+                  <span className="text-micro text-ash font-mono">{shortcutText(keys)}</span>
                 </DropdownMenuRadioItem>
               ))}
             </DropdownMenuRadioGroup>
@@ -232,142 +350,318 @@ function EditorToolbar({ editor }: { editor: Editor | null }) {
 
         <ToolbarDivider />
 
-        {MARKS.map((mark) => {
-          const active = markIsActive(mark.id);
-
-          return (
-            <Button
-              key={mark.id}
-              variant="subtle"
-              size="icon-toolbar"
-              aria-label={mark.aria}
-              aria-pressed={active}
-              disabled={!editor}
-              className={cn("relative", active && "text-paper")}
-              onClick={() => toggleMark(mark.id)}
-            >
-              <span className={cn("leading-none", mark.className)}>{mark.label}</span>
-              <span
-                aria-hidden="true"
-                className={cn(
-                  "absolute right-1.5 bottom-0.5 left-1.5 h-0.5 rounded-full",
-                  active ? "bg-signal" : "bg-transparent",
-                )}
-              />
-            </Button>
-          );
-        })}
+        {MARKS.map((mark) => (
+          <ToolbarButton
+            key={mark.id}
+            label={mark.aria}
+            keys={mark.keys}
+            pressed={markIsActive(mark.id)}
+            disabled={disabled}
+            onClick={() => toggleMark(mark.id)}
+          >
+            <span className={cn("leading-none", mark.className)}>{mark.label}</span>
+          </ToolbarButton>
+        ))}
 
         <ToolbarDivider />
 
-        <Button
-          variant="subtle"
-          size="icon-toolbar"
-          aria-label="Bulleted list"
-          aria-pressed={toolbarState.isBulletList}
-          disabled={!editor}
+        <ToolbarButton
+          label="Bulleted list"
+          keys={["Mod", "Shift", "8"]}
+          pressed={toolbarState.isBulletList}
+          disabled={disabled}
           onClick={() => editor?.chain().focus().toggleBulletList().run()}
         >
           <ListIcon aria-hidden="true" />
-        </Button>
-        <Button
-          variant="subtle"
-          size="icon-toolbar"
-          aria-label="Ordered list"
-          aria-pressed={toolbarState.isOrderedList}
-          disabled={!editor}
+        </ToolbarButton>
+        <ToolbarButton
+          label="Numbered list"
+          keys={["Mod", "Shift", "7"]}
+          pressed={toolbarState.isOrderedList}
+          disabled={disabled}
           onClick={() => editor?.chain().focus().toggleOrderedList().run()}
         >
           <ListOrderedIcon aria-hidden="true" />
-        </Button>
-        <Button
-          variant="subtle"
-          size="icon-toolbar"
-          aria-label="Task list"
-          aria-pressed={toolbarState.isTaskList}
-          disabled={!editor}
+        </ToolbarButton>
+        <ToolbarButton
+          label="Task list"
+          keys={["Mod", "Shift", "9"]}
+          pressed={toolbarState.isTaskList}
+          disabled={disabled}
           onClick={() => editor?.chain().focus().toggleTaskList().run()}
         >
           <ListTodoIcon aria-hidden="true" />
-        </Button>
+        </ToolbarButton>
 
         <ToolbarDivider />
 
-        <Button
-          variant="subtle"
-          size="icon-toolbar"
-          aria-label="Align left"
-          aria-pressed={toolbarState.textAlign === "left"}
-          disabled={!editor}
+        <ToolbarButton
+          label="Align left"
+          keys={["Mod", "Shift", "L"]}
+          pressed={toolbarState.textAlign === "left"}
+          disabled={disabled}
           onClick={() => editor?.chain().focus().setTextAlign("left").run()}
         >
           <AlignLeftIcon aria-hidden="true" />
-        </Button>
-        <Button
-          variant="subtle"
-          size="icon-toolbar"
-          aria-label="Align centre"
-          aria-pressed={toolbarState.textAlign === "center"}
-          disabled={!editor}
+        </ToolbarButton>
+        <ToolbarButton
+          label="Align centre"
+          keys={["Mod", "Shift", "E"]}
+          pressed={toolbarState.textAlign === "center"}
+          disabled={disabled}
           onClick={() => editor?.chain().focus().setTextAlign("center").run()}
         >
           <AlignCenterIcon aria-hidden="true" />
-        </Button>
-        <Button
-          variant="subtle"
-          size="icon-toolbar"
-          aria-label="Align right"
-          aria-pressed={toolbarState.textAlign === "right"}
-          disabled={!editor}
+        </ToolbarButton>
+        <ToolbarButton
+          label="Align right"
+          keys={["Mod", "Shift", "R"]}
+          pressed={toolbarState.textAlign === "right"}
+          disabled={disabled}
           onClick={() => editor?.chain().focus().setTextAlign("right").run()}
         >
           <AlignRightIcon aria-hidden="true" />
-        </Button>
+        </ToolbarButton>
 
         <ToolbarDivider />
 
-        <Button
-          variant="subtle"
-          size="icon-toolbar"
-          aria-label="Edit link"
-          aria-pressed={toolbarState.isLink}
-          disabled={!editor}
-          onClick={editLink}
-        >
-          <LinkIcon aria-hidden="true" />
-        </Button>
-        <Button
-          variant="subtle"
-          size="icon-toolbar"
-          aria-label="Insert image from URL"
-          disabled={!editor}
-          onClick={insertImage}
-        >
-          <ImageIcon aria-hidden="true" />
-        </Button>
-        <Button
-          variant="subtle"
-          size="icon-toolbar"
-          aria-label="Insert table"
-          aria-pressed={toolbarState.isTable}
-          disabled={!editor}
+        <LinkControl editor={editor} active={toolbarState.isLink} />
+        <ImageControl editor={editor} />
+        <ToolbarButton
+          label="Insert table"
+          pressed={toolbarState.isTable}
+          disabled={disabled}
           onClick={() =>
             editor?.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()
           }
         >
           <TableIcon aria-hidden="true" />
-        </Button>
-        <Button
-          variant="subtle"
-          size="icon-toolbar"
-          aria-label="Insert horizontal rule"
-          disabled={!editor}
+        </ToolbarButton>
+        <ToolbarButton
+          label="Divider"
+          disabled={disabled}
           onClick={() => editor?.chain().focus().setHorizontalRule().run()}
         >
           <MinusIcon aria-hidden="true" />
-        </Button>
+        </ToolbarButton>
+
+        <p
+          aria-live="off"
+          className="text-meta text-ash ml-auto pr-1 pl-6 whitespace-nowrap tabular-nums max-sm:hidden"
+        >
+          {words.toLocaleString()} {words === 1 ? "word" : "words"}
+        </p>
       </div>
     </div>
+  );
+}
+
+/** A small form beside the toolbar button: the URL is checked before it reaches the document. */
+function ToolbarForm({
+  label,
+  icon,
+  pressed,
+  editor,
+  title,
+  onOpen,
+  children,
+  onSubmit,
+  open,
+  onOpenChange,
+}: {
+  label: string;
+  icon: React.ReactNode;
+  pressed?: boolean;
+  editor: Editor | null;
+  title: string;
+  onOpen: () => void;
+  children: React.ReactNode;
+  onSubmit: () => void;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  return (
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        onOpenChange(next);
+        if (next) onOpen();
+      }}
+    >
+      <ToolbarButton
+        label={label}
+        pressed={pressed}
+        render={
+          <PopoverTrigger
+            render={
+              <Button
+                variant="subtle"
+                size="icon-toolbar"
+                aria-label={label}
+                aria-pressed={pressed}
+                disabled={!editor}
+                className={cn(pressed && "text-paper hover:text-paper bg-white/6")}
+              />
+            }
+          />
+        }
+      >
+        {icon}
+      </ToolbarButton>
+      <PopoverContent align="start" className="w-[min(340px,calc(100vw-24px))]">
+        <form
+          className="flex flex-col gap-3 p-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            onSubmit();
+          }}
+        >
+          <p className="text-caption text-bone font-medium">{title}</p>
+          {children}
+        </form>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function FieldError({ id, message }: { id: string; message: string }) {
+  return message ? (
+    <p id={id} role="alert" className="text-meta text-danger">
+      {message}
+    </p>
+  ) : null;
+}
+
+function LinkControl({ editor, active }: { editor: Editor | null; active: boolean }) {
+  const [open, setOpen] = React.useState(false);
+  const [href, setHref] = React.useState("");
+  const [error, setError] = React.useState("");
+  const close = () => {
+    setOpen(false);
+    editor?.commands.focus();
+  };
+  return (
+    <ToolbarForm
+      label={active ? "Edit link" : "Add link"}
+      title={active ? "Edit link" : "Add link"}
+      icon={<LinkIcon aria-hidden="true" />}
+      pressed={active}
+      editor={editor}
+      open={open}
+      onOpenChange={setOpen}
+      onOpen={() => {
+        setHref(String(editor?.getAttributes("link").href ?? ""));
+        setError("");
+      }}
+      onSubmit={() => {
+        if (!editor) return;
+        const value = href.trim();
+        if (!value) {
+          editor.chain().focus().extendMarkRange("link").unsetLink().run();
+          return close();
+        }
+        if (!safeDocumentUrl(value)) return setError("Use an http(s), email or phone link.");
+        editor.chain().focus().extendMarkRange("link").setLink({ href: value }).run();
+        close();
+      }}
+    >
+      <Input
+        size="sm"
+        autoFocus
+        value={href}
+        onChange={(event) => {
+          setHref(event.target.value);
+          setError("");
+        }}
+        placeholder="https://example.com"
+        aria-label="Link URL"
+        aria-invalid={Boolean(error) || undefined}
+        aria-describedby="link-error"
+        spellCheck={false}
+        type="text"
+        inputMode="url"
+      />
+      <FieldError id="link-error" message={error} />
+      <div className="flex justify-end gap-2">
+        {active ? (
+          <Button
+            type="button"
+            variant="subtle"
+            size="sm"
+            onClick={() => {
+              editor?.chain().focus().extendMarkRange("link").unsetLink().run();
+              close();
+            }}
+          >
+            Remove link
+          </Button>
+        ) : null}
+        <Button type="submit" variant="primary" size="sm">
+          {active ? "Update" : "Add link"}
+        </Button>
+      </div>
+    </ToolbarForm>
+  );
+}
+
+function ImageControl({ editor }: { editor: Editor | null }) {
+  const [open, setOpen] = React.useState(false);
+  const [src, setSrc] = React.useState("");
+  const [alt, setAlt] = React.useState("");
+  const [error, setError] = React.useState("");
+  return (
+    <ToolbarForm
+      label="Insert image from URL"
+      title="Insert image"
+      icon={<ImageIcon aria-hidden="true" />}
+      editor={editor}
+      open={open}
+      onOpenChange={setOpen}
+      onOpen={() => {
+        setSrc("");
+        setAlt("");
+        setError("");
+      }}
+      onSubmit={() => {
+        if (!editor) return;
+        const url = src.trim();
+        if (!safeDocumentUrl(url, true)) return setError("Use an https:// image URL.");
+        if (!alt.trim()) return setError("Describe the image for people using screen readers.");
+        editor.chain().focus().setImage({ src: url, alt: alt.trim() }).run();
+        setOpen(false);
+      }}
+    >
+      <Input
+        size="sm"
+        autoFocus
+        value={src}
+        onChange={(event) => {
+          setSrc(event.target.value);
+          setError("");
+        }}
+        placeholder="https://…/image.png"
+        aria-label="Image URL"
+        spellCheck={false}
+        inputMode="url"
+      />
+      <Input
+        size="sm"
+        value={alt}
+        onChange={(event) => {
+          setAlt(event.target.value);
+          setError("");
+        }}
+        placeholder="Describe the image"
+        aria-label="Alt text"
+        aria-describedby="image-error"
+      />
+      <FieldError id="image-error" message={error} />
+      <div className="flex justify-end">
+        <Button type="submit" variant="primary" size="sm">
+          Insert image
+        </Button>
+      </div>
+    </ToolbarForm>
   );
 }
 

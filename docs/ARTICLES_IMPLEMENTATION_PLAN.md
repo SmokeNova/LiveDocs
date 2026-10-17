@@ -77,7 +77,7 @@ but do not render synthetic people as active participants now.
 Impeccable Operate refinement within the existing Inter, charcoal and Signal Yellow
 system. Articles, editor and settings share a full-width 64px app header with 20px
 phone / 24px desktop padding while preserving main body gutters. The editor adds a
-56px article bar with back navigation, article identity, save status and Insights,
+(superseded 17 October 2026: the editor now uses the shared header; see README) article identity, save status and Insights,
 then the familiar formatting toolbar, editable title and generous prose measure.
 Its Insights-only rail uses a 2x2 metric panel with reading time, a separate H1/H2/H3
 structure panel with real link/image/code counts, and a navigable outline. Mobile

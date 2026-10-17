@@ -93,5 +93,14 @@ export function notificationService(db: ArticleDatabase, actorId: string) {
           ),
         );
     },
+    /** Marks every unread notification of the actor read; returns how many changed. */
+    async markAllRead() {
+      const updated = await db
+        .update(notifications)
+        .set({ readAt: new Date() })
+        .where(and(eq(notifications.recipientId, actorId), isNull(notifications.readAt)))
+        .returning({ id: notifications.id });
+      return updated.length;
+    },
   };
 }
