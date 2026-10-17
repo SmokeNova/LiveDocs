@@ -9,6 +9,7 @@ import { StatusScreen } from "@/common-components/feedback/status-screen";
 import { Button } from "@/common-components/ui/button";
 import { DocumentPage } from "@/modules/editor/components/document-page";
 import { DownloadMenu } from "@/modules/editor/components/download-menu";
+import { useDownload } from "@/modules/editor/state/use-download";
 import { useActiveHeading } from "@/modules/editor/state/use-active-heading";
 import { documentExtensions } from "@/modules/editor/utils/editor-extensions";
 import { documentInsights } from "@/modules/editor/utils/document-insights";
@@ -26,6 +27,10 @@ export function ArticleReader({ initial }: { initial: ReaderArticle }) {
   const [article, setArticle] = useState<ReaderArticle | null>(initial);
   const [railOpen, setRailOpen] = useState(false);
   const [error, setError] = useState("");
+  const download = useDownload(
+    initial.canDownload ? `/api/public/articles/${initial.id}/download` : undefined,
+    setError,
+  );
   const editor = useEditor({
     extensions,
     content: initial.content,
@@ -112,7 +117,7 @@ export function ArticleReader({ initial }: { initial: ReaderArticle }) {
           View only
         </span>
         {article.canDownload ? (
-          <DownloadMenu href={`/api/public/articles/${article.id}/download`} />
+          <DownloadMenu pending={download.pending} onDownload={download.download} />
         ) : null}
         <Button
           variant="subtle"

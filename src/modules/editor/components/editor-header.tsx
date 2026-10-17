@@ -24,6 +24,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/common-components/ui/
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/common-components/ui/tooltip";
 import type { ArticleRole } from "@/modules/articles/types";
 import { DownloadMenu, DownloadMenuGroup } from "@/modules/editor/components/download-menu";
+import { useDownload } from "@/modules/editor/state/use-download";
 import { RoomAvatars } from "@/modules/collaboration/components/room-avatars";
 import { RoomPeopleMenuGroup } from "@/modules/collaboration/components/room-people";
 import type { Person } from "@/modules/collaboration/types";
@@ -212,13 +213,20 @@ export function EditorHeaderActions({
   onShare?: () => void;
   downloadHref?: string;
 }) {
-  const { setPaletteOpen } = useWorkspaceChrome();
+  const { setPaletteOpen, notify } = useWorkspaceChrome();
+  const download = useDownload(downloadHref, (message) => notify(message, "danger"));
   return (
     <>
       <div className="mr-1 max-md:hidden">
         <RoomAvatars self={self} />
       </div>
-      {downloadHref ? <DownloadMenu href={downloadHref} className="max-md:hidden" /> : null}
+      {downloadHref ? (
+        <DownloadMenu
+          pending={download.pending}
+          onDownload={download.download}
+          className="max-md:hidden"
+        />
+      ) : null}
       <Tooltip>
         <TooltipTrigger
           render={
@@ -272,7 +280,7 @@ export function EditorHeaderActions({
           <DropdownMenuSeparator />
           {downloadHref ? (
             <>
-              <DownloadMenuGroup href={downloadHref} />
+              <DownloadMenuGroup pending={download.pending} onDownload={download.download} />
               <DropdownMenuSeparator />
             </>
           ) : null}
