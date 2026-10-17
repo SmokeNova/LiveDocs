@@ -30,6 +30,9 @@ import {
 import { Skeleton } from "@/common-components/ui/skeleton";
 import { articleRequest, ArticleRequestError } from "@/modules/articles/data/articles-client";
 import type { ShareRole, SharingState } from "@/modules/sharing/types";
+import { sessionEnded } from "@/modules/shell/components/session-toasts";
+import { useWorkspaceChrome } from "@/modules/shell/state/workspace-chrome";
+import type { ToastOptions } from "@/modules/shell/types";
 import { cn } from "@/lib/utils";
 
 const ROLE_HELP: Record<ShareRole, string> = {
@@ -38,6 +41,13 @@ const ROLE_HELP: Record<ShareRole, string> = {
 };
 const REMOVE = "remove";
 type Share = SharingState["shares"][number];
+type Change = {
+  endpoint: string;
+  method: string;
+  values: Record<string, unknown>;
+  flush?: boolean;
+  pendingId?: string;
+};
 
 function initials(share: Pick<Share, "name" | "email">) {
   const source = share.name?.trim() || share.email;
@@ -75,6 +85,7 @@ export function ShareDialog({
   beforeShare?: () => Promise<boolean>;
 }) {
   const client = useQueryClient();
+  const { notify } = useWorkspaceChrome();
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<ShareRole>("Viewer");
   const [feedback, setFeedback] = useState<{ text: string; tone: "ok" | "danger" } | null>(null);
@@ -88,18 +99,7 @@ export function ShareDialog({
   });
   const state = query.data;
   const mutation = useMutation({
-    mutationFn: async ({
-      endpoint,
-      method,
-      values,
-      flush = false,
-    }: {
-      endpoint: string;
-      method: string;
-      values: Record<string, unknown>;
-      flush?: boolean;
-      pendingId?: string;
-    }) => {
+    mutationFn: async ({ endpoint, method, values, flush = false }: Change) => {
       setFeedback(null);
       if (flush && beforeShare && !(await beforeShare()))
         throw new Error("Save your draft before sharing it. Removing access still works.");
@@ -162,14 +162,100 @@ export function ShareDialog({
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
     } catch (error) {
-      setFeedback({
-        text: error instanceof Error ? error.message : "Couldn’t copy the link. Try again.",
+      notify({
+        title: "Couldn’t copy the link",
+        // The browser's own clipboard errors aren't written for people; ours are.
+        description:
+          error instanceof Error && !(error instanceof DOMException)
+            ? error.message
+            : "Your browser blocked copying. Allow clipboard access, then try again.",
         tone: "danger",
       });
     }
   }
 
-  const error = mutation.error ?? query.error;
+  /**
+   * Everything but inviting reports in a toast; an invitation keeps its status line under the field.
+   * Failures share one key, so retrying doesn't pile up the same error.
+   */
+  function change(
+    variables: Change,
+    failureTitle: string,
+    success?: (next: SharingState) => ToastOptions | null,
+  ) {
+    mutation.mutate(variables, {
+      onSuccess: (next) => {
+        const toast = success?.(next);
+        if (toast) notify(toast);
+      },
+      onError: (failure) =>
+        sessionEnded(failure) ||
+        notify({
+          title: failureTitle,
+          description: failure.message,
+          tone: "danger",
+          key: "sharing-error",
+        }),
+    });
+  }
+
+  function changeAccess(share: Share, value: string) {
+    const who = share.name ?? share.email;
+    const removing = value === REMOVE;
+    change(
+      {
+        endpoint: `shares/${share.id}`,
+        method: removing ? "DELETE" : "PATCH",
+        values: removing ? {} : { role: value },
+        pendingId: share.id,
+      },
+      removing ? "Couldn’t remove access" : "Couldn’t change access",
+      () =>
+        removing
+          ? {
+              title: "Access removed",
+              description: `${who} can no longer open ${title ? `“${title}”` : "this article"}.`,
+            }
+          : {
+              title: "Access updated",
+              description: `${who} is now ${value === "Editor" ? "an Editor" : "a Viewer"}. ${ROLE_HELP[value as ShareRole]}.`,
+            },
+    );
+  }
+
+  function resend(share: Share) {
+    change(
+      {
+        endpoint: `shares/${share.id}/resend`,
+        method: "POST",
+        values: {},
+        flush: true,
+        pendingId: share.id,
+      },
+      share.state === "expired" ? "Couldn’t renew the invitation" : "Couldn’t resend the email",
+      (next) => {
+        const sent = next.shares.find((item) => item.id === share.id);
+        if (sent?.emailStatus === "failed")
+          return {
+            title: "Email didn’t send",
+            description: `Access for ${share.email} is saved. Try resending in a minute.`,
+            tone: "danger",
+          };
+        return {
+          title:
+            share.state === "expired"
+              ? "Invitation renewed"
+              : share.state === "pending"
+                ? "Invitation resent"
+                : "Email sent again",
+          description: `We emailed ${share.email}.`,
+        };
+      },
+    );
+  }
+
+  const inviteFailed = mutation.isError && mutation.variables?.pendingId === "invite";
+  const error = (inviteFailed ? mutation.error : null) ?? query.error;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex max-h-[calc(100dvh-32px)] w-[600px] max-w-[calc(100vw-24px)] flex-col gap-0 overflow-hidden p-0 motion-reduce:animate-none">
@@ -306,15 +392,7 @@ export function ShareDialog({
                               variant="subtle"
                               size="sm"
                               disabled={busy}
-                              onClick={() =>
-                                mutation.mutate({
-                                  endpoint: `shares/${share.id}/resend`,
-                                  method: "POST",
-                                  values: {},
-                                  flush: true,
-                                  pendingId: share.id,
-                                })
-                              }
+                              onClick={() => resend(share)}
                               className="text-signal-tint hover:text-signal-pale shrink-0"
                             >
                               {working
@@ -327,23 +405,9 @@ export function ShareDialog({
                           <Select<string>
                             value={share.role}
                             disabled={busy}
-                            onValueChange={(value) =>
-                              mutation.mutate(
-                                value === REMOVE
-                                  ? {
-                                      endpoint: `shares/${share.id}`,
-                                      method: "DELETE",
-                                      values: {},
-                                      pendingId: share.id,
-                                    }
-                                  : {
-                                      endpoint: `shares/${share.id}`,
-                                      method: "PATCH",
-                                      values: { role: value },
-                                      pendingId: share.id,
-                                    },
-                              )
-                            }
+                            onValueChange={(value) => {
+                              if (value) changeAccess(share, value);
+                            }}
                           >
                             <SelectTrigger
                               variant="ghost"
@@ -405,13 +469,16 @@ export function ShareDialog({
                       value={state.publicViewEnabled ? "public" : "restricted"}
                       disabled={busy}
                       onValueChange={(value) =>
-                        mutation.mutate({
-                          endpoint: "sharing",
-                          method: "PATCH",
-                          values: { publicViewEnabled: value === "public" },
-                          flush: value === "public",
-                          pendingId: "public",
-                        })
+                        change(
+                          {
+                            endpoint: "sharing",
+                            method: "PATCH",
+                            values: { publicViewEnabled: value === "public" },
+                            flush: value === "public",
+                            pendingId: "public",
+                          },
+                          "Couldn’t change link access",
+                        )
                       }
                     >
                       <SelectTrigger
@@ -461,20 +528,22 @@ export function ShareDialog({
                   <span className="min-w-0">
                     <span className="text-ui text-bone block">Allow viewers to download</span>
                     <span className="text-caption text-fog block">
-                      Viewers{state.publicViewEnabled ? " and link visitors" : ""} can save a
-                      plain-text copy.
+                      Viewers{state.publicViewEnabled ? " and link visitors" : ""} can save a copy.
                     </span>
                   </span>
                   <Switch
                     checked={state.allowViewerDownloads}
                     disabled={busy}
                     onCheckedChange={(checked) =>
-                      mutation.mutate({
-                        endpoint: "sharing",
-                        method: "PATCH",
-                        values: { allowViewerDownloads: checked },
-                        pendingId: "downloads",
-                      })
+                      change(
+                        {
+                          endpoint: "sharing",
+                          method: "PATCH",
+                          values: { allowViewerDownloads: checked },
+                          pendingId: "downloads",
+                        },
+                        "Couldn’t change downloads",
+                      )
                     }
                   />
                 </label>

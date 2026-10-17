@@ -135,6 +135,7 @@ function AccessWorkspace({ article }: { article: ArticleDetail }) {
     client.removeQueries({ queryKey: ["article", article.id], exact: true });
     void client.invalidateQueries({ queryKey: ["articles"] });
   }, [article.id, client]);
+  const { notify } = useWorkspaceChrome();
   const access = useQuery({
     queryKey: ["access", article.id],
     queryFn: () => articleRequest<ArticleAccess>(`/api/articles/${article.id}/access`),
@@ -152,6 +153,24 @@ function AccessWorkspace({ article }: { article: ArticleDetail }) {
   React.useEffect(() => {
     if (lost) clearContent();
   }, [clearContent, lost]);
+  // The room remounts quietly on a role change; say why the editor just changed under them.
+  const role = (access.data ?? article.access).role;
+  const shownRole = React.useRef(role);
+  React.useEffect(() => {
+    if (shownRole.current === role) return;
+    shownRole.current = role;
+    notify({
+      title: "Your access changed",
+      description:
+        role === "Viewer"
+          ? "You can now view this article but not edit it."
+          : role === "Editor"
+            ? "You can now edit this article."
+            : "You now own this article.",
+      tone: "info",
+      key: "access-change",
+    });
+  }, [notify, role]);
   const onRefused = React.useCallback(
     (message: string) => {
       clearContent();
@@ -230,7 +249,7 @@ function ArticleWorkspace({ article, access }: { article: ArticleDetail; access:
   const account = useAccount();
   const client = useQueryClient();
   const router = useRouter();
-  const { setNavigationGuard } = useWorkspaceChrome();
+  const { setNavigationGuard, notify } = useWorkspaceChrome();
   const editable = access.canEdit;
   const [railOpen, setRailOpen] = React.useState(
     () => typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches,
@@ -322,6 +341,19 @@ function ArticleWorkspace({ article, access }: { article: ArticleDetail; access:
             : syncStatus === "synchronizing" || title.state === "saving"
               ? "saving"
               : "saved";
+  // The offline notice just disappears on reconnecting; a toast closes the loop once in sync.
+  const wasOffline = React.useRef(false);
+  React.useEffect(() => {
+    if (status === "offline") wasOffline.current = true;
+    else if (wasOffline.current && (status === "saved" || status === "live")) {
+      wasOffline.current = false;
+      notify({
+        title: "Back online",
+        description: editable ? "Your changes are synced." : "You’re seeing the latest version.",
+        key: "connection",
+      });
+    }
+  }, [editable, notify, status]);
   function jumpToHeading(index: number) {
     document
       .querySelectorAll<HTMLElement>(

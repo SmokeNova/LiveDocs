@@ -10,22 +10,37 @@ async function failure(response: Response) {
     const body = (await response.json()) as { error?: { message?: string } };
     if (body.error?.message) return body.error.message;
   } catch {}
-  return "The download failed. Try again.";
+  return "Something went wrong. Try again.";
 }
 
-const filenameOf = (header: string | null) => /filename="([^"]+)"/.exec(header ?? "")?.[1];
+/** Prefers the UTF-8 `filename*` (titles in any script), then the ASCII `filename`. */
+function filenameOf(header: string | null) {
+  const encoded = /filename\*=UTF-8''([^;]+)/i.exec(header ?? "")?.[1];
+  if (encoded)
+    try {
+      return decodeURIComponent(encoded);
+    } catch {}
+  return /filename="([^"]+)"/.exec(header ?? "")?.[1];
+}
 
 /**
  * Fetches a download instead of following a link, so the button can show progress until the file
- * is ready and report a failure. One download at a time.
+ * is ready and report a failure. One download at a time. Error messages leave out "download
+ * failed"; callers add it as a title or prefix.
  */
-export function useDownload(href: string | undefined, onError: (message: string) => void) {
+export function useDownload(
+  href: string | undefined,
+  onError: (message: string) => void,
+  onSuccess?: (file: { filename: string; format: ExportFormat }) => void,
+) {
   const [pending, setPending] = React.useState(false);
   const busy = React.useRef(false);
   const errorRef = React.useRef(onError);
+  const successRef = React.useRef(onSuccess);
   React.useEffect(() => {
     errorRef.current = onError;
-  }, [onError]);
+    successRef.current = onSuccess;
+  }, [onError, onSuccess]);
 
   const download = React.useCallback(
     async (format: ExportFormat) => {
@@ -40,22 +55,24 @@ export function useDownload(href: string | undefined, onError: (message: string)
         const url = URL.createObjectURL(await response.blob());
         const link = document.createElement("a");
         link.href = url;
-        link.download =
+        const filename =
           filenameOf(response.headers.get("content-disposition")) ?? `article.${format}`;
+        link.download = filename;
         document.body.append(link);
         link.click();
         link.remove();
         // The browser has taken the file by the next task; release the memory shortly after.
         setTimeout(() => URL.revokeObjectURL(url), 1_000);
+        successRef.current?.({ filename, format });
       } catch (error) {
         errorRef.current(
           error instanceof DOMException && error.name === "TimeoutError"
-            ? "The download took too long. Try again."
+            ? "It took too long to prepare. Try again."
             : error instanceof TypeError
-              ? "The download failed. Check your connection and try again."
+              ? "Check your connection and try again."
               : error instanceof Error
                 ? error.message
-                : "The download failed. Try again.",
+                : "Something went wrong. Try again.",
         );
       } finally {
         busy.current = false;

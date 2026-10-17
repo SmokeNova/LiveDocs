@@ -22,6 +22,7 @@ import {
 import { Input } from "@/common-components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/common-components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/common-components/ui/tooltip";
+import { EXPORT_FORMATS } from "@/modules/articles/constants";
 import type { ArticleRole } from "@/modules/articles/types";
 import { DownloadMenu, DownloadMenuGroup } from "@/modules/editor/components/download-menu";
 import { useDownload } from "@/modules/editor/state/use-download";
@@ -214,7 +215,15 @@ export function EditorHeaderActions({
   downloadHref?: string;
 }) {
   const { setPaletteOpen, notify } = useWorkspaceChrome();
-  const download = useDownload(downloadHref, (message) => notify(message, "danger"));
+  const download = useDownload(
+    downloadHref,
+    (message) => notify({ title: "Download failed", description: message, tone: "danger" }),
+    ({ filename, format }) =>
+      notify({
+        title: `${EXPORT_FORMATS.find((entry) => entry.id === format)?.label ?? "File"} downloaded`,
+        description: filename,
+      }),
+  );
   return (
     <>
       <div className="mr-1 max-md:hidden">

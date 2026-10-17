@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import {
@@ -121,7 +121,7 @@ export function NotificationInbox() {
   const [error, setError] = useState("");
   const client = useQueryClient();
   const router = useRouter();
-  const { canLeave } = useWorkspaceChrome();
+  const { canLeave, notify } = useWorkspaceChrome();
   const query = useQuery({
     queryKey: ["notifications", page],
     queryFn: () => articleRequest<NotificationList>(`/api/notifications?page=${page}`),
@@ -151,6 +151,52 @@ export function NotificationInbox() {
       void query.refetch();
     }
   }
+  // Access that arrives while the app is open gets a toast; the first load only sets the baseline.
+  const seen = useRef<Set<string> | null>(null);
+  const openLatest = useRef(openArticle);
+  useEffect(() => {
+    openLatest.current = openArticle;
+  });
+  const firstPage = page === 1 ? query.data : undefined;
+  useEffect(() => {
+    if (!firstPage) return;
+    const ids = firstPage.items.map((item) => item.id);
+    if (!seen.current) {
+      seen.current = new Set(ids);
+      return;
+    }
+    const known = seen.current;
+    const fresh = firstPage.items.filter(
+      (item) =>
+        !known.has(item.id) &&
+        !item.readAt &&
+        item.title &&
+        // The open article already says when your own access to it changes.
+        window.location.pathname !== `/articles/${item.articleId}`,
+    );
+    ids.forEach((id) => known.add(id));
+    if (!fresh.length) return;
+    const [item] = fresh;
+    notify(
+      fresh.length === 1
+        ? {
+            title:
+              item.kind === "role_changed"
+                ? `Your access to “${item.title}” changed`
+                : `“${item.title}” was shared with you`,
+            description: item.role === "Editor" ? "You can edit it." : "You can view it.",
+            tone: "info",
+            key: "inbox",
+            action: { label: "Open", onClick: () => void openLatest.current(item) },
+          }
+        : {
+            title: `${fresh.length} articles were shared with you or changed`,
+            description: "Open your notifications to see them.",
+            tone: "info",
+            key: "inbox",
+          },
+    );
+  }, [firstPage, notify]);
   const unread = query.data?.unread ?? 0;
   const items = query.data?.items ?? [];
   const failure = error || (read.error ?? readAll.error)?.message;

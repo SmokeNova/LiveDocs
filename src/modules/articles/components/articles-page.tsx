@@ -79,11 +79,15 @@ export function ArticlesPage({
     },
   });
   const remove = useMutation({
-    mutationFn: (id: string) => articleRequest<void>(`/api/articles/${id}`, { method: "DELETE" }),
-    onSuccess: async (_result, id) => {
-      client.removeQueries({ queryKey: ["article", id], exact: true });
+    mutationFn: (item: ArticleListItem) =>
+      articleRequest<void>(`/api/articles/${item.id}`, { method: "DELETE" }),
+    onSuccess: async (_result, item) => {
+      client.removeQueries({ queryKey: ["article", item.id], exact: true });
       setTarget(null);
-      notify("Article deleted");
+      notify({
+        title: "Article deleted",
+        description: `“${item.title.trim() || "Untitled"}” and its images are gone for everyone.`,
+      });
       await client.invalidateQueries({ queryKey: ["articles"] });
     },
   });
@@ -249,7 +253,7 @@ export function ArticlesPage({
             <Button
               variant="destructive"
               disabled={remove.isPending}
-              onClick={() => target && remove.mutate(target.id)}
+              onClick={() => target && remove.mutate(target)}
             >
               {remove.isPending ? "Deleting…" : "Delete article"}
             </Button>

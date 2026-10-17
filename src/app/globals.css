@@ -70,6 +70,24 @@
     --alpha(var(--color-paper) / 3%),
     transparent 120px
   );
+  /* Toasts: a local light behind the status seal, over the menu sheen. */
+  --background-image-toast-success:
+    radial-gradient(160px 120% at 0% 50%, --alpha(var(--color-signal) / 9%), transparent),
+    linear-gradient(180deg, --alpha(var(--color-paper) / 3%), transparent);
+  --background-image-toast-danger:
+    radial-gradient(160px 120% at 0% 50%, --alpha(var(--color-danger) / 9%), transparent),
+    linear-gradient(180deg, --alpha(var(--color-paper) / 3%), transparent);
+  --background-image-toast-info: linear-gradient(
+    180deg,
+    --alpha(var(--color-paper) / 3%),
+    transparent
+  );
+  --background-image-signal-seal: linear-gradient(
+    180deg,
+    var(--color-signal-lift),
+    var(--color-signal) 55%,
+    var(--color-signal-sink)
+  );
 
   /* -- Semantic ----------------------------------------------------------- */
   --color-success: #62cc8d;
@@ -203,6 +221,62 @@
 
   --animate-live-pulse: live-pulse 2s ease-in-out infinite;
   --animate-shimmer: shimmer 1.4s linear infinite;
+  --animate-toast-in: toast-in var(--duration-slow) var(--ease-out) both;
+  --animate-toast-out: toast-out var(--duration-base) var(--ease-in-out) forwards;
+  --animate-toast-fade-in: toast-fade var(--duration-base) linear both;
+  --animate-toast-fade-out: toast-fade var(--duration-fast) linear reverse forwards;
+  --animate-seal-in: seal-in 460ms var(--ease-out) 90ms both;
+  --animate-check-draw: check-draw 320ms var(--ease-out) 260ms both;
+
+  /* The toast rises out of a slight blur; leaving, it slips toward the edge it came from. */
+  @keyframes toast-in {
+    from {
+      opacity: 0;
+      transform: translateY(12px) scale(0.97);
+      filter: blur(4px);
+    }
+  }
+  @keyframes toast-out {
+    to {
+      opacity: 0;
+      transform: translateX(24px) scale(0.98);
+      filter: blur(2px);
+    }
+  }
+  @keyframes toast-fade {
+    from {
+      opacity: 0;
+    }
+  }
+  /* Drives both the visible countdown and the dismissal (on animationend). */
+  @keyframes toast-timer {
+    from {
+      transform: scaleX(1);
+    }
+    to {
+      transform: scaleX(0);
+    }
+  }
+  @keyframes seal-in {
+    0% {
+      opacity: 0;
+      transform: scale(0.4);
+    }
+    60% {
+      opacity: 1;
+      transform: scale(1.08);
+    }
+  }
+  @keyframes check-draw {
+    from {
+      stroke-dasharray: 1;
+      stroke-dashoffset: 1;
+    }
+    to {
+      stroke-dasharray: 1;
+      stroke-dashoffset: 0;
+    }
+  }
 
   @keyframes live-pulse {
     0%,
@@ -226,6 +300,9 @@
 
 /* Fonts are injected by `next/font`, so they must be resolved inline. */
 @theme inline {
+  /* Inline so `--toast-duration` resolves on each toast, not once on :root. */
+  --animate-toast-timer: toast-timer var(--toast-duration, 5s) linear forwards;
+
   --font-sans:
     var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono:
@@ -245,6 +322,7 @@
   --topbar-height: 64px;
   --workspace-topbar-height: 64px;
   --toolbar-height: 44px;
+  --toast-width: 380px;
   /* The editor page: the prose measure plus 48px margins (comfortable / wide). */
   --sheet-width: 776px;
   --sheet-width-wide: 856px;

@@ -3,22 +3,25 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 
-import type { Toast, ToastTone } from "../types";
+import type { Toast, ToastOptions, ToastTone } from "../types";
+import { addToast, createToast, dismissToast, removeToast } from "../utils/toast-queue";
 
 type WorkspaceChromeValue = {
   paletteOpen: boolean;
   setPaletteOpen: (open: boolean) => void;
   toasts: Toast[];
-  /** Fire-and-forget confirmation. Design-phase stand-in for `sonner`. */
-  notify: (message: string, tone?: ToastTone) => void;
+  /** Fire-and-forget confirmation: a title alone, or a title with detail and an action. */
+  notify: (toast: string | ToastOptions, tone?: ToastTone) => void;
+  /** Starts a toast's exit animation. */
+  dismiss: (id: number) => void;
+  /** Drops a toast once its exit animation has finished. */
+  removeToast: (id: number) => void;
   setNavigationGuard: (guard: (() => Promise<boolean>) | null) => void;
   navigate: (href: string) => Promise<void>;
   canLeave: () => Promise<boolean>;
 };
 
 const WorkspaceChromeContext = React.createContext<WorkspaceChromeValue | null>(null);
-
-const TOAST_DURATION = 2600;
 
 /**
  * The small amount of chrome state that genuinely needs to be shared: the
@@ -44,26 +47,19 @@ export function WorkspaceChromeProvider({ children }: { children: React.ReactNod
   );
   const [paletteOpen, setPaletteOpen] = React.useState(false);
   const [toasts, setToasts] = React.useState<Toast[]>([]);
-  const timers = React.useRef<Map<number, ReturnType<typeof setTimeout>>>(new Map());
 
-  const notify = React.useCallback((message: string, tone: ToastTone = "success") => {
-    const id = Date.now() + Math.random();
-    setToasts((current) => [...current, { id, message, tone }]);
-
-    const timer = setTimeout(() => {
-      setToasts((current) => current.filter((toast) => toast.id !== id));
-      timers.current.delete(id);
-    }, TOAST_DURATION);
-
-    timers.current.set(id, timer);
+  const notify = React.useCallback((input: string | ToastOptions, tone?: ToastTone) => {
+    const options = typeof input === "string" ? { title: input, tone } : input;
+    const toast = createToast(options, Date.now() + Math.random());
+    setToasts((current) => addToast(current, toast));
   }, []);
 
-  React.useEffect(() => {
-    const pending = timers.current;
-    return () => {
-      for (const timer of pending.values()) clearTimeout(timer);
-      pending.clear();
-    };
+  const dismiss = React.useCallback((id: number) => {
+    setToasts((current) => dismissToast(current, id));
+  }, []);
+
+  const removeFinished = React.useCallback((id: number) => {
+    setToasts((current) => removeToast(current, id));
   }, []);
 
   React.useEffect(() => {
@@ -79,8 +75,18 @@ export function WorkspaceChromeProvider({ children }: { children: React.ReactNod
   }, []);
 
   const value = React.useMemo<WorkspaceChromeValue>(
-    () => ({ paletteOpen, setPaletteOpen, toasts, notify, navigate, setNavigationGuard, canLeave }),
-    [paletteOpen, toasts, notify, navigate, setNavigationGuard, canLeave],
+    () => ({
+      paletteOpen,
+      setPaletteOpen,
+      toasts,
+      notify,
+      dismiss,
+      removeToast: removeFinished,
+      navigate,
+      setNavigationGuard,
+      canLeave,
+    }),
+    [paletteOpen, toasts, notify, dismiss, removeFinished, navigate, setNavigationGuard, canLeave],
   );
 
   return (

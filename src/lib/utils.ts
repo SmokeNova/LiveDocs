@@ -5,7 +5,19 @@ import { extendTailwindMerge } from "tailwind-merge";
 const twMerge = extendTailwindMerge({
   extend: {
     classGroups: {
-      "bg-image": [{ bg: ["surface-wash", "header-sheen", "menu-sheen"] }],
+      "bg-image": [
+        {
+          bg: [
+            "surface-wash",
+            "header-sheen",
+            "menu-sheen",
+            "toast-success",
+            "toast-danger",
+            "toast-info",
+            "signal-seal",
+          ],
+        },
+      ],
       "font-size": [
         {
           text: [

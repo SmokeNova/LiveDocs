@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 
 import type { CommandItemKind } from "../types";
 import { useWorkspaceChrome } from "../state/workspace-chrome";
+import { sessionEnded } from "./session-toasts";
 
 type CommandRow = {
   id: string;
@@ -74,7 +75,9 @@ function CommandPalette() {
       void client.invalidateQueries({ queryKey: ["articles"] });
       void navigate(`/articles/${article.id}`);
     },
-    onError: (error) => notify(error.message, "danger"),
+    onError: (error) =>
+      sessionEnded(error) ||
+      notify({ title: "Couldn’t create an article", description: error.message, tone: "danger" }),
   });
 
   const close = React.useCallback(() => {

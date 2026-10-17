@@ -8,6 +8,7 @@ import type { Account } from "@/modules/account/types";
 import { ArticleQueryProvider } from "@/modules/articles/components/article-query-provider";
 
 import { CommandPalette } from "./command-palette";
+import { SessionToasts } from "./session-toasts";
 import { ToastViewport } from "./toast-viewport";
 import { HeaderSlotsProvider } from "../state/header-slots";
 import { WorkspaceChromeProvider } from "../state/workspace-chrome";
@@ -27,6 +28,7 @@ function WorkspaceChrome({ children, account }: { children: React.ReactNode; acc
               {children}
               <CommandPalette />
               <ToastViewport />
+              <SessionToasts />
             </TooltipProvider>
           </HeaderSlotsProvider>
         </WorkspaceChromeProvider>
