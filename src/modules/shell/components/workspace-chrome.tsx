@@ -9,6 +9,7 @@ import { ArticleQueryProvider } from "@/modules/articles/components/article-quer
 
 import { CommandPalette } from "./command-palette";
 import { ToastViewport } from "./toast-viewport";
+import { HeaderSlotsProvider } from "../state/header-slots";
 import { WorkspaceChromeProvider } from "../state/workspace-chrome";
 
 /**
@@ -21,11 +22,13 @@ function WorkspaceChrome({ children, account }: { children: React.ReactNode; acc
     <ArticleQueryProvider key={account.id}>
       <AccountProvider account={account}>
         <WorkspaceChromeProvider>
-          <TooltipProvider>
-            {children}
-            <CommandPalette />
-            <ToastViewport />
-          </TooltipProvider>
+          <HeaderSlotsProvider>
+            <TooltipProvider>
+              {children}
+              <CommandPalette />
+              <ToastViewport />
+            </TooltipProvider>
+          </HeaderSlotsProvider>
         </WorkspaceChromeProvider>
       </AccountProvider>
     </ArticleQueryProvider>

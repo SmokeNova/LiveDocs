@@ -63,14 +63,14 @@ and authenticated pages do.
 | App shell         | Top bar, primary nav, account menu, real article search/create palette and toasts                                              |
 | Articles list     | Owned UUID articles, URL filters/search/sorting, server pagination and confirmed permanent delete                              |
 | Editor            | Live Liveblocks/Yjs document, named carets and avatars, title saves and server-pulled Postgres snapshots                       |
-| Insights          | Live document statistics and navigable heading outline, desktop rail/mobile dialog                                             |
+| Insights          | Length, structure, outline with current-section tracking and details; desktop rail, tablet/phone sheet                         |
 | Sharing           | Owner-managed Viewer/Editor grants, invitations that activate on email verification, email status and a notification inbox     |
 | Public reading    | Anonymous UUID link, read-only prose/Insights and owner-controlled saved TXT downloads                                         |
 | Settings          | Persisted profile/preferences; unavailable operations explained in place                                                       |
 | Authentication    | Login/sign-up/sign-out, verification OTP, password recovery, Argon2id credentials and database sessions; email slice validated |
 | Account data      | Real name/email in the account menu; persisted name, spellcheck and editor width preferences                                   |
 | Database          | Neon-compatible Postgres pool, Drizzle schema/migrations, validation and connection check scripts                              |
-| Errors            | `not-found` screen                                                                                                             |
+| Errors            | Shared `StatusScreen` for not-found, error, no-access, access-ended and unavailable public links                               |
 
 ### Deliberately not built yet
 
@@ -275,7 +275,9 @@ revised on 3 October 2026; the existing layout and functionality are preserved.
 - Tonal gradients stay local: filled controls, selected states and neutral chrome sheens.
   The opaque workspace header uses deeper Carbon beneath a neutral glossy sheen. The global
   search strip has the requested yellow glow; auth actions retain their warm hover shadow.
-  Other controls use neutral depth. No large ambient gradients or gradient text.
+  Other controls use neutral depth. No large ambient gradients or gradient text. The Insights
+  length card and toned status-screen/notification icon tiles carry small local Signal washes
+  (requested on 17 October 2026).
 - **Presence colours are yellow-free** and never fill a button. Collaborator carets, selections
   and live avatar rings use their stable presence colour and a visible name.
 - Presence colour is set through a static class that assigns `--presence`
@@ -349,8 +351,15 @@ Decorative motion must degrade under `prefers-reduced-motion` (`motion-reduce:an
 ---
 
 The shared 64px app header spans the viewport on articles, editor and settings, with 20px phone /
-24px desktop side padding. The main content keeps its existing gutters. The editor adds a 56px
-article bar beneath it for back navigation, article identity, save state and Insights.
+24px desktop side padding. The main content keeps its existing gutters. The editor has no second
+bar: it portals into the shared header (`HeaderSlot`, `modules/shell`) its centred title with a
+rename popover and a save-state/role line, plus live avatars, Download, Insights and Share. Search
+shrinks to an icon there; phones fold Insights, Download, search and "Here now" into a ⋯ menu.
+Below it, a left-aligned 44px toolbar (text-style menu with previews and shortcuts, tooltips, link
+and image popovers, live word count) sits over a darker canvas that holds a raised document page
+(`bg-sheet`, `--sheet-width`/`--sheet-width-wide`). Insights is a 340px rail on desktop, a right
+sheet on tablets and a bottom sheet on phones. Full-area states (no access, access ended, not
+found, failed to load) use the shared `StatusScreen`.
 
 The article table always shows Article, date and action columns. Access appears at 640px and
 People at 768px; phone rows show access under their titles. Date labels and values show Created
@@ -475,7 +484,7 @@ land.
 ## Scripts
 
 `pnpm test` runs Vitest unit tests and migration-backed PostgreSQL integration tests with PGlite.
-The current suite has 104 tests across eleven files, including auth/OTP/recovery, session boundaries,
+The current suite has 113 tests across eleven files, including auth/OTP/recovery, session boundaries,
 safe auth logging, mail budgets, article CRUD/isolation, sharing/claim/invitation email/download contracts,
 save queues, validation and UI class merging. Automated auth
 tests use a recording sender and do not send real emails or require a Resend key. Browser checks

@@ -7,6 +7,7 @@ import { FileTextIcon, SearchIcon, PlusIcon, SettingsIcon, XIcon } from "lucide-
 import { Dialog, DialogOverlay, DialogPortal } from "@/common-components/ui/dialog";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { Kbd } from "@/common-components/ui/kbd";
+import { Skeleton } from "@/common-components/ui/skeleton";
 import { createArticle, fetchArticles } from "@/modules/articles/data/articles-client";
 import { cn } from "@/lib/utils";
 
@@ -19,6 +20,21 @@ type CommandRow = {
   kind: CommandItemKind;
   run: () => void;
 };
+
+const SKELETON_TITLE_WIDTHS = ["w-3/5", "w-2/5", "w-1/2", "w-1/3"] as const;
+
+/** Holds an article row's place, at the same height, while results load. */
+function CommandRowSkeleton({ titleWidth }: { titleWidth: string }) {
+  return (
+    <div aria-hidden="true" className="flex min-h-12 items-center gap-3 px-3 py-2.5">
+      <Skeleton className="size-8 shrink-0 rounded-lg" />
+      <span className="min-w-0 flex-1">
+        <Skeleton className={cn("h-3.5", titleWidth)} />
+      </span>
+      <Skeleton className="hidden h-3 w-10 sm:block" />
+    </div>
+  );
+}
 
 /**
  * ⌘K palette. Articles first, then actions — the same ordering the real
@@ -49,6 +65,9 @@ function CommandPalette() {
     queryFn: ({ signal }) => fetchArticles(options, signal),
     enabled: paletteOpen,
   });
+  // Typing counts as searching straight away, so stale results never sit under a new query.
+  const searching =
+    articleQuery.isPending || query.trim().slice(0, 200) !== debouncedQuery.trim().slice(0, 200);
   const create = useMutation({
     mutationFn: createArticle,
     onSuccess: (article) => {
@@ -67,7 +86,8 @@ function CommandPalette() {
   const rows = React.useMemo<CommandRow[]>(() => {
     const needle = query.trim().toLowerCase();
 
-    const articles: CommandRow[] = (articleQuery.data?.items ?? []).slice(0, 6).map((article) => ({
+    const found = searching ? [] : (articleQuery.data?.items ?? []);
+    const articles: CommandRow[] = found.slice(0, 6).map((article) => ({
       id: `article-${article.id}`,
       label: article.title,
       kind: "Article",
@@ -101,7 +121,7 @@ function CommandPalette() {
     ) satisfies CommandRow[];
 
     return [...articles, ...actions];
-  }, [close, query, articleQuery.data, navigate, create]);
+  }, [close, query, searching, articleQuery.data, navigate, create]);
 
   function handleKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
     if (!rows.length) return;
@@ -115,7 +135,10 @@ function CommandPalette() {
     } else return;
     event.preventDefault();
     setActiveIndex(next);
-    listRef.current?.children[next]?.scrollIntoView({ block: "nearest" });
+    // By id, not child index: skeleton rows can sit ahead of the options.
+    listRef.current
+      ?.querySelector(`[id="${listId}-${next}"]`)
+      ?.scrollIntoView({ block: "nearest" });
   }
 
   return (
@@ -171,12 +194,10 @@ function CommandPalette() {
           </div>
 
           <div className="bg-obsidian bg-menu-sheen shadow-palette overflow-hidden rounded-2xl">
-            {articleQuery.isFetching ? (
-              <p role="status" className="text-caption text-ash px-5 pt-3">
-                Searching articles…
-              </p>
-            ) : null}
-            {articleQuery.error ? (
+            <p role="status" className="sr-only">
+              {searching ? "Searching articles…" : ""}
+            </p>
+            {articleQuery.error && !searching ? (
               <p role="alert" className="text-caption text-danger px-5 pt-3">
                 {articleQuery.error.message}
               </p>
@@ -186,8 +207,14 @@ function CommandPalette() {
               ref={listRef}
               role="listbox"
               aria-label="Search results"
+              aria-busy={searching}
               className="max-h-[min(400px,50dvh)] overflow-y-auto p-2"
             >
+              {searching
+                ? SKELETON_TITLE_WIDTHS.map((width) => (
+                    <CommandRowSkeleton key={width} titleWidth={width} />
+                  ))
+                : null}
               {rows.length > 0 ? (
                 rows.map((row, index) => {
                   const Icon =
@@ -225,7 +252,7 @@ function CommandPalette() {
                     </button>
                   );
                 })
-              ) : (
+              ) : searching ? null : (
                 <p role="status" className="text-ui text-fog p-8 text-center">
                   No results. Try another article title or command.
                 </p>

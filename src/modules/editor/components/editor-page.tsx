@@ -6,9 +6,19 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLostConnectionListener, useStatus, useSyncStatus } from "@liveblocks/react";
-import { FileLockIcon } from "lucide-react";
+import {
+  CloudAlertIcon,
+  CloudOffIcon,
+  FileLock2Icon,
+  FileWarningIcon,
+  ShieldAlertIcon,
+  type LucideIcon,
+} from "lucide-react";
+import { Badge } from "@/common-components/ui/badge";
 import { Button } from "@/common-components/ui/button";
+import { StatusScreen } from "@/common-components/feedback/status-screen";
 import { authClient } from "@/lib/auth-client";
+import { cn } from "@/lib/utils";
 import { LoadingSpinner } from "@/common-components/feedback/loading-spinner";
 import type { ArticleDetail } from "@/modules/articles/types";
 import { articleRequest, ArticleRequestError } from "@/modules/articles/data/articles-client";
@@ -17,12 +27,14 @@ import { useTitleSave } from "@/modules/editor/state/use-title-save";
 import { useAccount } from "@/modules/account/components/account-provider";
 import { accountPerson } from "@/modules/account/data/account-person";
 import { CollaborationRoom } from "@/modules/collaboration/components/collaboration-room";
-import { RoomAvatars } from "@/modules/collaboration/components/room-avatars";
+import { RoomHeadcount } from "@/modules/collaboration/components/room-people";
 import { useAccessEvents } from "@/modules/collaboration/state/use-access-events";
 import { useDocumentSynced } from "@/modules/collaboration/state/use-document-synced";
 import { useSnapshotSync } from "@/modules/collaboration/state/use-snapshot-sync";
+import { HeaderSlot } from "@/modules/shell/components/header-slot";
 import { useWorkspaceChrome } from "@/modules/shell/state/workspace-chrome";
-import { EditorTopBar, type EditorStatus } from "./editor-top-bar";
+import { useActiveHeading } from "@/modules/editor/state/use-active-heading";
+import { ArticleTitleControl, EditorHeaderActions, type EditorStatus } from "./editor-header";
 import { EditorRail } from "./editor-rail";
 import { ShareDialog } from "@/modules/sharing/components/share-dialog";
 import type { ArticleAccess } from "@/modules/sharing/types";
@@ -72,42 +84,46 @@ function ArticleUnavailable({
     router.replace(`/login?next=${encodeURIComponent(`/articles/${articleId}`)}`);
     router.refresh();
   }
-  return (
-    <div className="mx-auto flex w-full max-w-md flex-1 flex-col items-center justify-center px-6 py-16 text-center">
-      <span
-        aria-hidden="true"
-        className="bg-graphite text-fog grid size-12 place-items-center rounded-xl"
-      >
-        <FileLockIcon className="size-5" strokeWidth={1.7} />
-      </span>
-      <h1 className="text-heading text-paper mt-5 font-medium text-balance">
-        {missing ? "You don’t have access to this article" : "This article couldn’t load"}
-      </h1>
-      <p role="alert" className="text-body-sm text-fog mt-3 text-pretty">
-        {missing ? (
-          <>
-            It may have been deleted, or it was shared with a different email. You’re signed in as{" "}
-            <span className="text-bone break-all">{account.email}</span>.
-          </>
-        ) : (
-          error.message
-        )}
-      </p>
-      <div className="mt-7 flex flex-wrap justify-center gap-3">
-        {missing ? (
+  return missing ? (
+    <StatusScreen
+      icon={FileLock2Icon}
+      title="You don’t have access to this article"
+      description="It may have been deleted, or it was shared with a different email address."
+      announce="alert"
+      actions={
+        <>
+          <Button variant="primary" nativeButton={false} render={<Link href="/articles" />}>
+            Back to articles
+          </Button>
           <Button variant="outline" disabled={switching} onClick={() => void switchAccount()}>
             {switching ? "Signing out…" : "Switch account"}
           </Button>
-        ) : (
-          <Button variant="outline" onClick={() => void retry()}>
+        </>
+      }
+      footnote={
+        <>
+          Signed in as <span className="text-fog break-all">{account.email}</span>
+        </>
+      }
+    />
+  ) : (
+    <StatusScreen
+      icon={CloudAlertIcon}
+      tone="danger"
+      title="This article couldn’t load"
+      description={error.message}
+      announce="alert"
+      actions={
+        <>
+          <Button variant="primary" onClick={() => void retry()}>
             Try again
           </Button>
-        )}
-        <Button variant="subtle" nativeButton={false} render={<Link href="/articles" />}>
-          Back to articles
-        </Button>
-      </div>
-    </div>
+          <Button variant="outline" nativeButton={false} render={<Link href="/articles" />}>
+            Back to articles
+          </Button>
+        </>
+      }
+    />
   );
 }
 
@@ -159,19 +175,53 @@ function AccessWorkspace({ article }: { article: ArticleDetail }) {
 
 function AccessEnded({ message }: { message: string }) {
   return (
-    <div className="mx-auto w-full max-w-190 px-6 py-16">
-      <h1 className="text-heading-xl text-paper">This article isn’t available</h1>
-      <p role="alert" className="text-body text-fog mt-4">
-        {message}
-      </p>
-      <div className="mt-6 flex flex-wrap gap-3">
-        <Button variant="outline" onClick={() => window.location.reload()}>
-          Check again
-        </Button>
-        <Button variant="subtle" nativeButton={false} render={<Link href="/articles" />}>
-          Back to articles
-        </Button>
-      </div>
+    <StatusScreen
+      icon={ShieldAlertIcon}
+      tone="warning"
+      title="This article isn’t available"
+      description={message}
+      announce="alert"
+      actions={
+        <>
+          <Button variant="primary" nativeButton={false} render={<Link href="/articles" />}>
+            Back to articles
+          </Button>
+          <Button variant="outline" onClick={() => window.location.reload()}>
+            Check again
+          </Button>
+        </>
+      }
+      footnote="If the owner shares it with you again, it will open from your notifications."
+    />
+  );
+}
+
+/** A slim strip above the document for states that need attention but not a new screen. */
+function EditorNotice({
+  icon: Icon,
+  tone,
+  children,
+  action,
+}: {
+  icon: LucideIcon;
+  tone: "warning" | "danger";
+  children: React.ReactNode;
+  action?: React.ReactNode;
+}) {
+  return (
+    <div
+      role={tone === "danger" ? "alert" : "status"}
+      className={cn(
+        "text-caption text-mist border-graphite flex min-h-11 shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b px-4 py-2 sm:px-5",
+        tone === "danger" ? "bg-danger/8" : "bg-warning/8",
+      )}
+    >
+      <Icon
+        aria-hidden="true"
+        className={cn("size-4 shrink-0", tone === "danger" ? "text-danger" : "text-warning")}
+      />
+      <span className="min-w-0 flex-1 text-pretty">{children}</span>
+      {action}
     </div>
   );
 }
@@ -209,6 +259,8 @@ function ArticleWorkspace({ article, access }: { article: ArticleDetail; access:
   );
   const self = React.useMemo(() => accountPerson(account), [account]);
   const { save: saveTitle, isDirty: titleDirty } = title;
+  const [contentProblem, setContentProblem] = React.useState(false);
+  const activeHeading = useActiveHeading(insights.headings, synced);
 
   // Catch the saved copy up with anything a previous session left only in the live document.
   React.useEffect(() => {
@@ -278,22 +330,48 @@ function ArticleWorkspace({ article, access }: { article: ArticleDetail; access:
       [index]?.scrollIntoView({ block: "center", behavior: "instant" });
     if (window.matchMedia("(max-width: 1023px)").matches) setRailOpen(false);
   }
+  const details = [
+    { label: "Owner", value: <span className="truncate">{article.ownerName}</span> },
+    {
+      label: "Your access",
+      value: (
+        <Badge variant={access.role === "Owner" ? "accent" : "neutral"}>
+          {editable ? access.role : `${access.role} · view only`}
+        </Badge>
+      ),
+    },
+    {
+      label: "Created",
+      value: (
+        <time dateTime={article.createdAt} suppressHydrationWarning>
+          {new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(
+            new Date(article.createdAt),
+          )}
+        </time>
+      ),
+    },
+    { label: "Here now", value: <RoomHeadcount self={self} /> },
+  ];
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <EditorTopBar
-        title={title.title}
-        status={status}
-        role={access.role}
-        readOnly={!editable}
-        presence={<RoomAvatars self={self} />}
-        onBack={async () => {
-          if (await leave()) router.push("/articles");
-        }}
-        railOpen={railOpen}
-        onToggleRail={() => setRailOpen((open) => !open)}
-        onShare={access.canManageSharing ? () => setShareOpen(true) : undefined}
-        downloadHref={access.canDownload ? `/api/articles/${article.id}/download` : undefined}
-      />
+      <HeaderSlot name="center">
+        <ArticleTitleControl
+          title={title.title}
+          status={status}
+          role={access.role}
+          readOnly={!editable}
+          onRename={editable ? title.commit : undefined}
+        />
+      </HeaderSlot>
+      <HeaderSlot name="actions">
+        <EditorHeaderActions
+          self={self}
+          insightsOpen={railOpen}
+          onToggleInsights={() => setRailOpen((open) => !open)}
+          onShare={access.canManageSharing ? () => setShareOpen(true) : undefined}
+          downloadHref={access.canDownload ? `/api/articles/${article.id}/download` : undefined}
+        />
+      </HeaderSlot>
       {access.canManageSharing ? (
         <ShareDialog
           articleId={article.id}
@@ -308,43 +386,57 @@ function ArticleWorkspace({ article, access }: { article: ArticleDetail; access:
         />
       ) : null}
       {title.state === "error" ? (
-        <div
-          role="alert"
-          className="bg-danger/8 text-ui text-mist flex flex-wrap items-center gap-3 px-5 py-3"
+        <EditorNotice
+          icon={FileWarningIcon}
+          tone="danger"
+          action={
+            <Button variant="outline" size="sm" onClick={() => void saveTitle()}>
+              Retry title
+            </Button>
+          }
         >
-          <span className="min-w-0 flex-1">
-            The title couldn’t be saved. Your writing is still saving live.
-          </span>
-          <Button variant="outline" size="sm" onClick={() => void saveTitle()}>
-            Retry title
-          </Button>
-        </div>
+          The title couldn’t be saved. Your writing is still saving live.
+        </EditorNotice>
       ) : null}
       {status === "offline" ? (
-        <p role="status" className="bg-obsidian text-ui text-mist px-5 py-3">
+        <EditorNotice icon={CloudOffIcon} tone="warning">
           {editable
             ? "You’re offline. Keep writing; your changes sync when the connection returns."
             : "Reconnecting to the live article…"}
-        </p>
+        </EditorNotice>
+      ) : null}
+      {contentProblem ? (
+        <EditorNotice
+          icon={FileWarningIcon}
+          tone="danger"
+          action={
+            <Button variant="outline" size="sm" onClick={() => window.location.reload()}>
+              Reload
+            </Button>
+          }
+        >
+          This article contains content the editor can’t display, so editing is paused to protect
+          it. The last saved copy is unchanged.
+        </EditorNotice>
       ) : null}
       <div className="relative flex min-h-0 flex-1 flex-col">
         <RichTextEditor
           editable={editable}
-          title={title.title}
-          onTitleChange={title.change}
           onContentChange={(next, local) => {
             setContent(next);
             if (local) schedule();
           }}
+          onContentProblem={() => setContentProblem(true)}
           words={insights.words}
-          createdAt={article.createdAt}
-          ownerName={article.ownerName}
         />
         <EditorRail
           readOnly={!editable}
+          belowToolbar={editable}
           open={railOpen}
           onOpenChange={setRailOpen}
           insights={insights}
+          activeHeading={activeHeading}
+          details={details}
           onHeadingClick={jumpToHeading}
         />
       </div>

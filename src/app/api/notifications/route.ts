@@ -4,3 +4,4 @@ async function handle(request: Request) {
   return handleSharingRequest(request, "notifications");
 }
 export const GET = handle;
+export const PATCH = handle;

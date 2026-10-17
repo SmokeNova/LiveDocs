@@ -2,25 +2,21 @@ import Link from "next/link";
 import { FileQuestionIcon } from "lucide-react";
 
 import { BrandMark } from "@/common-components/brand/brand-mark";
+import { StatusScreen } from "@/common-components/feedback/status-screen";
 import { Button } from "@/common-components/ui/button";
-import { EmptyState } from "@/common-components/feedback/empty-state";
 
 export default function NotFound() {
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-8 px-6 py-24">
+    <main className="flex min-h-dvh flex-1 flex-col items-center justify-center px-6 py-16">
       <BrandMark withWordmark />
-      <EmptyState
+      <StatusScreen
         icon={FileQuestionIcon}
-        title="This article isn't here"
+        title="This article isn’t here"
         description="It may have been deleted, or your access to it was revoked."
-        action={
-          <Button
-            variant="primary"
-            size="lg"
-            nativeButton={false}
-            render={<Link href="/articles" />}
-          >
-            Back to Articles
+        className="flex-none"
+        actions={
+          <Button variant="primary" nativeButton={false} render={<Link href="/articles" />}>
+            Back to articles
           </Button>
         }
       />
