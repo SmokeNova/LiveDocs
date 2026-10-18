@@ -12,10 +12,12 @@ type Placeholder = {
   pos: number;
   /** A Yjs relative position: survives remote edits, which replace the whole document. */
   anchor: unknown;
+  /** Set when the preview moved past a landed image; it re-anchors once Yjs knows that image. */
+  reanchor?: boolean;
   element: HTMLElement;
 };
 type PluginState = { placeholders: Placeholder[]; decorations: DecorationSet };
-type Meta = { add: Omit<Placeholder, "anchor"> } | { remove: string };
+type Meta = { add: Omit<Placeholder, "anchor" | "reanchor"> } | { remove: string };
 
 const key = new PluginKey<PluginState>("uploadPlaceholder");
 
@@ -58,10 +60,27 @@ function positionAfter(placeholder: Placeholder, tr: Transaction, state: EditorS
     } catch {
       pos = null;
     }
-  // Content inserted exactly here goes before the preview, so a batch's images land in the order
-  // they were picked: each one is inserted at its own preview, ahead of the ones still uploading.
-  pos ??= tr.mapping.map(placeholder.pos, 1);
+  // Text typed exactly here goes after the preview, so the image lands where it was inserted.
+  pos ??= tr.mapping.map(placeholder.pos, -1);
   return Math.max(0, Math.min(pos, tr.doc.content.size));
+}
+
+/**
+ * Just after the image this transaction inserted. A block image dropped at the end of a paragraph
+ * is placed after the paragraph, not at the drop position, so it's found in the inserted range
+ * rather than assumed to sit where it was aimed.
+ */
+function afterInsertedImage(tr: Transaction) {
+  let end: number | null = null;
+  tr.mapping.maps.forEach((map, index) =>
+    map.forEach((_from, _to, newFrom, newTo) => {
+      const rest = tr.mapping.slice(index + 1);
+      tr.doc.nodesBetween(rest.map(newFrom, -1), rest.map(newTo), (node, pos) => {
+        if (node.type.name === "image") end = pos + node.nodeSize;
+      });
+    }),
+  );
+  return end;
 }
 
 const decorate = (state: { doc: EditorState["doc"] }, placeholders: Placeholder[]) =>
@@ -90,12 +109,26 @@ export function uploadPlaceholderPlugin() {
       apply(tr, value, oldState) {
         const meta = tr.getMeta(key) as Meta | undefined;
         if (!meta && !tr.docChanged) return value;
+        // Yjs now knows any image that landed in the last transaction, so anchors can include it.
+        const current = value.placeholders.map((placeholder) =>
+          placeholder.reanchor
+            ? { ...placeholder, anchor: anchorAt(oldState, placeholder.pos), reanchor: false }
+            : placeholder,
+        );
+        // When an image lands, the previews waiting at the same spot (the rest of its batch) move
+        // to just after it, so a batch lands in the order it was picked.
+        const landed =
+          meta && "remove" in meta && tr.docChanged
+            ? current.find((placeholder) => placeholder.id === meta.remove)
+            : undefined;
+        const after = landed ? afterInsertedImage(tr) : null;
         let placeholders = tr.docChanged
-          ? value.placeholders.map((placeholder) => ({
-              ...placeholder,
-              pos: positionAfter(placeholder, tr, oldState),
-            }))
-          : value.placeholders;
+          ? current.map((placeholder) =>
+              landed && after !== null && placeholder.pos === landed.pos
+                ? { ...placeholder, pos: after, reanchor: true }
+                : { ...placeholder, pos: positionAfter(placeholder, tr, oldState) },
+            )
+          : current;
         if (meta && "add" in meta)
           placeholders = [
             ...placeholders,

@@ -39,3 +39,21 @@ export const dismissToast = (current: Toast[], id: number) =>
 
 export const removeToast = (current: Toast[], id: number) =>
   current.filter((toast) => toast.id !== id);
+
+/**
+ * What screen readers hear: errors interrupt, everything else waits its turn. The visible stack
+ * isn't a live region itself, so each toast is read once, by exactly one of these.
+ */
+export function toastAnnouncements(toasts: Toast[]) {
+  const spoken = toasts
+    .filter((toast) => !toast.leaving)
+    .map((toast) => ({
+      id: toast.id,
+      urgent: toast.tone === "danger",
+      text: toast.description ? `${toast.title}. ${toast.description}` : toast.title,
+    }));
+  return {
+    polite: spoken.filter((item) => !item.urgent),
+    assertive: spoken.filter((item) => item.urgent),
+  };
+}

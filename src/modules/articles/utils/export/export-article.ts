@@ -25,14 +25,20 @@ export function exportArticle(source: ExportSource, format: ExportFormat) {
       .normalize("NFKD")
       .replace(/[^a-zA-Z0-9 _-]/g, "")
       .trim()
-      .slice(0, 80) || "article";
+      .slice(0, 80)
+      .trim() || "article";
   // Titles in any script keep their name; `filename` stays the ASCII fallback for old clients.
+  // Cut by characters, not UTF-16 units: half an emoji would make `encodeURIComponent` throw.
   const unicodeName =
-    source.title
-      .normalize("NFC")
-      .replace(/[\u0000-\u001f\u007f/\\:*?"<>|]/g, "")
-      .trim()
-      .slice(0, 80) || name;
+    Array.from(
+      source.title
+        .normalize("NFC")
+        .replace(/[\u0000-\u001f\u007f/\\:*?"<>|]/g, "")
+        .trim(),
+    )
+      .slice(0, 80)
+      .join("")
+      .trim() || name;
   const filename = `${name}.${extension}`;
   const unicodeFilename = `${unicodeName}.${extension}`;
   return {

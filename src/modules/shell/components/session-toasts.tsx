@@ -4,13 +4,8 @@ import * as React from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 
-import { ArticleRequestError } from "@/modules/articles/data/articles-client";
-
 import { useWorkspaceChrome } from "../state/workspace-chrome";
-
-/** True when a request failed because the session ended; `SessionToasts` reports those. */
-export const sessionEnded = (error: unknown) =>
-  error instanceof ArticleRequestError && error.status === 401;
+import { sessionEnded } from "../utils/session-ended";
 
 /**
  * Any change that fails because the session ended says so once, with a way back in. The sign-in

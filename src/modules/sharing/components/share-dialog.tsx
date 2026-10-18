@@ -30,7 +30,7 @@ import {
 import { Skeleton } from "@/common-components/ui/skeleton";
 import { articleRequest, ArticleRequestError } from "@/modules/articles/data/articles-client";
 import type { ShareRole, SharingState } from "@/modules/sharing/types";
-import { sessionEnded } from "@/modules/shell/components/session-toasts";
+import { sessionEnded } from "@/modules/shell/utils/session-ended";
 import { useWorkspaceChrome } from "@/modules/shell/state/workspace-chrome";
 import type { ToastOptions } from "@/modules/shell/types";
 import { cn } from "@/lib/utils";

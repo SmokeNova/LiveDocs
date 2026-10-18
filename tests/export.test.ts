@@ -124,6 +124,15 @@ describe("article exports", () => {
     expect(tricky.contentDisposition).toContain("filename*=UTF-8''it%27s%20%28draft%29.txt");
   });
 
+  it("never cuts a character in half when shortening a long title", () => {
+    // 79 letters put the emoji's two UTF-16 halves either side of the 80-character cut.
+    const file = exportArticle({ ...source, title: `${"a".repeat(79)}🎉 launch` }, "txt");
+    expect(file.unicodeFilename).toBe(`${"a".repeat(79)}🎉.txt`);
+    // The ASCII fallback drops the emoji; the cut lands on a space, which isn't kept.
+    expect(file.filename).toBe(`${"a".repeat(79)}.txt`);
+    expect(file.contentDisposition).toContain(`filename*=UTF-8''${"a".repeat(79)}%F0%9F%8E%89.txt`);
+  });
+
   it("falls back to a safe filename", () => {
     expect(exportArticle({ ...source, title: "///" }, "md").filename).toBe("article.md");
   });

@@ -34,13 +34,16 @@ skipped. Everything else (URL images, downloads, collaboration) keeps working.
   `c_limit,w_2560,h_2560` resize, so stored originals stay small. Signatures expire after an hour.
 - **Limits:** 100 images per article (removed images stop counting) and 200 uploads per person a
   day, plus the shared 60 requests a minute. Cloudinary Free rejects files over 10 MB.
-- **Several files at once** upload in parallel but land in the order they were picked; a batch
-  reports its failures in one toast. Leaving the article cancels uploads still in flight.
+- **Several files at once** upload in parallel but land in the order they were picked, including
+  at the end of a paragraph, where the image is placed after it. Wrong types and sizes show one
+  toast straight away; upload failures show one more when the batch finishes. Text typed while
+  an image uploads goes after its preview, so the image lands where it was inserted. Leaving the
+  article cancels uploads still in flight.
 - **Images pasted or dropped from another article** are copied into this article's folder: the
   extension asks for a normal ticket and passes Cloudinary the original's URL to fetch, then swaps
   the `src` on the shared Yjs elements (an untracked origin, so undoing the paste still removes the
   copy). Without the copy, deleting the other article would break the image here. If copying fails,
-  a toast says the image still points at the other article.
+  a toast says the image still points at the other article (one toast however many images failed).
 
 ## Cleanup
 

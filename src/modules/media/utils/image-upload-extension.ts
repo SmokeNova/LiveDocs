@@ -16,6 +16,11 @@ import {
   imageFileError,
 } from "@/modules/media/utils/image-paths";
 import {
+  uploadFailureToast,
+  type UploadError,
+  type UploadFailure,
+} from "@/modules/media/utils/upload-failures";
+import {
   addUploadPlaceholder,
   removeUploadPlaceholder,
   uploadPlaceholderPlugin,
@@ -25,7 +30,7 @@ import {
 type Options = {
   articleId: string;
   /** Shown as a toast; the previews are already gone when this runs. */
-  onError: (title: string, description: string) => void;
+  onError: (error: UploadError) => void;
 };
 
 type ImageUploadStorage = {
@@ -109,36 +114,33 @@ async function upload(
   return src;
 }
 
-/** One toast per batch: the reason when there's one, a count when several failed. */
-function reportFailures(options: Options, failures: { name: string; message: string }[]) {
-  if (!failures.length) return;
-  const reasons = [...new Set(failures.map((failure) => failure.message))];
-  if (failures.length === 1)
-    return options.onError("Couldn’t upload an image", `${failures[0].name}: ${reasons[0]}`);
-  options.onError(
-    `Couldn’t upload ${failures.length} images`,
-    reasons.length === 1 ? reasons[0] : "Check each file’s type and size, then try again.",
-  );
+function report(options: Options, error: UploadError | null) {
+  if (error) options.onError(error);
 }
 
 function uploadImages(editor: Editor, options: Options, files: File[], pos?: number) {
   const at = pos ?? editor.state.selection.from;
   const { signal } = editor.storage.imageUpload.controller;
   if (files.length > MAX_FILES_AT_ONCE)
-    options.onError(
-      `Only ${MAX_FILES_AT_ONCE} images at a time`,
-      `The first ${MAX_FILES_AT_ONCE} are uploading.`,
-    );
-  const failures: { name: string; message: string }[] = [];
+    options.onError({
+      title: `Only ${MAX_FILES_AT_ONCE} images at a time`,
+      description: `The first ${MAX_FILES_AT_ONCE} are uploading.`,
+      key: "upload-limit",
+    });
+  const picked = files.slice(0, MAX_FILES_AT_ONCE);
+  // Wrong types and sizes are known before any request, so they're reported straight away.
+  const rejected: UploadFailure[] = [];
+  const accepted = picked.filter((file) => {
+    const problem = imageFileError(file);
+    if (problem) rejected.push({ name: file.name, message: problem });
+    return !problem;
+  });
+  report(options, uploadFailureToast(rejected, "upload-rejected"));
+  const failures: UploadFailure[] = [];
   // Every file uploads at once, but each waits for the one before it to land, so the images
   // appear in the order they were picked rather than the order they finish.
   let landed = Promise.resolve();
-  for (const file of files.slice(0, MAX_FILES_AT_ONCE)) {
-    const problem = imageFileError(file);
-    if (problem) {
-      failures.push({ name: file.name, message: problem });
-      continue;
-    }
+  for (const file of accepted) {
     const id = crypto.randomUUID();
     const preview = URL.createObjectURL(file);
     const element = previewElement(preview, file.name);
@@ -174,7 +176,7 @@ function uploadImages(editor: Editor, options: Options, files: File[], pos?: num
     });
   }
   void landed.then(() => {
-    if (!editor.isDestroyed) reportFailures(options, failures);
+    if (!editor.isDestroyed) report(options, uploadFailureToast(failures, "upload-failed"));
   });
 }
 
@@ -204,10 +206,13 @@ async function copyIntoArticle(editor: Editor, options: Options, src: string, so
     }, COPY_ORIGIN);
   } catch (error) {
     if (!cancelled(error) && !editor.isDestroyed)
-      options.onError(
-        "Couldn’t copy an image into this article",
-        "It still shows from the article it came from, and will disappear if that one is deleted.",
-      );
+      // One paste can carry several images; their failures share a toast instead of stacking.
+      options.onError({
+        title: "Couldn’t copy an image into this article",
+        description:
+          "It still shows from the article it came from, and will disappear if that one is deleted.",
+        key: "image-copy",
+      });
   } finally {
     copying.delete(src);
   }

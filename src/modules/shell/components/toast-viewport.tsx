@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 
 import { useWorkspaceChrome } from "../state/workspace-chrome";
 import type { Toast, ToastTone } from "../types";
+import { toastAnnouncements } from "../utils/toast-queue";
 
 const SURFACE: Record<ToastTone, string> = {
   // Success is the product's own signal: a yellow seal, its light and a yellow countdown.
@@ -69,7 +70,6 @@ function ToastCard({
   const { id, tone, title, description, action, duration, leaving } = toast;
   return (
     <li
-      role={tone === "danger" ? "alert" : undefined}
       onAnimationEnd={(event) => {
         // The seal, check and countdown animate inside; only the card's own exit removes it.
         if (event.target === event.currentTarget && leaving) onRemove(id);
@@ -156,13 +156,25 @@ function ToastCard({
  */
 function ToastViewport() {
   const { toasts, dismiss, removeToast } = useWorkspaceChrome();
+  const { polite, assertive } = toastAnnouncements(toasts);
 
   return (
     <section
       aria-label="Notifications"
       className="pointer-events-none fixed inset-x-4 bottom-4 z-60 sm:inset-x-auto sm:right-6 sm:bottom-6 sm:w-(--toast-width)"
     >
-      <ol aria-live="polite" className="group/toasts flex flex-col gap-2">
+      {/* Always mounted, so a toast added to either is announced; errors interrupt. */}
+      <div role="status" className="sr-only">
+        {polite.map((item) => (
+          <p key={item.id}>{item.text}</p>
+        ))}
+      </div>
+      <div role="alert" className="sr-only">
+        {assertive.map((item) => (
+          <p key={item.id}>{item.text}</p>
+        ))}
+      </div>
+      <ol className="group/toasts flex flex-col gap-2">
         {toasts.map((toast) => (
           <ToastCard key={toast.id} toast={toast} onDismiss={dismiss} onRemove={removeToast} />
         ))}

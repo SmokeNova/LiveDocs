@@ -6,6 +6,7 @@ import {
   MAX_TOASTS,
   removeToast,
   TOAST_DURATION,
+  toastAnnouncements,
 } from "@/modules/shell/utils/toast-queue";
 import type { Toast } from "@/modules/shell/types";
 
@@ -59,5 +60,21 @@ describe("toast queue", () => {
     const stack = dismissToast([toast(1), toast(2)], 1);
     expect(stack.map((item) => Boolean(item.leaving))).toEqual([true, false]);
     expect(removeToast(stack, 1).map((item) => item.id)).toEqual([2]);
+  });
+
+  it("announces each toast once: errors assertively, the rest politely, leaving ones not at all", () => {
+    const stack = [
+      toast(1, { title: "Article deleted", description: "“Draft” is gone." }),
+      toast(2, { title: "Download failed", description: "Try again.", tone: "danger" }),
+      toast(3, { title: "Your access changed", tone: "info" }),
+      toast(4, { title: "Old", leaving: true }),
+    ];
+    expect(toastAnnouncements(stack)).toEqual({
+      polite: [
+        { id: 1, urgent: false, text: "Article deleted. “Draft” is gone." },
+        { id: 3, urgent: false, text: "Your access changed" },
+      ],
+      assertive: [{ id: 2, urgent: true, text: "Download failed. Try again." }],
+    });
   });
 });

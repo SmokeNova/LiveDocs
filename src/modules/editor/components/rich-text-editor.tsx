@@ -64,7 +64,7 @@ export function RichTextEditor({
           ? [
               ImageUpload.configure({
                 articleId,
-                onError: (title, description) => notify({ title, description, tone: "danger" }),
+                onError: (error) => notify({ ...error, tone: "danger" }),
               }),
             ]
           : []),

@@ -440,7 +440,9 @@ Checked against the Vercel Web Interface Guidelines.
 - Focus is never removed. The global `:focus-visible` ring is yellow at 65% with an inner void ring
   so it reads on any surface.
 - Toggles expose state with `aria-pressed`; tabs and menus come from Base UI with correct roles.
-- Async regions (`toasts`, the inbox) are `aria-live="polite"`; error toasts are `role="alert"`.
+- Async regions (the inbox) are `aria-live="polite"`. Toasts are read from two always-present
+  screen-reader regions: `role="status"` for success and info, `role="alert"` for errors. The
+  visible stack isn't live itself, so nothing is read twice.
 - Inputs carry `autocomplete`, a correct `type`, and `spellCheck={false}` on emails and search.
 - Colour never carries meaning alone: presence has a name flag, semantic states have an icon and a
   label, roles are spelled out.
@@ -488,7 +490,7 @@ land.
 ## Scripts
 
 `pnpm test` runs Vitest unit tests and migration-backed PostgreSQL integration tests with PGlite.
-The current suite has 133 tests across fourteen files, including image uploads, export formats, the toast queue, auth/OTP/recovery, session boundaries,
+The current suite has 143 tests across sixteen files, including image uploads and their placeholders, export formats, the toast queue, auth/OTP/recovery, session boundaries,
 safe auth logging, mail budgets, article CRUD/isolation, sharing/claim/invitation email/download contracts,
 save queues, validation and UI class merging. Automated auth
 tests use a recording sender and do not send real emails or require a Resend key. Browser checks

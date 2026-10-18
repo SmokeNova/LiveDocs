@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 
 import type { CommandItemKind } from "../types";
 import { useWorkspaceChrome } from "../state/workspace-chrome";
-import { sessionEnded } from "./session-toasts";
+import { sessionEnded } from "../utils/session-ended";
 
 type CommandRow = {
   id: string;
