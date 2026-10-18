@@ -1,0 +1,38 @@
+diff --git a/dist/y-prosemirror.cjs b/dist/y-prosemirror.cjs
+index de4d1e6609bba2ffbc2a57048023cdf5bad44b18..e791095c9e96ba2c3e3b4497b06772d959550e86 100644
+--- a/dist/y-prosemirror.cjs
++++ b/dist/y-prosemirror.cjs
+@@ -331,7 +331,13 @@ const restoreRelativeSelection = (tr, relSel, binding) => {
+         relSel.anchor,
+         binding.mapping
+       );
+-      tr.setSelection(prosemirrorState.NodeSelection.create(tr.doc, anchor));
++      // LiveDocs patch: undoing the insertion of a selected node (an image pasted at the end of
++      // the document) leaves no node here; keep a cursor instead of throwing mid-sync.
++      if (anchor !== null && tr.doc.nodeAt(anchor) !== null) {
++        tr.setSelection(prosemirrorState.NodeSelection.create(tr.doc, anchor));
++      } else if (anchor !== null) {
++        tr.setSelection(prosemirrorState.TextSelection.near(tr.doc.resolve(Math.min(anchor, tr.doc.content.size))));
++      }
+     } else {
+       const anchor = relativePositionToAbsolutePosition(
+         binding.doc,
+diff --git a/src/plugins/sync-plugin.js b/src/plugins/sync-plugin.js
+index dccfb76918c8c70fe5a5b12372cdabcc9d8c58dd..f4ebf435011a54afdd966228418ac87ff8ff1df9 100644
+--- a/src/plugins/sync-plugin.js
++++ b/src/plugins/sync-plugin.js
+@@ -257,7 +257,13 @@ const restoreRelativeSelection = (tr, relSel, binding) => {
+         relSel.anchor,
+         binding.mapping
+       )
+-      tr.setSelection(NodeSelection.create(tr.doc, anchor))
++      // LiveDocs patch: undoing the insertion of a selected node (an image pasted at the end of
++      // the document) leaves no node here; keep a cursor instead of throwing mid-sync.
++      if (anchor !== null && tr.doc.nodeAt(anchor) !== null) {
++        tr.setSelection(NodeSelection.create(tr.doc, anchor))
++      } else if (anchor !== null) {
++        tr.setSelection(TextSelection.near(tr.doc.resolve(Math.min(anchor, tr.doc.content.size))))
++      }
+     } else {
+       const anchor = relativePositionToAbsolutePosition(
+         binding.doc,

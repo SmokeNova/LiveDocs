@@ -6,3 +6,5 @@ minimumReleaseAgeExclude:
   - "@vercel/cli-config@0.3.1"
   - "@vercel/functions@3.9.11"
   - "@vercel/oidc@4.0.0"
+patchedDependencies:
+  y-prosemirror@1.3.7: patches/y-prosemirror@1.3.7.patch
