@@ -17,6 +17,7 @@ A collaborative article editor in development, with private and shared writing, 
 - **Images and downloads:** [Media setup](docs/MEDIA_SETUP.md).
 - **Database and Vercel setup:** [Authentication setup](docs/AUTH_SETUP.md)
 - **Account emails and recovery:** [Email setup](docs/EMAIL_SETUP.md).
+- **Maintenance mode:** [Maintenance setup](docs/MAINTENANCE_SETUP.md).
 
 ---
 
@@ -73,6 +74,8 @@ and authenticated pages do.
 | Account data      | Real name/email in the account menu; persisted name, spellcheck and editor width preferences                                   |
 | Database          | Neon-compatible Postgres pool, Drizzle schema/migrations, validation and connection check scripts                              |
 | Errors            | Shared `StatusScreen` for not-found, error, no-access, access-ended and unavailable public links                               |
+| Landing page      | `/` for signed-out visitors: one article's life on a sticky, code-drawn editor sheet; signed-in visitors go to `/articles`     |
+| Maintenance mode  | A Redis flag redirects every page to `/maintenance`, refuses APIs with 503 and moves open tabs over within about 30 seconds    |
 
 ### Deliberately not built yet
 
@@ -129,7 +132,8 @@ src/
 │  ├─ layout.tsx                   # fonts, metadata, <html>/<body>
 │  ├─ globals.css                  # the entire design-token system
 │  ├─ not-found.tsx
-│  ├─ page.tsx                     # redirects to /articles
+│  ├─ page.tsx                     # landing page (signed-in visitors are sent to /articles)
+│  ├─ maintenance/page.tsx         # shown everywhere while maintenance mode is on
 │  └─ (workspace)/                 # signed-in screens: one chrome, header and query cache
 │     ├─ layout.tsx                # WorkspaceChrome, skip link and app header, mounted once
 │     ├─ (app)/                    # centred pages that scroll with the window
@@ -151,6 +155,8 @@ src/
 │  ├─ articles/                    # CRUD service/repository, APIs, list and query provider
 │  ├─ editor/                      # document schema, save queue, toolbar and insights
 │  ├─ settings/                    # profile, preferences, danger zone
+│  ├─ landing/                     # the signed-out landing page and its illustrated sheet
+│  ├─ maintenance/                 # maintenance flag, routing decisions, watcher and screen
 │  └─ collaboration/               # presence: avatars, rings, carets, live badges
 │
 └─ lib/                            # framework-agnostic helpers (cn, Intl formatting)
@@ -167,7 +173,9 @@ tests. They contain no secrets and are imported into runtime code only through s
 Never import database/password/configuration factories into client components. The client auth
 SDK is `src/lib/auth-client.ts`.
 
-`src/proxy.ts` checks only cookie presence for early redirects. Every protected page and account
+`src/proxy.ts` runs on every page and API request. It applies maintenance mode first (see the
+maintenance setup), then makes early redirects from cookie presence alone: `/` to `/articles` for
+people with a session, and protected pages to `/login` for people without. Every protected page and account
 mutation also validates the database session. A cookie-presence check never authorizes data access.
 Better Auth owns identity/session tables; preferences live in `user_profile`. Article metadata
 and JSON document rows are separate and commit atomically. The central sharing resolver authorizes
@@ -504,7 +512,7 @@ locally if `tsc` complains about those names.
 ## Scripts
 
 `pnpm test` runs Vitest unit tests and migration-backed PostgreSQL integration tests with PGlite.
-The current suite has 157 tests across seventeen files, including account deletion, image uploads and their placeholders, export formats, the toast queue, auth/OTP/recovery, session boundaries,
+The current suite has 165 tests across eighteen files, including maintenance mode, account deletion, image uploads and their placeholders, export formats, the toast queue, auth/OTP/recovery, session boundaries,
 safe auth logging, mail budgets, article CRUD/isolation, sharing/claim/invitation email/download contracts,
 save queues, validation and UI class merging. Automated auth
 tests use a recording sender and do not send real emails or require a Resend key. Browser checks

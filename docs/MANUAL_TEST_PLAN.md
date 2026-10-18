@@ -507,6 +507,41 @@ the editor, so they should carry over when you move between them.
       variable. → The check fails at Type check, and Lint and Test still run and report.
 - [ ] **CI-03 New pushes.** Push twice quickly to the same PR. → The older run is cancelled.
 
+## 24. Landing page (`/`)
+
+- [ ] **LAND-01 Signed out.** Open `/` in a private window. → The landing page: "Write together, on
+      the same page.", Create account (yellow) and Log in, and an editor sheet where two named
+      cursors work in the same paragraph while Sam's text types out.
+- [ ] **LAND-02 Signed in.** Open `/` while signed in. → You go straight to `/articles`.
+- [ ] **LAND-03 Story (desktop, 1280 px and up).** Scroll slowly. → The sheet sticks beside the
+      steps and changes at each one: draft (your text types out), invite (share panel), together
+      (both cursors), link (public link bar), download (menu). It only ever gains things: Sam's
+      avatar and text and the link bar stay once they've appeared. The current step's number turns
+      yellow and the others dim.
+- [ ] **LAND-04 Step links.** Click a step in the hero's 01–05 list. → The page scrolls to it.
+- [ ] **LAND-05 Phone (375 px).** → No sideways scroll; the hero sheet sits under the buttons and
+      every step except 03 has its own small sheet; the share panel and download menu fit.
+- [ ] **LAND-06 Reduced motion.** Turn on "reduce motion" in the OS and reload. → No typing, no
+      fades; every sheet shows its finished text.
+- [ ] **LAND-07 Actions.** Each Create account goes to `/signup`, each Log in to `/login`.
+
+## 25. Maintenance mode
+
+Needs `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` (see `docs/MAINTENANCE_SETUP.md`).
+
+- [ ] **MNT-01 Off.** With the key unset or `false`, `GET /api/maintenance` → `{"maintenance":false}`
+      and the app works normally; `/maintenance` redirects to `/`.
+- [ ] **MNT-02 On, pages.** `SET livedocs:maintenance true`, wait 10 s, open `/`, `/articles`,
+      `/login` and a `/view/<id>` link. → Each lands on "We'll be right back".
+- [ ] **MNT-03 On, APIs.** `curl -i /api/articles` and a sign-in POST. → `503` with
+      `Retry-After: 60` and the maintenance message. `/api/health` still returns `{"status":"ok"}`.
+- [ ] **MNT-04 Open tab, going down.** Leave an article and the list open, then turn it on. → Within
+      about 30 s each tab moves to the maintenance page by itself.
+- [ ] **MNT-05 Open tab, coming back.** On the maintenance page, set the key to `false`. → Within
+      about 30 s the tab returns to the app by itself.
+- [ ] **MNT-06 Noom unaffected.** Toggling `livedocs:maintenance` doesn't change Noom, and
+      `noom:maintenance` doesn't change LiveDocs.
+
 ---
 
 ## Recording results
