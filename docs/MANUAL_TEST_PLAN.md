@@ -1,0 +1,481 @@
+# LiveDocs — Manual test plan
+
+A full manual pass over the app, written for a person clicking through it. Each case has an ID,
+the steps, and what should happen. Tick the box when it passes; note the ID when it doesn't.
+
+Run it once locally (`pnpm dev`) and again on the Vercel preview or production URL before
+launch. Section 22 is the short smoke test to repeat after every deploy.
+
+---
+
+## 0. Setup
+
+**Accounts.** You need three email inboxes you can read (real or disposable):
+
+| Name  | Used as                                                    |
+| ----- | ---------------------------------------------------------- |
+| **A** | Owner of the test articles                                 |
+| **B** | Existing, verified account who gets shared access          |
+| **C** | No account yet; invited first, signs up through the invite |
+
+**Browsers.** Two separate browser profiles (or one normal and one private window) so A and B can
+be signed in at the same time. A phone, or devtools device mode at 375 px, for the mobile checks.
+
+**Widths to check where a case says "responsive":** 1440 px (desktop), 1024 px, 768 px (tablet),
+375 px (phone), 320 px (narrow phone).
+
+**Before you start:** the environment has `DATABASE_URL`, `BETTER_AUTH_SECRET`,
+`BETTER_AUTH_URL`, `RESEND_API_KEY`, `AUTH_EMAIL_FROM`, `LIVEBLOCKS_SECRET_KEY` and
+`CLOUDINARY_URL` set, and `pnpm db:check` passes.
+
+**Test images:** a small PNG, a JPEG, a WebP, a GIF, one image over 10 MB, and a non-image file
+renamed to `.png` (or a `.bmp`).
+
+---
+
+## 1. Sign up and email verification
+
+- [ ] **AUTH-01 Sign up.** Go to `/signup`, enter a name, account C's email and a 12+ character
+      password, submit. → Button shows "Creating your account…", then you land on
+      `/verify-email`. A "Verify your LiveDocs email" message with a 6-digit code arrives from
+      `no-reply@livedocs.maazimran.dev`.
+- [ ] **AUTH-02 Enter the code.** Type the 6 digits. → It submits by itself on the 6th digit,
+      signs you in and opens `/articles` (or the page you were heading to).
+- [ ] **AUTH-03 Wrong code.** Enter a wrong code. → Inline error; the field stays usable.
+- [ ] **AUTH-04 Too many wrong codes.** Enter 5 wrong codes. → The code stops working; you're
+      told to request a new one.
+- [ ] **AUTH-05 Resend code.** Click resend. → A new code arrives and the old one no longer works.
+      Clicking resend again within 60 s is blocked with a wait message.
+- [ ] **AUTH-06 Expired code.** Wait more than 5 minutes, then enter the code. → Rejected as
+      expired; resend works.
+- [ ] **AUTH-07 Password rules.** Try an 11-character password, and one over 128 characters. →
+      Inline error next to the field; nothing is submitted.
+- [ ] **AUTH-08 Email validation.** Try `abc`, `abc@`, a 255+ character email, and an email with
+      spaces around it. → Inline error for invalid ones; surrounding spaces are trimmed.
+- [ ] **AUTH-09 Existing email.** Sign up with A's email. → Clear message that the account exists
+      (or a redirect to log in); no second account.
+- [ ] **AUTH-10 Leaving verification.** Close the tab after signing up, then open `/verify-email`
+      directly. → Redirects to login (verification is only reachable right after signup or after
+      a correct password on an unverified account).
+- [ ] **AUTH-11 Unverified login.** Sign up with a new email, don't verify, then log in with the
+      right password. → A fresh code is sent and you're taken to verification, not into the app.
+- [ ] **AUTH-12 Password visibility.** Toggle "Show password". → Text shows and hides; the
+      button's label changes.
+
+## 2. Log in, log out, sessions
+
+- [ ] **AUTH-20 Log in.** At `/login` with A's details. → Lands on `/articles`; your name and
+      initials show in the account menu.
+- [ ] **AUTH-21 Wrong password.** → Inline error; no hint whether the email exists.
+- [ ] **AUTH-22 Login rate limit.** Fail 6 times within a minute. → Further attempts are refused
+      with a "too many attempts" message; it works again after a minute.
+- [ ] **AUTH-23 Return path.** Signed out, open `/articles/<some id>` or `/settings`. → Redirects
+      to `/login?next=…`; after logging in you land back on that page.
+- [ ] **AUTH-24 Unsafe return path.** Open `/login?next=https://example.com`. → After login you
+      stay inside LiveDocs (`/articles`), never sent to another site.
+- [ ] **AUTH-25 Already signed in.** While signed in, open `/login` and `/signup`. → Redirected
+      into the app.
+- [ ] **AUTH-26 Log out.** Account menu → Sign out. → Back on `/login`. The browser Back button
+      doesn't show private pages (they redirect to login).
+- [ ] **AUTH-27 Session survives reload.** Reload, close and reopen the browser. → Still signed in.
+- [ ] **AUTH-28 Session ended elsewhere.** Sign out in one tab, then in the other tab change a
+      share role or create an article from the palette. → One "Your session ended" toast with
+      **Sign in**; clicking it opens login and returns to the same page afterwards.
+- [ ] **AUTH-29 Root URL.** Open `/`. → Redirects to `/articles` (or login when signed out).
+
+## 3. Forgot and reset password
+
+- [ ] **AUTH-40 Request reset.** "Forgot password" from login, enter A's email. → Confirmation
+      screen. A reset link arrives.
+- [ ] **AUTH-41 Unknown email.** Request a reset for an email with no account. → Same
+      confirmation (doesn't reveal whether the account exists); no email sent.
+- [ ] **AUTH-42 Reset.** Open the link, set a new password. → Success; log in with the new
+      password works and the old one fails.
+- [ ] **AUTH-43 Other sessions end.** Be signed in as A in browser 2, reset the password in
+      browser 1. → Browser 2 is signed out on its next action or reload.
+- [ ] **AUTH-44 Link used twice.** Open the same reset link again. → "Link already used" state
+      with a way to request a new one.
+- [ ] **AUTH-45 Expired link.** Use a link older than 30 minutes. → Expired state.
+- [ ] **AUTH-46 Older link.** Request two resets, use the first link. → Rejected; only the newest
+      works.
+
+## 4. Articles list
+
+- [ ] **LIST-01 Empty state.** New account C opens `/articles`. → Friendly empty state with a way
+      to create an article.
+- [ ] **LIST-02 Create.** Click "New Article". → A new untitled article opens in the editor and
+      later shows in the list.
+- [ ] **LIST-03 Rows.** Create several articles with different titles and bodies. → Each row
+      shows the title (or "Untitled"), a snippet, access, people and the date column.
+- [ ] **LIST-04 Scopes.** As B (who has shared articles), switch All / Mine / Shared. → Mine shows
+      only owned, Shared only shared with you, All both. The counts match. The URL updates.
+- [ ] **LIST-05 Search.** Search by a word in a title, then by a word only in the body. → Both
+      find the article. A search with no results shows a clear "no results" message.
+      Special characters (`%`, `_`, quotes) search literally.
+- [ ] **LIST-06 Sort.** Sort by title, Created and Updated. Click the title/date headers to
+      reverse. → Order changes correctly; the date column label switches between Created and
+      Updated; the sort menu closes after a pick.
+- [ ] **LIST-07 Pagination.** With more articles than the page size, change pages and page size.
+      → Correct rows; the URL keeps page and size; reloading keeps them.
+- [ ] **LIST-08 URL state.** Copy a URL with search, scope, sort and page set, open it in a new
+      tab. → Same view.
+- [ ] **LIST-09 Delete.** Delete an owned article from its row. → Confirm dialog; after confirming,
+      an "Article deleted" toast names it; the row disappears. Cancel leaves it untouched.
+- [ ] **LIST-10 Delete is owner-only.** As B, look at an article shared with you. → No delete
+      action.
+- [ ] **LIST-11 Article limit.** (Optional, slow) At 100 owned articles, create another. → Clear
+      error (banner or toast); no 101st article.
+- [ ] **LIST-12 Loading.** Throttle the network (devtools "Slow 3G"). → Table headers and controls
+      stay; only data cells shimmer.
+- [ ] **LIST-13 Responsive.** Check at all widths. → Access column appears from 640 px, People
+      from 768 px; phones show access under the title; no horizontal page scroll.
+
+## 5. Global search and command palette
+
+- [ ] **PAL-01 Open.** Press ⌘K / Ctrl+K, and click the search control in the header. → Palette
+      opens with the input focused.
+- [ ] **PAL-02 Search.** Type part of a title. → Skeleton rows while loading, then matching
+      articles. Arrow keys move the selection; Enter opens it.
+- [ ] **PAL-03 Create.** Use the create action in the palette. → Opens a new article.
+- [ ] **PAL-04 Close.** Escape and clicking outside close it; focus returns to where it was.
+- [ ] **PAL-05 Cached query.** Search the same term again. → Results show instantly.
+
+## 6. Editor basics
+
+- [ ] **ED-01 Open.** Open an article. → Spinner "Opening the live document…", then the
+      document. The header shows the title, a status line (Saving… / Saved) and your role.
+- [ ] **ED-02 Type.** Type a few paragraphs. → Status goes to "Saving…" then "Saved". Reload: all
+      text is there.
+- [ ] **ED-03 Formatting.** Try Bold, Italic, Underline, Strikethrough, inline Code, Heading 1/2/3,
+      Quote, Code block, bulleted, numbered and task lists, alignment (left/centre/right),
+      divider and table. → Each applies and survives a reload. The text-style menu shows the
+      current style and its shortcut.
+- [ ] **ED-04 Keyboard shortcuts.** ⌘/Ctrl+B, I, U, Z, Shift+Z. → Work as labelled in the menus.
+- [ ] **ED-05 Undo/redo.** Make edits, undo and redo via toolbar and keyboard. → Only your own
+      edits are undone (not a collaborator's).
+- [ ] **ED-06 Undo after pasting an image at the end.** Paste an image as the last thing in the
+      document, press undo. → The image goes, the text stays, no error, no stray empty lines.
+- [ ] **ED-07 Links.** Select text → link button → enter `https://example.com`. → Link created;
+      the popover can edit and remove it. `javascript:alert(1)` is rejected.
+- [ ] **ED-08 Rename.** Use the title rename popover. → New title shows in the header, the tab and
+      (after going back) the list. An empty title shows "Untitled". A 201+ character title is
+      rejected.
+- [ ] **ED-09 Title failure.** Go offline (devtools), rename. → "Title not saved" with Retry;
+      Retry works once back online.
+- [ ] **ED-10 Word count.** Type and delete. → The toolbar word count updates live.
+- [ ] **ED-11 Editor width.** Change editor width in Settings. → The page is wider or narrower.
+- [ ] **ED-12 Spellcheck.** Turn spellcheck off in Settings. → No red underlines in the editor.
+- [ ] **ED-13 Leaving mid-save.** Type, then immediately click Back to the list. → Nothing is
+      lost; reopening shows the last words.
+- [ ] **ED-14 Large document.** Paste a very long text (about 300 KB). → It's refused or kept
+      within the 256 KiB limit with a clear message; the existing content is not lost.
+- [ ] **ED-15 Paste from the web.** Paste formatted content from a web page or Google Docs. →
+      Headings, lists and links come through sensibly; scripts and styles don't.
+- [ ] **ED-16 Responsive.** At 375 px: header folds Insights, Download, search and "Here now" into
+      the ⋯ menu; the toolbar scrolls or wraps without breaking the page.
+
+## 7. Images
+
+- [ ] **IMG-01 Toolbar upload.** Image button → upload a PNG. → A dimmed preview with a progress
+      bar, then the real image in place. Reload: still there.
+- [ ] **IMG-02 Formats.** Upload JPEG, WebP and GIF. → All work.
+- [ ] **IMG-03 Paste a file.** Copy an image file (or a screenshot) and paste. → Uploads and
+      appears.
+- [ ] **IMG-04 Drag and drop.** Drop an image file into the document. → Lands where dropped.
+- [ ] **IMG-05 Image by URL.** Image popover → paste a public image URL. → Inserted.
+- [ ] **IMG-06 Alt text.** Edit an image's alt text. → Saved after reload.
+- [ ] **IMG-07 Too big.** Upload the >10 MB file. → Error toast right away, before any upload.
+- [ ] **IMG-08 Wrong type.** Upload the non-image file. → Error toast right away.
+- [ ] **IMG-09 Batch order.** Select 3–5 images at once, at the end of a paragraph and again in the
+      middle of one. → They land in the order you picked them, not the order they finish.
+- [ ] **IMG-10 Mixed batch.** Pick 2 good images and 1 bad file together. → One error toast
+      straight away for the bad file; the good ones still upload.
+- [ ] **IMG-11 More than 10.** Pick 11+ images. → "Only 10 images at a time" toast; the first 10
+      upload.
+- [ ] **IMG-12 Typing during upload.** Insert an image, then keep typing while it uploads. → The
+      image lands where you inserted it, not after your new text; your cursor doesn't jump.
+- [ ] **IMG-13 Leaving during upload.** Start an upload of a large image, go back to the list
+      immediately. → No error toast; reopening shows no half-finished image.
+- [ ] **IMG-14 Copy from another article.** Copy content with an image from article X, paste into
+      article Y, wait a few seconds. → The image still shows. (Optional: in devtools its URL now
+      contains Y's id.) Delete article X → the image in Y still shows.
+- [ ] **IMG-15 Undo the copy.** Paste an image from another article, wait, then undo once. → The
+      image is removed.
+- [ ] **IMG-16 Collaborator sees it.** With B in the same article, upload an image. → B sees it
+      appear once it finishes (B never sees the blurry preview).
+- [ ] **IMG-17 Viewer can't upload.** As a Viewer, there is no image button and pasting or
+      dropping does nothing.
+- [ ] **IMG-18 Cleanup.** Remove an image from the document and wait. → (Server side, check later)
+      It's deleted from Cloudinary after about 7 days. Deleting an article removes all its images.
+
+## 8. Downloads
+
+- [ ] **DL-01 Formats.** Header Download (or ⋯ on phones) → Plain text, Markdown, HTML. → The
+      button shows progress, then the file saves and a "… downloaded" toast names the file.
+- [ ] **DL-02 Content.** Open each file. → TXT has the text; Markdown keeps headings, lists, links,
+      tables and images; HTML opens in a browser and looks right.
+- [ ] **DL-03 Latest text.** Type a new sentence and download straight away. → The file includes
+      it.
+- [ ] **DL-04 Non-English titles.** Titles in Urdu or another script, and with an emoji. → The file
+      name keeps those characters.
+- [ ] **DL-05 Long title with emoji.** A 79-letter title followed by an emoji. → Download works.
+- [ ] **DL-06 Odd titles.** Titles like `///`, `a/b:c*d`, or empty. → Downloads work with a safe
+      name (falls back to "article").
+- [ ] **DL-07 Failure.** Go offline and download. → "Download failed" toast with a reason.
+- [ ] **DL-08 Viewer downloads.** As a Viewer, with "Allow viewers to download" off then on. → No
+      Download control when off; works when on.
+
+## 9. Insights
+
+- [ ] **INS-01 Open.** Click Insights. → Desktop: a right rail. Tablet: a right sheet. Phone: a
+      bottom sheet.
+- [ ] **INS-02 Numbers.** Compare word, character, paragraph and heading counts and reading time
+      with the document. → They match and update as you type.
+- [ ] **INS-03 Outline.** Add H1–H3 headings. → The outline lists them; clicking one scrolls to it;
+      the current section is highlighted as you scroll.
+- [ ] **INS-04 Viewer and public.** Insights also works for Viewers and on the public `/view` page.
+
+## 10. Sharing (as the owner)
+
+- [ ] **SH-01 Open the dialog.** Click Share. → Dialog lists people with access, general access and
+      the downloads switch.
+- [ ] **SH-02 Invite an existing user.** Invite B as Viewer. → Inline status under the field; B
+      gets an email linking straight to the article; B appears in the list.
+- [ ] **SH-03 Invite a new person.** Invite C's email as Editor. → C's row shows as pending; C
+      gets an email linking to sign up with the invite.
+- [ ] **SH-04 Invite validation.** Invalid email, your own email, an already invited email with
+      the same role. → Clear inline messages. Re-inviting with another role changes the role.
+- [ ] **SH-05 Recipient limit.** Invite 11 different emails. → The 11th is refused (limit 10).
+- [ ] **SH-06 Change role.** Change B Viewer → Editor. → "Access updated" toast naming B.
+- [ ] **SH-07 Remove access.** Choose "Remove access" for B. → "Access removed" toast; B leaves the
+      list.
+- [ ] **SH-08 Resend / renew.** Resend a pending invitation, then try again immediately. → First:
+      "Invitation resent" toast and a new email. Second within a minute: an error toast. For an
+      expired invite (older than 7 days), the button says Renew and works.
+- [ ] **SH-09 Email failure.** (If you can make Resend fail, e.g. a bad API key on a test
+      deployment) → "Email didn't send" toast; access is still saved.
+- [ ] **SH-10 Public link.** Switch General access to "Anyone with the link". → Copy link works
+      ("Copied"); the link opens `/view/<id>` signed out. Switch back to Restricted → the link
+      shows "unavailable".
+- [ ] **SH-11 Downloads switch.** Toggle "Allow viewers to download". → Switch updates; Viewers and
+      link visitors gain or lose Download.
+- [ ] **SH-12 Copy link blocked.** Block clipboard access in the browser and copy. → "Couldn't
+      copy the link" toast with a reason.
+- [ ] **SH-13 Owner-only.** As an Editor or Viewer. → No Share button (or no management controls).
+- [ ] **SH-14 Phone layout.** Open Share at 375 px with 10 people. → The dialog fits and scrolls;
+      nothing is cut off.
+
+## 11. Invitations and accepting access
+
+- [ ] **INV-01 Existing user.** B opens the invite email link while signed in. → The article opens
+      directly.
+- [ ] **INV-02 Signed out.** B opens the link while signed out. → Login with an invitation notice,
+      email prefilled; after login, the article opens.
+- [ ] **INV-03 New user signs up.** C opens the invite link. → Signup with the notice and email
+      prefilled; after the code, C lands on the article with the invited role.
+- [ ] **INV-04 Account already exists.** Open a `/signup?invite=…` link for an email that already
+      has an account. → Redirected to log in.
+- [ ] **INV-05 Wrong account.** Signed in as A, open B's invite link. → A "You don't have access"
+      screen with **Switch account**.
+- [ ] **INV-06 Revoked invite.** Revoke C's pending invite, then open its link. → Doesn't grant
+      access.
+- [ ] **INV-07 Forwarded link.** B forwards the article URL to someone without access. → They see
+      "no access", never the content.
+
+## 12. Roles in the editor (B's side)
+
+- [ ] **ROLE-01 Editor.** As an Editor, B can edit the title and body, upload images and download.
+      → No Share management, no delete.
+- [ ] **ROLE-02 Viewer.** As a Viewer, B sees the live document read-only: no toolbar, title as a
+      heading, status "Live", Insights available, Download only if allowed.
+- [ ] **ROLE-03 Live downgrade.** B is editing; A changes B to Viewer. → Within about a second, B's
+      editor becomes read-only with an "Your access changed" toast. B's text so far is kept.
+- [ ] **ROLE-04 Live upgrade.** A changes B back to Editor. → B can edit again within a second or
+      two, with a toast.
+- [ ] **ROLE-05 Live revoke.** A removes B while B has the article open. → B sees "This article
+      isn't available" (or access ended) within a second.
+- [ ] **ROLE-06 Shared with you toast.** While B is on the list page, A shares a new article with
+      B. → Within 30 s B gets "“Title” was shared with you" with **Open**, which opens it.
+
+## 13. Realtime collaboration (A and B together)
+
+- [ ] **RT-01 Presence.** A and B open the same article. → Each sees the other's avatar in the
+      header and a named, coloured caret.
+- [ ] **RT-02 Live typing.** Both type in different paragraphs. → Each sees the other's text within
+      a second.
+- [ ] **RT-03 Same paragraph.** Both type in the same paragraph at the same time. → No text is
+      lost or duplicated; both end up with identical documents.
+- [ ] **RT-04 Selections.** B selects text. → A sees B's coloured selection with B's name.
+- [ ] **RT-05 Title rename.** A renames. → B's header updates without a reload (unless B is
+      mid-rename).
+- [ ] **RT-06 Snapshot.** Both close the article; open the list and the public link. → The snippet,
+      search and public page show the latest text (allow about 10 s after the last keystroke).
+- [ ] **RT-07 Reload mid-edit.** A types and reloads immediately. → Text is there.
+- [ ] **RT-08 Offline and back.** A goes offline (devtools), types, comes back online. → The
+      offline notice shows while offline, A's text syncs afterwards, a "Back online" toast
+      appears, and B sees A's text.
+- [ ] **RT-09 Many tabs.** Open the same article in 3 tabs as A. → Avatars de-duplicate (A shows
+      once).
+- [ ] **RT-10 Delete while open.** A deletes the article while B has it open. → B sees an
+      unavailable screen; it's gone from B's list.
+
+## 14. Public reading (`/view/<id>`)
+
+- [ ] **PUB-01 Read.** Signed out, open the public link. → Title, author, date, the document
+      read-only, and Insights. No editing anywhere.
+- [ ] **PUB-02 Downloads.** With downloads off: no Download. Turn it on while the page is open →
+      the Download menu appears without a reload and works.
+- [ ] **PUB-03 Turned off.** The owner switches back to Restricted. → The public page shows the
+      "unavailable" status screen (after its refresh or a reload).
+- [ ] **PUB-04 Bad IDs.** Open `/view/not-a-uuid` and a random UUID. → Unavailable screen, no
+      error details.
+- [ ] **PUB-05 No private data.** View the page source/network. → No owner email, share list or
+      edit tokens.
+
+## 15. Notifications inbox
+
+- [ ] **NOT-01 New access.** After A shares with B, B's bell shows an unread badge. → The list
+      item says who shared what and the role.
+- [ ] **NOT-02 Open from inbox.** Click the item. → Opens the article and marks it read.
+- [ ] **NOT-03 Mark read / all read.** → Badge count updates; "Mark all read" is disabled when
+      nothing is unread.
+- [ ] **NOT-04 Removed article.** Click an item for an article B lost access to. → Inline "no longer
+      available" message in the inbox.
+- [ ] **NOT-05 Pagination.** With many notifications, page through them.
+
+## 16. Settings
+
+- [ ] **SET-01 Load.** Open Settings. → Your name, email and preferences show; the section nav
+      highlights the section you're in as you scroll.
+- [ ] **SET-02 Save.** Change your name, spellcheck and editor width. → The save bar appears only
+      when something changed; Save shows a "Settings saved" toast; the header name updates;
+      reloading keeps the changes.
+- [ ] **SET-03 Reset.** Change things, then Reset. → Back to saved values; the save bar disappears.
+- [ ] **SET-04 Validation.** Empty name, a very long name. → Inline error; nothing saved.
+- [ ] **SET-05 Save fails.** Go offline and save. → Inline error above the save bar; your changes
+      stay in the form.
+- [ ] **SET-06 Unavailable items.** Profile photo, email change, delete account. → Clearly marked
+      as not available; clicking does nothing harmful.
+- [ ] **SET-07 Unsaved changes.** Change something and navigate away. → You're warned or the change
+      is clearly dropped (note which).
+
+## 17. Toasts
+
+- [ ] **TST-01 Look.** Trigger a success (download), an error (bad image) and an info (role
+      change). → Yellow seal with a check for success, red "!" for errors, neutral for info. A
+      countdown line drains along the bottom.
+- [ ] **TST-02 Timing.** Success and info stay about 4.5 s, errors about 7 s.
+- [ ] **TST-03 Pause.** Hover over a toast or tab into it. → The countdown pauses; it resumes when
+      you leave.
+- [ ] **TST-04 Dismiss.** The × button and Escape (with focus inside) close it.
+- [ ] **TST-05 Stack.** Trigger 5 quickly. → At most 3 show; the oldest leave first; the newest
+      sits nearest the corner.
+- [ ] **TST-06 Phone.** At 375 px, toasts are full width with side gutters and don't cover the
+      header.
+- [ ] **TST-07 Reduced motion.** Turn on "reduce motion" in the OS. → Toasts fade instead of
+      sliding.
+- [ ] **TST-08 Background tab.** Start a download, switch tabs, come back. → The toast is still
+      shown.
+- [ ] **TST-09 Never shown.** No toasts while typing, on autosave, for presence, on login/signup
+      errors or for validation errors.
+
+## 18. Moving between pages (shared workspace)
+
+The header, toasts, search palette and loaded data are shared by the article list, Settings and
+the editor, so they should carry over when you move between them.
+
+- [ ] **NAV-01 Toast survives opening an article.** Delete an article from the list, then
+      immediately open another one. → The "Article deleted" toast is still visible in the editor
+      and finishes its countdown there.
+- [ ] **NAV-02 Toast survives leaving an article.** Download a file in the editor, then click
+      "Articles" in the header right away. → The "… downloaded" toast stays on the list page.
+- [ ] **NAV-03 Header doesn't reload.** Move list → article → Settings → list. → The header never
+      blanks or flashes; the bell's unread badge and your initials stay put.
+- [ ] **NAV-04 Header layout per page.** In an article, the header shows the title, status and
+      the article's buttons; on the list and Settings, the nav links and full search bar return and
+      no article buttons are left behind.
+- [ ] **NAV-05 Fresh list after renaming.** Rename an article in the editor, go back with the
+      header "Articles" link. → The list shows the new title straight away, never the old one.
+- [ ] **NAV-06 Fresh list after Back.** Rename an article, then use the browser's Back button. →
+      The new title shows (at most a brief refresh, never the old title for long).
+- [ ] **NAV-07 New article from elsewhere.** In another tab create an article, then return to the
+      list in the first tab through the header. → The new article is listed.
+- [ ] **NAV-08 Name change reaches the header.** Change your name in Settings and save. → The
+      header initials and account menu update without a reload.
+- [ ] **NAV-09 Shared-with-you across pages.** While B moves between the list and an article, A
+      shares a new article with B. → B gets the "shared with you" toast (within ~30 s) and it
+      isn't lost when B switches pages.
+- [ ] **NAV-10 Editor fills the screen.** Open a long article at desktop and 375 px. → Only the
+      document area scrolls; the page itself doesn't, and the header and toolbar stay visible.
+- [ ] **NAV-11 List and Settings scroll normally.** On a long list and on Settings, the whole
+      page scrolls and the header sticks to the top.
+- [ ] **NAV-12 Palette everywhere.** ⌘K / Ctrl+K from the list, Settings and an article, and open
+      an article from each. → Works every time; from an article with an unsaved title, you're
+      asked or it saves first.
+- [ ] **NAV-13 Skip link.** On each page press Tab once, then Enter on "Skip to content". → Focus
+      lands in that page's main content.
+- [ ] **NAV-14 Liveblocks badge (known issue).** Open an article, then go to Settings. → Note
+      whether the "Powered by Liveblocks" badge still shows and covers "Save changes". Known open
+      issue; record what you see.
+- [ ] **NAV-15 Sign out and in as someone else.** Sign out from an article page, sign in as B. →
+      Nothing of A's (list, toasts, notifications) shows for B.
+
+## 19. Errors, status screens and edge cases
+
+- [ ] **ERR-01 Not found.** Open `/articles/<random uuid>` and `/articles/not-a-uuid`, and a random
+      URL like `/nope`. → A clean not-found screen with a way back.
+- [ ] **ERR-02 No access.** Open someone else's private article. → "No access" screen, nothing
+      leaked.
+- [ ] **ERR-03 Offline.** Go offline in the editor. → Offline notice after a moment (not for brief
+      blips); editing continues locally; content syncs when back.
+- [ ] **ERR-04 Slow network.** Use "Slow 3G" across list, editor and settings. → Loading states,
+      no broken layouts, no duplicate actions from double-clicks.
+- [ ] **ERR-05 Two tabs, same account.** Rename in one tab. → The other tab catches up.
+- [ ] **ERR-06 Browser Back/Forward.** Navigate list → article → settings and back. → Each page
+      restores properly.
+
+## 20. Accessibility and responsiveness
+
+- [ ] **A11Y-01 Keyboard only.** Do signup, login, create an article, format text, share and
+      change settings using only the keyboard. → Everything is reachable; a visible yellow focus
+      ring always shows where you are; the skip link appears on the first Tab.
+- [ ] **A11Y-02 Screen reader.** With NVDA (Windows) or VoiceOver (Mac): icon buttons have names,
+      error toasts are announced once and right away, success toasts once and politely, and form
+      errors are read with their field.
+- [ ] **A11Y-03 Zoom.** Browser zoom to 200%. → Nothing overlaps or gets cut off.
+- [ ] **A11Y-04 Responsive sweep.** Visit every page at 1440, 1024, 768, 375 and 320 px. → No
+      horizontal page scroll; header, dialogs, menus and sheets fit.
+- [ ] **A11Y-05 Browsers.** Run the core flows in Chrome, Firefox, Safari (or iOS Safari) and Edge.
+
+## 21. Security spot-checks
+
+- [ ] **SEC-01 Direct API.** Signed out, call `GET /api/articles` and `GET /api/articles/<id>`. →
+      401, no data.
+- [ ] **SEC-02 Viewer writes.** As a Viewer, send `PATCH /api/articles/<id>` with a new title from
+      devtools. → Refused.
+- [ ] **SEC-03 Other person's article.** As B, fetch an article of A's that isn't shared. → 404
+      (not 403, so its existence isn't revealed).
+- [ ] **SEC-04 Unsafe content.** Try to save a `javascript:` link or an `<script>` in pasted HTML.
+      → Not executed, not saved as a live link.
+- [ ] **SEC-05 Secrets.** Search the page source and JS bundles for `sk_`, `cloudinary://`, `re_`
+      and the database host. → Not present.
+
+## 22. Production smoke test (after every deploy)
+
+- [ ] **PROD-01** Open the production URL over HTTPS; the login page loads with the logo.
+- [ ] **PROD-02** Sign up a fresh account; the verification email arrives from the real domain.
+- [ ] **PROD-03** Create an article, type, reload: content saved.
+- [ ] **PROD-04** Upload an image; it appears and survives a reload.
+- [ ] **PROD-05** Share with a second account; they get the email and can open it.
+- [ ] **PROD-06** Both type together; carets and text sync.
+- [ ] **PROD-07** Turn on the public link; it opens signed out.
+- [ ] **PROD-08** Download Markdown.
+- [ ] **PROD-09** Password reset email arrives and works.
+- [ ] **PROD-10** Delete the test article; no errors in the Vercel logs.
+
+---
+
+## Recording results
+
+For each failure, note the case ID, browser and width, which account, what you did, what
+happened, and a screenshot. Re-run the whole section after a fix, not just the one case.
