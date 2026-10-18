@@ -68,7 +68,7 @@ and authenticated pages do.
 | Sharing           | Owner-managed Viewer/Editor grants, invitations that activate on email verification, email status and a notification inbox     |
 | Public reading    | Anonymous UUID link, read-only prose/Insights and owner-controlled TXT, Markdown and HTML downloads                            |
 | Images            | Cloudinary uploads (toolbar, paste, drop) with previews, limits and cleanup; images from other articles are copied in          |
-| Settings          | Persisted profile/preferences; unavailable operations explained in place                                                       |
+| Settings          | Persisted profile/preferences and password-confirmed account deletion; unavailable operations explained in place               |
 | Authentication    | Login/sign-up/sign-out, verification OTP, password recovery, Argon2id credentials and database sessions; email slice validated |
 | Account data      | Real name/email in the account menu; persisted name, spellcheck and editor width preferences                                   |
 | Database          | Neon-compatible Postgres pool, Drizzle schema/migrations, validation and connection check scripts                              |
@@ -79,8 +79,8 @@ and authenticated pages do.
 Publishing, imports, PDF export, comments and OAuth. Account verification
 and password recovery are implemented and validated; see the email review. Comments and synthetic
 collaboration remain removed; a real sharing notification inbox is now implemented.
-Photos, email changes and account deletion are visibly unavailable in settings; their old demo
-controls do not perform backend operations.
+Photos and email changes are visibly unavailable in settings; their old demo controls do not
+perform backend operations. Account deletion is built; see [Authentication setup](docs/AUTH_SETUP.md).
 
 ### Known follow-ups
 
@@ -159,7 +159,8 @@ src/
 ### Module layout
 
 The auth module owns form UI, configuration and password policy. The account module owns profile
-queries, validation and authenticated mutations. `src/server/` holds environment access, the
+queries, validation and authenticated mutations, plus account deletion (`data/account-deletion.ts`),
+which Better Auth's `deleteUser` runs before it removes the user row. `src/server/` holds environment access, the
 database singleton and session guards; runtime entry points use `import "server-only"`. Schema
 declarations and pure configuration/repository factories are also exercised by Node integration
 tests. They contain no secrets and are imported into runtime code only through server entry points.
@@ -503,7 +504,7 @@ locally if `tsc` complains about those names.
 ## Scripts
 
 `pnpm test` runs Vitest unit tests and migration-backed PostgreSQL integration tests with PGlite.
-The current suite has 147 tests across sixteen files, including image uploads and their placeholders, export formats, the toast queue, auth/OTP/recovery, session boundaries,
+The current suite has 157 tests across seventeen files, including account deletion, image uploads and their placeholders, export formats, the toast queue, auth/OTP/recovery, session boundaries,
 safe auth logging, mail budgets, article CRUD/isolation, sharing/claim/invitation email/download contracts,
 save queues, validation and UI class merging. Automated auth
 tests use a recording sender and do not send real emails or require a Resend key. Browser checks

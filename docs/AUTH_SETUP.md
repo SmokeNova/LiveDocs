@@ -7,8 +7,8 @@ route protection, account identity, name changes and editor preferences. It uses
 historical validation is in EMAIL_REVIEW.md. Read [EMAIL_SETUP.md](EMAIL_SETUP.md) before creating accounts.
 
 Article content now persists in Postgres; see [ARTICLES_SETUP.md](ARTICLES_SETUP.md).
-Sharing, public reading and the persisted inbox are implemented; see [SHARING_SETUP.md](SHARING_SETUP.md). Realtime collaboration remains deferred. Email changes,
-photos and account deletion are unavailable until their functional slice.
+Sharing, public reading and the persisted inbox are implemented; see [SHARING_SETUP.md](SHARING_SETUP.md). Realtime collaboration is in [REALTIME_SETUP.md](REALTIME_SETUP.md). Email changes
+and photos are unavailable until their functional slice. Account deletion is described in section 5.
 
 ## 1. Create the database
 
@@ -115,6 +115,45 @@ Missing environment settings fail validation with variable names without exposin
 values. Auth service failures return a safe 503 message; workspace failures have a retry screen.
 `pnpm db:check` verifies runtime settings, connection and all required tables. If it fails,
 check the URLs and apply the migrations before trying to register.
+
+## 5. Account deletion
+
+Settings → Account → **Delete account** opens a dialog that asks for the account password. It calls
+Better Auth's `deleteUser` (`POST /api/auth/delete-user`), enabled in `auth-config.ts` with these
+restrictions:
+
+- **A password is always required** (`PASSWORD_REQUIRED`). Better Auth would otherwise accept a
+  session younger than a day on its own.
+- **No emailed-link deletion.** `token` and `callbackURL` are refused, and `/delete-user/callback`
+  is disabled.
+- **Five attempts a minute** per IP.
+
+`beforeDelete` runs `modules/account/data/account-deletion.ts`, loaded lazily from
+`src/server/auth/auth.ts` so ordinary session checks don't load the Liveblocks and Cloudinary
+clients. In one transaction that holds the user row:
+
+- **Owned articles are deleted.** Their documents, shares, invitations, notifications and image
+  rows cascade.
+- **Share rows naming the person on other people's articles are deleted:** active access, pending
+  invitations to their address (claimed or not) and access that already ended. Those articles'
+  `sharing_revision` advances.
+  - For a live article they could open, the person is removed from the room and the room is
+    reconnected first, as a revoke does.
+  - If Liveblocks fails, the transaction rolls back. The dialog says nothing was removed (503
+    `ACCOUNT_DELETION_FAILED`).
+- **Their verification rows and account-keyed rate-limit rows are deleted** (`sharing-http:<hash>`,
+  `auth-mail:invitation-owner:<id>`). Per-address mail cooldowns stay: they protect the mailbox,
+  not the account, and expire within the hour.
+
+After commit, each owned article's Liveblocks room and Cloudinary prefix are deleted, five at a
+time. This is best effort and logged, like deleting one article. Shared live rooms also get an
+`access` event. Better Auth then deletes the user row, which cascades to sessions, credentials, the
+profile and notifications. It also deletes every session and clears the cookie. The browser then
+does a full load of `/signup?deleted=1`, which shows a confirmation. Toasts don't survive leaving
+the workspace.
+
+Kept on purpose: text the person wrote in other people's articles, and images they uploaded there
+(`uploaded_by` becomes null). Running the deletion again after a partial failure finishes the job.
 
 Implementation references: [Better Auth Next.js integration](https://better-auth.com/docs/integrations/next),
 [Drizzle adapter](https://better-auth.com/docs/adapters/drizzle),

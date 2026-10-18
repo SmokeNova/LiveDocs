@@ -24,5 +24,19 @@ export function getAuth() {
       );
     },
     (userId) => claimInvitations(getDb(), userId),
+    async (userId) => {
+      // Loaded on use: every session check imports this file, and deletion needs the
+      // Liveblocks and Cloudinary clients.
+      const [{ accountDeletion }, { removeArticleResources }, { collaborationRooms }] =
+        await Promise.all([
+          import("@/modules/account/data/account-deletion"),
+          import("@/modules/articles/data/articles-server"),
+          import("@/modules/collaboration/data/collaboration-server"),
+        ]);
+      await accountDeletion(getDb(), {
+        rooms: collaborationRooms,
+        removeArticle: removeArticleResources,
+      }).deleteData(userId);
+    },
   ));
 }

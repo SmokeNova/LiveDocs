@@ -30,6 +30,8 @@ export function createAuth(
   backgroundTask?: (promise: Promise<unknown>) => void,
   /** Runs inside the verification request, before its session is issued. */
   onEmailVerified?: (userId: string) => Promise<unknown>,
+  /** Removes the account's data once its password is confirmed, before the user row goes. */
+  onDeleteUser?: (userId: string) => Promise<unknown>,
 ) {
   function requireMail() {
     if (!mail)
@@ -67,6 +69,8 @@ export function createAuth(
           "/email-otp/check-verification-otp",
           "/send-verification-email",
           "/verify-email",
+          // Deletion is confirmed with the password in the request, never by an emailed link.
+          "/delete-user/callback",
         ];
         if (disabledPaths.includes(ctx.path))
           throw new APIError("NOT_FOUND", {
@@ -133,6 +137,19 @@ export function createAuth(
             ctx.body.email,
           );
         }
+        if (ctx.path === "/delete-user") {
+          // Better Auth would otherwise accept a recent session alone.
+          if (typeof ctx.body?.password !== "string" || !ctx.body.password)
+            throw new APIError("BAD_REQUEST", {
+              code: "PASSWORD_REQUIRED",
+              message: "Enter your password to delete your account.",
+            });
+          if (ctx.body.token !== undefined || ctx.body.callbackURL !== undefined)
+            throw new APIError("BAD_REQUEST", {
+              code: "INVALID_DELETE_REQUEST",
+              message: "Confirm with your password to delete your account.",
+            });
+        }
         if (ctx.path !== "/sign-up/email" && ctx.path !== "/update-user") return;
         if (ctx.path === "/update-user" && ctx.body?.name === undefined) return;
         const result = accountSchema.shape.name.safeParse(ctx.body?.name);
@@ -186,6 +203,24 @@ export function createAuth(
         }
       },
     },
+    user: {
+      deleteUser: {
+        enabled: true,
+        beforeDelete: async (deleted) => {
+          try {
+            await onDeleteUser?.(deleted.id);
+          } catch {
+            // The data is removed in one transaction, so a failure there leaves everything.
+            console.error("Account deletion failed before the user was removed. Nothing changed.");
+            throw new APIError("SERVICE_UNAVAILABLE", {
+              code: "ACCOUNT_DELETION_FAILED",
+              message:
+                "Your account couldn’t be deleted right now. Nothing was removed. Try again.",
+            });
+          }
+        },
+      },
+    },
     session: { expiresIn: 60 * 60 * 24 * 30, updateAge: 60 * 60 * 24 },
     rateLimit: {
       enabled: true,
@@ -199,6 +234,7 @@ export function createAuth(
         "/reset-password": { window: 60, max: 5 },
         "/email-otp/send-verification-otp": { window: 60, max: 3 },
         "/email-otp/verify-email": { window: 60, max: 5 },
+        "/delete-user": { window: 60, max: 5 },
       },
     },
     advanced: {

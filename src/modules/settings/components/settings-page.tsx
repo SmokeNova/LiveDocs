@@ -3,7 +3,6 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { CheckIcon, UserRoundIcon, SlidersHorizontalIcon, ShieldCheckIcon } from "lucide-react";
-import { Badge } from "@/common-components/ui/badge";
 import { Button } from "@/common-components/ui/button";
 import { Input } from "@/common-components/ui/input";
 import { Label } from "@/common-components/ui/label";
@@ -13,6 +12,7 @@ import { useAccount } from "@/modules/account/components/account-provider";
 import { saveAccount } from "@/modules/account/data/account-actions";
 import { accountSchema } from "@/modules/account/schemas";
 import type { Account } from "@/modules/account/types";
+import { DeleteAccount } from "@/modules/settings/components/delete-account";
 import { useWorkspaceChrome } from "@/modules/shell/state/workspace-chrome";
 import { toInitials } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -32,7 +32,10 @@ const widths = [
   { value: "wide", label: "Wide", measure: "760px", description: "More room for tables and code." },
 ] as const;
 
-export function SettingsPage({ loading = false }: { loading?: boolean } = {}) {
+export function SettingsPage({
+  loading = false,
+  ownedArticles,
+}: { loading?: boolean; ownedArticles?: number } = {}) {
   const account = useAccount();
   const router = useRouter();
   const { notify } = useWorkspaceChrome();
@@ -269,18 +272,7 @@ export function SettingsPage({ loading = false }: { loading?: boolean } = {}) {
             </section>
             <section id="account" className="mt-10 scroll-mt-24">
               <h2 className="text-subheading text-bone font-medium">Account</h2>
-              <div className="border-graphite-soft mt-5 flex flex-col items-start justify-between gap-5 border-y py-6 sm:flex-row sm:items-center">
-                <div>
-                  <p className="text-body-sm text-mist">Delete account</p>
-                  <p className="text-caption text-fog mt-1 max-w-96">
-                    Account deletion is coming later. Contact the project owner if you need your
-                    account removed.
-                  </p>
-                </div>
-                <Badge variant="neutral" shape="pill" className="shrink-0">
-                  Coming later
-                </Badge>
-              </div>
+              <DeleteAccount ownedArticles={ownedArticles} />
             </section>
           </fieldset>
           <p role="status" className="sr-only">

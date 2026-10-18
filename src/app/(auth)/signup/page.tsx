@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
+import { AccountDeletedNotice } from "@/modules/auth/components/account-deleted-notice";
 import { AuthForm } from "@/modules/auth/components/auth-form";
 import { safeReturnPath } from "@/modules/auth/utils/return-path";
 import { InvitationNotice } from "@/modules/sharing/components/invitation-notice";
@@ -26,7 +27,13 @@ export default async function Page({ searchParams }: PageProps<"/signup">) {
       destination={destination}
       initialEmail={invitation?.email}
       alternateQuery={invitation ? `invite=${invitation.shareId}` : undefined}
-      notice={invitation ? <InvitationNotice invitation={invitation} mode="signup" /> : null}
+      notice={
+        invitation ? (
+          <InvitationNotice invitation={invitation} mode="signup" />
+        ) : params.deleted === "1" ? (
+          <AccountDeletedNotice />
+        ) : null
+      }
     />
   );
 }
