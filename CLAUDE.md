@@ -47,3 +47,10 @@ writing code. In particular:
   Husky). Never commit to `main`; open a PR.
 - **Scope** — the project is currently in its design phase. Do not add backend, auth, database or
   realtime code unless the task explicitly asks for it.
+
+## Keep Docs Current
+
+After any change, update the docs it affects in the same PR: `README.md`, the relevant
+`docs/*_SETUP.md`, and `docs/MANUAL_TEST_PLAN.md` (add or change test cases for new or changed
+behaviour). Also update the parent `../SESSION_HANDOFF.md` with what changed, what was verified
+and what's next.

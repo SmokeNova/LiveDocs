@@ -3,6 +3,7 @@ import * as React from "react";
 import { LiveblocksProvider, RoomProvider, useErrorListener } from "@liveblocks/react";
 import { roomIdFor } from "@/modules/collaboration/utils/presence";
 
+const LIVEBLOCKS_BADGE = "liveblocks-badge";
 const ACCESS_ENDED = "Your access to this article ended, or the article was removed.";
 
 /**
@@ -44,8 +45,16 @@ export function CollaborationRoom({
     }
     throw new Error(message);
   }, []);
+  // Liveblocks Free shows its badge once a room connects and never takes it down, so it would
+  // stay over every page after leaving the article (on Settings it covered the save button).
+  // Leaving removes it; the next room puts it back. Bottom-left keeps it clear of the toasts.
+  React.useEffect(() => () => document.getElementById(LIVEBLOCKS_BADGE)?.remove(), []);
   return (
-    <LiveblocksProvider authEndpoint={authenticate} preventUnsavedChanges>
+    <LiveblocksProvider
+      authEndpoint={authenticate}
+      badgeLocation="bottom-left"
+      preventUnsavedChanges
+    >
       <RoomProvider id={roomIdFor(articleId)} initialPresence={{}}>
         <RefusalListener onRefused={refused} />
         {children}

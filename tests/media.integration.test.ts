@@ -8,7 +8,11 @@ import { articleService } from "@/modules/articles/data/article-service";
 import { validateDocument } from "@/modules/articles/data/validate-document";
 import { mediaHttp } from "@/modules/media/data/media-http";
 import { mediaService } from "@/modules/media/data/media-service";
-import { MAX_IMAGES_PER_ARTICLE, MAX_UPLOADS_PER_DAY } from "@/modules/media/constants";
+import {
+  MAX_IMAGES_PER_ARTICLE,
+  MAX_UPLOADS_PER_DAY,
+  PENDING_UPLOAD_MS,
+} from "@/modules/media/constants";
 import type { MediaGateway } from "@/modules/media/types";
 import {
   foreignUploadSource,
@@ -19,7 +23,7 @@ import {
   referencedImageIds,
 } from "@/modules/media/utils/image-paths";
 import { AppError } from "@/server/errors";
-import { articleImages, articleShares } from "@/server/db/schema";
+import { articleDocuments, articleImages, articleShares } from "@/server/db/schema";
 import { user } from "@/server/db/auth-schema";
 
 /** In-memory stand-in for Cloudinary: records signatures and deletions. */
@@ -143,28 +147,80 @@ describe("Image uploads through committed migrations", () => {
     expect(fake.calls).toEqual([]);
   });
 
-  it("limits images per article (removed ones stop counting) and uploads per person per day", async () => {
-    await db.insert(articleImages).values(
-      Array.from({ length: MAX_IMAGES_PER_ARTICLE }, () => ({
-        articleId: id,
-        uploadedBy: "editor",
-        createdAt: new Date(clock.getTime() - 2 * DAY),
-      })),
-    );
+  it("counts the images the saved copy shows plus uploads still on their way", async () => {
+    const save = (ids: string[]) =>
+      db
+        .update(articleDocuments)
+        .set({ content: withImages(...ids.map((imageId) => urlFor(imageId))) })
+        .where(eq(articleDocuments.articleId, id));
+    const placed = await db
+      .insert(articleImages)
+      .values(
+        Array.from({ length: MAX_IMAGES_PER_ARTICLE }, () => ({
+          articleId: id,
+          uploadedBy: "editor",
+          createdAt: new Date(clock.getTime() - 2 * DAY),
+        })),
+      )
+      .returning({ id: articleImages.id });
+    await save(placed.map((row) => row.id));
     await expect(media().createUpload("owner", id)).rejects.toMatchObject({
       status: 429,
       code: "IMAGE_LIMIT",
     });
-    const [first] = await rows();
-    await db.update(articleImages).set({ detachedAt: clock }).where(eq(articleImages.id, first.id));
+    // Removing an image frees its slot as soon as the saved copy drops it, with no grace period.
+    await save(placed.slice(1).map((row) => row.id));
     await media().createUpload("owner", id);
+    // The new upload isn't in the saved copy yet, but it holds the slot while it may be landing.
+    await expect(media().createUpload("owner", id)).rejects.toMatchObject({ code: "IMAGE_LIMIT" });
+    clock = new Date(clock.getTime() + PENDING_UPLOAD_MS + 1);
+    await media().createUpload("owner", id);
+  });
 
+  it("re-reads the live document once before saying an article is full", async () => {
+    const pending = await db
+      .insert(articleImages)
+      .values(
+        Array.from({ length: MAX_IMAGES_PER_ARTICLE }, () => ({
+          articleId: id,
+          uploadedBy: "owner",
+          createdAt: clock,
+        })),
+      )
+      .returning({ id: articleImages.id });
+    const refreshed: string[] = [];
+    const withRefresh = (changed: boolean) =>
+      mediaService(db, fake.gateway, () => clock, {
+        // A real refresh writes the live document into the saved copy; here one upload drops out.
+        refresh: async (articleId) => {
+          refreshed.push(articleId);
+          if (changed) await db.delete(articleImages).where(eq(articleImages.id, pending[0].id));
+          return changed;
+        },
+      });
+    // An unchanged copy means the article really is full.
+    await expect(withRefresh(false).createUpload("owner", id)).rejects.toMatchObject({
+      code: "IMAGE_LIMIT",
+    });
+    expect(refreshed).toEqual([id]);
+    // A fresher copy that frees a slot lets this one through.
+    await withRefresh(true).createUpload("owner", id);
+    expect(refreshed).toEqual([id, id]);
+    // Other refusals never trigger a refresh.
+    await expect(withRefresh(true).createUpload("viewer", id)).rejects.toMatchObject({
+      status: 403,
+    });
+    expect(refreshed).toEqual([id, id]);
+  });
+
+  it("limits uploads per person per day across articles", async () => {
     const other = (await articleService(db, "editor").create({ title: "Other" })).id;
+    // Older than the pending window, so only the daily limit applies.
     await db.insert(articleImages).values(
       Array.from({ length: MAX_UPLOADS_PER_DAY }, (_, n) => ({
         articleId: other,
         uploadedBy: "editor",
-        createdAt: new Date(clock.getTime() - n * 1000),
+        createdAt: new Date(clock.getTime() - PENDING_UPLOAD_MS - (n + 1) * 1000),
         detachedAt: clock,
       })),
     );
@@ -262,7 +318,8 @@ describe("Image uploads through committed migrations", () => {
       new File([new Uint8Array(size)], "photo.png", { type });
     expect(imageFileError(file("image/png", 1024))).toBeNull();
     expect(imageFileError(file("image/svg+xml", 1024))).toMatch(/PNG, JPEG, WebP or GIF/);
-    expect(imageFileError(file("image/jpeg", 10 * 1024 * 1024 + 1))).toMatch(/10 MB/);
+    expect(imageFileError(file("image/jpeg", 5 * 1024 * 1024))).toBeNull();
+    expect(imageFileError(file("image/jpeg", 5 * 1024 * 1024 + 1))).toMatch(/5 MB/);
   });
 
   it("guards the upload route by method, origin and session", async () => {

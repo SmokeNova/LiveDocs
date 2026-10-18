@@ -28,7 +28,10 @@ import {
   SelectValue,
 } from "@/common-components/ui/select";
 import { Skeleton } from "@/common-components/ui/skeleton";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/common-components/ui/tooltip";
+import { UsageMeter } from "@/common-components/feedback/usage-meter";
 import { articleRequest, ArticleRequestError } from "@/modules/articles/data/articles-client";
+import { MAX_RECIPIENTS } from "@/modules/sharing/constants";
 import type { ShareRole, SharingState } from "@/modules/sharing/types";
 import { sessionEnded } from "@/modules/shell/utils/session-ended";
 import { useWorkspaceChrome } from "@/modules/shell/state/workspace-chrome";
@@ -40,6 +43,8 @@ const ROLE_HELP: Record<ShareRole, string> = {
   Editor: "Can change the title and body",
 };
 const REMOVE = "remove";
+/** Everyone who can work on an article, the owner included. */
+const MAX_PEOPLE = MAX_RECIPIENTS + 1;
 type Share = SharingState["shares"][number];
 type Change = {
   endpoint: string;
@@ -118,6 +123,9 @@ export function ShareDialog({
     },
   });
   const busy = mutation.isPending;
+  // Expired invitations keep their row but not their spot; the server counts the same way.
+  const people = state ? 1 + state.shares.filter((share) => share.state !== "expired").length : 0;
+  const full = people >= MAX_PEOPLE;
   const pendingId = busy ? mutation.variables?.pendingId : undefined;
 
   function invite(event: React.FormEvent) {
@@ -284,16 +292,17 @@ export function ShareDialog({
                       spellCheck={false}
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="Add people by email"
+                      placeholder={full ? "This article is full" : "Add people by email"}
                       required
                       maxLength={254}
-                      disabled={busy}
+                      disabled={busy || full}
+                      aria-describedby={full ? `share-full-${articleId}` : undefined}
                       className="h-10 min-w-0 flex-1 border-0 bg-transparent shadow-none focus-visible:ring-0"
                     />
                     <Select
                       value={role}
                       onValueChange={(value) => setRole(value as ShareRole)}
-                      disabled={busy}
+                      disabled={busy || full}
                     >
                       <SelectTrigger
                         variant="ghost"
@@ -316,7 +325,7 @@ export function ShareDialog({
                     type="submit"
                     variant="primary"
                     size="lg"
-                    disabled={busy || !email.trim()}
+                    disabled={busy || full || !email.trim()}
                     className="sm:w-24"
                   >
                     {pendingId === "invite" ? (
@@ -325,12 +334,21 @@ export function ShareDialog({
                     {pendingId === "invite" ? "Inviting" : "Invite"}
                   </Button>
                 </div>
+                {full ? (
+                  <p id={`share-full-${articleId}`} className="text-caption text-fog mt-2">
+                    Up to {MAX_PEOPLE} people can work on an article. Remove someone to invite
+                    another.
+                  </p>
+                ) : null}
               </form>
 
               <section aria-labelledby={`people-${articleId}`} className="mt-6">
-                <h2 id={`people-${articleId}`} className="text-caption text-ash font-medium">
-                  People with access
-                </h2>
+                <div className="flex items-end justify-between gap-4">
+                  <h2 id={`people-${articleId}`} className="text-caption text-ash font-medium">
+                    People with access
+                  </h2>
+                  <UsageMeter used={people} max={MAX_PEOPLE} noun="people" className="w-28" />
+                </div>
                 <ul className="mt-2">
                   <li className="flex items-center gap-3 py-2.5">
                     <Avatar className="size-9">
@@ -388,19 +406,30 @@ export function ShareDialog({
                         </div>
                         <div className="ml-12 flex shrink-0 items-center gap-1 sm:ml-0">
                           {canResend ? (
-                            <Button
-                              variant="subtle"
-                              size="sm"
-                              disabled={busy}
-                              onClick={() => resend(share)}
-                              className="text-signal-tint hover:text-signal-pale shrink-0"
-                            >
-                              {working
-                                ? "Sending…"
-                                : share.state === "expired"
-                                  ? "Renew"
-                                  : "Resend"}
-                            </Button>
+                            <Tooltip disabled={!(full && share.state === "expired")}>
+                              <TooltipTrigger
+                                render={
+                                  <Button
+                                    variant="subtle"
+                                    size="sm"
+                                    // Renewing takes a spot back, so a full article can't.
+                                    focusableWhenDisabled={full && share.state === "expired"}
+                                    disabled={busy || (full && share.state === "expired")}
+                                    onClick={() => resend(share)}
+                                    className="text-signal-tint hover:text-signal-pale aria-disabled:text-ash shrink-0 aria-disabled:hover:bg-transparent"
+                                  />
+                                }
+                              >
+                                {working
+                                  ? "Sending…"
+                                  : share.state === "expired"
+                                    ? "Renew"
+                                    : "Resend"}
+                              </TooltipTrigger>
+                              <TooltipContent>
+                                Remove someone to renew this invitation.
+                              </TooltipContent>
+                            </Tooltip>
                           ) : null}
                           <Select<string>
                             value={share.role}

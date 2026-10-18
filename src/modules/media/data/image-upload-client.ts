@@ -1,18 +1,35 @@
 import type { ImageUploadTicket } from "@/modules/media/types";
 
-const message = async (response: Response, fallback: string) => {
-  try {
-    const body = (await response.json()) as { error?: { message?: string } };
-    return body.error?.message ?? fallback;
-  } catch {
-    return fallback;
+/** Our server refused the upload; `code` tells a limit apart from other failures. */
+export class UploadRequestError extends Error {
+  constructor(
+    message: string,
+    readonly code: string | null,
+  ) {
+    super(message);
   }
-};
+}
+
+/** The article or the person ran out of uploads: the image never left the browser. */
+export const isUploadLimit = (error: unknown): error is UploadRequestError =>
+  error instanceof UploadRequestError &&
+  (error.code === "IMAGE_LIMIT" || error.code === "UPLOAD_LIMIT");
 
 /** Asks our server for a signed upload into this article's folder (Owner/Editor only). */
 export async function requestImageUpload(articleId: string, signal?: AbortSignal) {
   const response = await fetch(`/api/articles/${articleId}/images`, { method: "POST", signal });
-  if (!response.ok) throw new Error(await message(response, "Couldn’t start the upload."));
+  if (!response.ok) {
+    let body: { error?: { code?: string; message?: string } } = {};
+    try {
+      body = (await response.json()) as typeof body;
+    } catch {
+      // Not our JSON (a proxy or an outage page); the generic message below covers it.
+    }
+    throw new UploadRequestError(
+      body.error?.message ?? "Couldn’t start the upload.",
+      body.error?.code ?? null,
+    );
+  }
   return (await response.json()) as ImageUploadTicket;
 }
 

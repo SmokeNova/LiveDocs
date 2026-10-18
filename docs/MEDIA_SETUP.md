@@ -21,7 +21,7 @@ skipped. Everything else (URL images, downloads, collaboration) keeps working.
 
 | Step                              | What happens                                                                                                                                                             |
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Pick, paste or drop               | The browser checks the type (PNG, JPEG, WebP, GIF; never SVG) and size (≤ 10 MB) and shows a local preview with a progress bar where the image will go                   |
+| Pick, paste or drop               | The browser checks the type (PNG, JPEG, WebP, GIF; never SVG) and size (≤ 5 MB) and shows a local preview with a progress bar where the image will go                    |
 | `POST /api/articles/:uuid/images` | Verified session, exact origin, rate limit, Owner/Editor grant, per-article and per-day limits; records a row and signs one upload                                       |
 | Upload                            | The browser sends the file straight to Cloudinary, so bytes never pass through Vercel                                                                                    |
 | Insert                            | The browser preloads the optimised URL (`f_auto,q_auto,c_limit,w_1600`), then swaps the preview for a real image node. Alt text starts as the filename and can be edited |
@@ -32,8 +32,17 @@ skipped. Everything else (URL images, downloads, collaboration) keeps working.
 - **Signed parameters** fix the public ID (`livedocs/articles/<articleId>/<imageId>`), the allowed
   formats, `overwrite: false` (a reused signature can't replace an image) and an incoming
   `c_limit,w_2560,h_2560` resize, so stored originals stay small. Signatures expire after an hour.
-- **Limits:** 100 images per article (removed images stop counting) and 200 uploads per person a
-  day, plus the shared 60 requests a minute. Cloudinary Free rejects files over 10 MB.
+- **Limits:** 10 images per article, 50 uploads per person a day and 5 MB per image, plus the
+  shared 60 requests a minute. They protect the Cloudinary Free credits.
+  - An image holds one of the article's slots while the saved snapshot shows it, or for 5 minutes
+    after its upload was signed (it may still be landing). Removing an image frees its slot at the
+    next snapshot, not after the 7-day cleanup.
+  - The snapshot trails the live document by about ten seconds, so when an article looks full the
+    route re-reads the live document once (`collaboration().refresh`) and checks again.
+  - 5 MB is checked in the browser. A signed upload can't carry a size limit, so a client that
+    skips the check is only stopped by Cloudinary Free's own 10 MB cap.
+  - A refused upload removes its preview and shows one "Image limit reached" (or "Daily upload
+    limit reached") toast for the batch.
 - **Several files at once** upload in parallel but land in the order they were picked, including
   at the end of a paragraph, where the image is placed after it. Wrong types and sizes show one
   toast straight away; upload failures show one more when the batch finishes. Text typed while

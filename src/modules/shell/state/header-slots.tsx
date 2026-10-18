@@ -8,6 +8,9 @@ type Slots = Record<SlotName, HTMLElement | null>;
 type HeaderSlotsValue = {
   slots: Slots;
   register: (name: SlotName, element: HTMLElement | null) => void;
+  /** How many screens are rendering into each slot right now. */
+  filled: Record<SlotName, number>;
+  fill: (name: SlotName, change: 1 | -1) => void;
 };
 
 const HeaderSlotsContext = React.createContext<HeaderSlotsValue | null>(null);
@@ -22,7 +25,14 @@ export function HeaderSlotsProvider({ children }: { children: React.ReactNode })
   const register = React.useCallback((name: SlotName, element: HTMLElement | null) => {
     setSlots((current) => (current[name] === element ? current : { ...current, [name]: element }));
   }, []);
-  const value = React.useMemo(() => ({ slots, register }), [slots, register]);
+  const [filled, setFilled] = React.useState<Record<SlotName, number>>({ center: 0, actions: 0 });
+  const fill = React.useCallback((name: SlotName, change: 1 | -1) => {
+    setFilled((current) => ({ ...current, [name]: current[name] + change }));
+  }, []);
+  const value = React.useMemo(
+    () => ({ slots, register, filled, fill }),
+    [slots, register, filled, fill],
+  );
   return <HeaderSlotsContext.Provider value={value}>{children}</HeaderSlotsContext.Provider>;
 }
 
@@ -41,20 +51,23 @@ export function useHeaderSlotRef(name: SlotName) {
   );
 }
 
-/** Whether a screen currently fills the slot, so the header can make room for it. */
+/**
+ * Whether a screen currently fills the slot, so the header can make room for it. `HeaderSlot`
+ * reports this from a layout effect, so the header changes layout in the same frame as the
+ * content arrives instead of a frame (or a busy render) later.
+ */
 export function useHeaderSlotFilled(name: SlotName) {
-  const { slots } = useHeaderSlots();
-  const [filled, setFilled] = React.useState(false);
-  React.useEffect(() => {
-    const element = slots[name];
-    if (!element) return;
-    const update = () => setFilled(element.childElementCount > 0);
-    update();
-    const observer = new MutationObserver(update);
-    observer.observe(element, { childList: true });
-    return () => observer.disconnect();
-  }, [name, slots]);
-  return filled;
+  return useHeaderSlots().filled[name] > 0;
+}
+
+/** Counts a screen's content in the slot for as long as it is rendered there. */
+export function useFillHeaderSlot(name: SlotName, active: boolean) {
+  const { fill } = useHeaderSlots();
+  React.useLayoutEffect(() => {
+    if (!active) return;
+    fill(name, 1);
+    return () => fill(name, -1);
+  }, [name, active, fill]);
 }
 
 /** The header element a slot renders into; null until the header has mounted. */

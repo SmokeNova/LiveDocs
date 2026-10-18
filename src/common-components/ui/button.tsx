@@ -17,6 +17,8 @@ const buttonVariants = cva(
     "transition-[background-color,border-color,box-shadow,color,filter]",
     "duration-(--duration-fast) ease-(--ease-out) motion-reduce:transition-none",
     "disabled:pointer-events-none disabled:cursor-not-allowed",
+    // `focusableWhenDisabled` keeps hover and focus (so a tooltip can say why) via aria-disabled.
+    "aria-disabled:cursor-not-allowed",
     "[&_svg]:pointer-events-none [&_svg]:shrink-0",
   ],
   {
@@ -28,6 +30,9 @@ const buttonVariants = cva(
           "hover:brightness-105 hover:shadow-action-hover active:brightness-95",
           "disabled:from-graphite disabled:via-graphite disabled:to-graphite",
           "disabled:border-graphite disabled:text-ash disabled:shadow-none",
+          "aria-disabled:from-graphite aria-disabled:via-graphite aria-disabled:to-graphite",
+          "aria-disabled:border-graphite aria-disabled:text-ash aria-disabled:shadow-none",
+          "aria-disabled:hover:shadow-none aria-disabled:hover:brightness-100",
         ],
         "accent-ghost": [
           "bg-linear-to-b from-signal/10 to-signal/5",

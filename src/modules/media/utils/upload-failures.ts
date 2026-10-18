@@ -20,3 +20,15 @@ export function uploadFailureToast(failures: UploadFailure[], key: string): Uplo
     key,
   };
 }
+
+/**
+ * Uploads a limit refused share one toast: the limit matters more than the filenames. `count` is
+ * how many images from this batch didn't go in.
+ */
+export function uploadLimitToast(code: string, message: string, count: number): UploadError {
+  return {
+    title: code === "UPLOAD_LIMIT" ? "Daily upload limit reached" : "Image limit reached",
+    description: count > 1 ? `${message} ${count} images weren’t added.` : message,
+    key: "image-limit",
+  };
+}

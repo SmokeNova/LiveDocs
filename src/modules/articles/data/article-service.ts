@@ -60,7 +60,7 @@ export function articleService(
           throw new AppError(
             429,
             "ARTICLE_LIMIT",
-            `You can keep up to ${MAX_ARTICLES} articles. Delete one to create another.`,
+            `You’ve reached your limit of ${MAX_ARTICLES} articles. Delete one to make room for a new one.`,
           );
         const id = await repo.insert(actorId, values.title, EMPTY_DOCUMENT);
         return (await repo.find(id, accessCapabilities("Owner", "owner", true)))!;

@@ -1,12 +1,18 @@
-/** Cloudinary Free rejects images over 10 MB, so the browser checks the same limit first. */
-export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+/**
+ * Kept well under Cloudinary Free's own 10 MB cap to save the monthly credits. The browser checks it
+ * before asking for an upload; a signed upload can't carry a size limit, so Cloudinary's cap is the
+ * backstop for a client that skips the check.
+ */
+export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 /** No SVG: it can carry script. Cloudinary enforces the format list on signed uploads too. */
 export const IMAGE_MIME_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
 export const IMAGE_FORMATS = "png,jpg,jpeg,webp,gif";
-/** Images an article can hold (removed images stop counting once the saved copy drops them). */
-export const MAX_IMAGES_PER_ARTICLE = 100;
+/** Images an article can hold: the ones its saved copy shows, plus uploads still on their way. */
+export const MAX_IMAGES_PER_ARTICLE = 10;
 /** Uploads one person can start in 24 hours, across all articles. */
-export const MAX_UPLOADS_PER_DAY = 200;
+export const MAX_UPLOADS_PER_DAY = 50;
+/** An upload this recent may not be in the saved copy yet, so it still holds a slot. */
+export const PENDING_UPLOAD_MS = 5 * 60 * 1000;
 /** An image the saved document stopped using is deleted after this long (undo can bring it back). */
 export const DETACHED_IMAGE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 /** Uploads younger than this may not be in the document yet, so they are never marked unused. */

@@ -19,6 +19,7 @@ import { sharingHttp } from "@/modules/sharing/data/sharing-http";
 import { backfillLegacyVerification } from "@/modules/auth/data/legacy-verification";
 import { reserveSharingRequest } from "@/modules/sharing/data/sharing-rate-limit";
 import { invitationEmail } from "@/modules/sharing/data/invitation-email";
+import { MAX_RECIPIENTS } from "@/modules/sharing/constants";
 import { articleShares, notifications } from "@/server/db/schema";
 import { user, rateLimit } from "@/server/db/auth-schema";
 
@@ -363,11 +364,11 @@ describe("Sharing permissions through committed migrations", () => {
     expect(await db.select().from(notifications)).toHaveLength(0);
     expect((await sharing().state(id)).revision).toBe(1);
   });
-  it("enforces ten recipients and owner daily limits atomically", async () => {
-    for (let n = 0; n < 10; n++) await invite(`person${n}@example.com`);
+  it("enforces the recipient and owner daily limits atomically", async () => {
+    for (let n = 0; n < MAX_RECIPIENTS; n++) await invite(`person${n}@example.com`);
     await expect(invite("overflow@example.com")).rejects.toMatchObject({ code: "RECIPIENT_LIMIT" });
     const first = (await sharing().state(id)).shares[0];
-    await sharing().revoke(id, first.id, { revision: 11 });
+    await sharing().revoke(id, first.id, { revision: MAX_RECIPIENTS + 1 });
     await invite("replacement@example.com");
     const ownerKey = `auth-mail:invitation-owner:owner:${new Date().toISOString().slice(0, 10)}`;
     await db.update(rateLimit).set({ count: 20 }).where(eq(rateLimit.key, ownerKey));
@@ -375,6 +376,17 @@ describe("Sharing permissions through committed migrations", () => {
     await expect(
       sharing().invite(another.id, { revision: 1, email: "next@example.com", role: "Viewer" }),
     ).rejects.toMatchObject({ status: 429 });
+  });
+  it("frees an expired invitation's spot and won't renew it once the article is full", async () => {
+    const stale = await invite("stale@example.com");
+    await db
+      .update(articleShares)
+      .set({ expiresAt: new Date(Date.now() - 1000), emailedAt: new Date(Date.now() - 120000) })
+      .where(eq(articleShares.id, stale.shareId));
+    for (let n = 0; n < MAX_RECIPIENTS; n++) await invite(`person${n}@example.com`);
+    await expect(
+      sharing().resend(id, stale.shareId, { revision: MAX_RECIPIENTS + 2 }),
+    ).rejects.toMatchObject({ code: "RECIPIENT_LIMIT" });
   });
   it("orders save/revoke and claim/revoke races without resurrecting access", async () => {
     const grant = await invite("editor@example.com", "Editor");

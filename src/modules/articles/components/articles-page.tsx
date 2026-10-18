@@ -6,6 +6,8 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { PlusIcon, ChevronLeftIcon, ChevronRightIcon, CloudAlertIcon } from "lucide-react";
 import { Button } from "@/common-components/ui/button";
 import { Skeleton } from "@/common-components/ui/skeleton";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/common-components/ui/tooltip";
+import { UsageMeter } from "@/common-components/feedback/usage-meter";
 import {
   Dialog,
   DialogContent,
@@ -19,7 +21,7 @@ import {
   fetchArticles,
 } from "@/modules/articles/data/articles-client";
 import { articleListSchema } from "@/modules/articles/schemas";
-import { MAX_ARTICLES } from "@/modules/articles/constants";
+import { ARTICLE_LIMIT_HINT, MAX_ARTICLES } from "@/modules/articles/constants";
 import type { ArticleList, ArticleListItem, ArticleListOptions } from "@/modules/articles/types";
 import { ArticlesFilters } from "./articles-filters";
 import { ArticlesTable } from "./articles-table";
@@ -103,32 +105,49 @@ export function ArticlesPage({
   });
   const data = query.data ?? initial;
   const ownedTotal = data?.ownedTotal ?? initial.ownedTotal;
+  const atLimit = !loading && ownedTotal >= MAX_ARTICLES;
+  const limitHintId = React.useId();
   const error = create.error ?? query.error;
   return (
     <>
-      <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
+      <div className="mb-8 flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
         <div>
           <h1 className="text-heading-xl text-paper font-medium">Articles</h1>
-          <div className="text-ui text-fog mt-2">
-            {loading ? (
-              <Skeleton className="h-5 w-64" />
-            ) : (
-              <>
-                {ownedTotal} owned {ownedTotal === 1 ? "article" : "articles"} ·{" "}
-                {ownedTotal >= MAX_ARTICLES ? "Article limit reached" : "Your writing workspace"}
-              </>
-            )}
-          </div>
+          <p className="text-ui text-fog mt-2">Your writing workspace</p>
         </div>
-        <Button
-          variant="primary"
-          size="lg"
-          disabled={loading || create.isPending || ownedTotal >= MAX_ARTICLES}
-          onClick={() => create.mutate()}
-        >
-          <PlusIcon aria-hidden="true" />
-          {create.isPending ? "Creating…" : "New Article"}
-        </Button>
+        <div className="flex items-center gap-5">
+          {loading ? (
+            <Skeleton className="h-7 w-28" />
+          ) : (
+            <UsageMeter used={ownedTotal} max={MAX_ARTICLES} noun="articles" />
+          )}
+          <Tooltip disabled={!atLimit}>
+            <TooltipTrigger
+              render={
+                <Button
+                  variant="primary"
+                  size="lg"
+                  // Still focusable at the limit, so the tooltip can say why it's unavailable.
+                  focusableWhenDisabled={atLimit}
+                  disabled={loading || create.isPending || atLimit}
+                  aria-describedby={atLimit ? limitHintId : undefined}
+                  onClick={() => create.mutate()}
+                />
+              }
+            >
+              <PlusIcon aria-hidden="true" />
+              {create.isPending ? "Creating…" : "New Article"}
+            </TooltipTrigger>
+            <TooltipContent side="bottom" align="end" className="text-balance">
+              {ARTICLE_LIMIT_HINT}
+            </TooltipContent>
+          </Tooltip>
+          {atLimit ? (
+            <span id={limitHintId} className="sr-only">
+              {ARTICLE_LIMIT_HINT}
+            </span>
+          ) : null}
+        </div>
       </div>
       <ArticlesFilters
         scope={options.scope}

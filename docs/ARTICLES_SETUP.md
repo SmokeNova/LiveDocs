@@ -33,8 +33,11 @@ An `asOf` timestamp gives server/client rows the same relative-time reference du
 hydration; fresh queries advance it. Title saves update the detail cache,
 creation invalidates list queries and deletion evicts cached detail.
 
-The centralized demo limits are 100 articles/account and 256 KiB JSONB documents.
-Creation locks the owner before checking the limit. Request bodies are capped at
+The centralized demo limits are 20 owned articles/account (`MAX_ARTICLES`; shared articles
+don't count) and 256 KiB JSONB documents. Creation locks the owner before checking the limit.
+Accounts already over the limit keep their articles and can create again once under it. The list
+shows a "N of 20 articles" meter beside New Article; at the limit the button (and the palette's
+"New article") is disabled with a tooltip saying to delete one. Request bodies are capped at
 300 KiB. Every snapshot is validated: tree depth/nodes are bounded, ProseMirror
 structure is checked, and unknown attributes and unsafe URLs are rejected. Images use HTTPS URLs, with no
 upload or base64 storage. A conservative JSONB formatting allowance can reject

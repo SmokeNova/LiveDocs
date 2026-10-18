@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { uploadFailureToast } from "@/modules/media/utils/upload-failures";
+import { uploadFailureToast, uploadLimitToast } from "@/modules/media/utils/upload-failures";
 
 describe("upload failure toasts", () => {
   it("shows nothing when every file worked", () => {
@@ -17,7 +17,7 @@ describe("upload failure toasts", () => {
   });
 
   it("summarises a batch in one toast, with the shared reason when there is one", () => {
-    const tooBig = "Images can be up to 10 MB.";
+    const tooBig = "Images can be up to 5 MB.";
     expect(
       uploadFailureToast(
         [
@@ -40,6 +40,20 @@ describe("upload failure toasts", () => {
       title: "Couldn’t upload 3 images",
       description: "Check each file’s type and size, then try again.",
       key: "rejected",
+    });
+  });
+
+  it("gives limit refusals their own toast with the server's reason", () => {
+    const full = "An article can hold up to 10 images. Remove one to add another.";
+    expect(uploadLimitToast("IMAGE_LIMIT", full, 1)).toEqual({
+      title: "Image limit reached",
+      description: full,
+      key: "image-limit",
+    });
+    expect(uploadLimitToast("UPLOAD_LIMIT", "Try again tomorrow.", 3)).toEqual({
+      title: "Daily upload limit reached",
+      description: "Try again tomorrow. 3 images weren’t added.",
+      key: "image-limit",
     });
   });
 });
