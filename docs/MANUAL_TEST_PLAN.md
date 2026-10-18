@@ -362,10 +362,26 @@ renamed to `.png` (or a `.bmp`).
 - [ ] **SET-04 Validation.** Empty name, a very long name. → Inline error; nothing saved.
 - [ ] **SET-05 Save fails.** Go offline and save. → Inline error above the save bar; your changes
       stay in the form.
-- [ ] **SET-06 Unavailable items.** Profile photo, email change, delete account. → Clearly marked
-      as not available; clicking does nothing harmful.
+- [ ] **SET-06 Unavailable items.** Profile photo, email change. → Clearly marked as not available;
+      clicking does nothing harmful.
 - [ ] **SET-07 Unsaved changes.** Change something and navigate away. → You're warned or the change
       is clearly dropped (note which).
+- [ ] **SET-08 Delete account dialog.** Settings → Account → Delete account. → A dialog says what
+      goes, including how many articles you own; focus is in the password field. Keep account, ×
+      and Escape close it, and the password is cleared. Check at 375 px too.
+- [ ] **SET-09 Wrong or missing password.** Submit empty, then with a wrong password. → An inline
+      error each time ("Enter your password…", "That password isn't right"); nothing is deleted;
+      the settings save bar doesn't appear.
+- [ ] **SET-10 Attempt limit.** Six wrong passwords within a minute. → "Too many attempts. Wait a
+      minute, then try again."
+- [ ] **SET-11 Delete for real (use a throwaway account, B).** First give B an article with an
+      image, shared with A, and make B an Editor on one of A's articles, which A has open. Then
+      delete B with the right password. → "Deleting…", then the sign-up page with "Your account
+      has been deleted". B can't log in. B's article is gone for A, and so is its image in
+      Cloudinary. A's article is still there, B is gone from its share dialog and avatars, and the
+      text B wrote stays.
+- [ ] **SET-12 Other devices.** Sign B in on a second browser first, then do SET-11. → The second
+      browser's next action shows the session-ended toast and goes to login.
 
 ## 17. Toasts
 
@@ -482,6 +498,14 @@ the editor, so they should carry over when you move between them.
 - [ ] **PROD-08** Download Markdown.
 - [ ] **PROD-09** Password reset email arrives and works.
 - [ ] **PROD-10** Delete the test article; no errors in the Vercel logs.
+
+## 23. Pull request checks (CI)
+
+- [ ] **CI-01 Runs on a PR.** Open a pull request into `main`. → The "Type check, lint and test"
+      check starts by itself and passes; it runs no build.
+- [ ] **CI-02 Reports every failure.** On a throwaway branch, add a type error and an unused
+      variable. → The check fails at Type check, and Lint and Test still run and report.
+- [ ] **CI-03 New pushes.** Push twice quickly to the same PR. → The older run is cancelled.
 
 ---
 

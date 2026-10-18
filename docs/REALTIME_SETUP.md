@@ -27,6 +27,7 @@ the public page keep working from the saved snapshot.
 | `PATCH /api/articles/:uuid`     | Title only (`{title}`); last rename wins and the server broadcasts it to the room                               |
 | Downloads                       | Signed-in downloads refresh the snapshot first; public downloads serve the snapshot as-is                       |
 | Delete                          | Deletes the article, then its room (best effort, logged)                                                        |
+| Account deletion                | Removes the person from live rooms they could open (reconnecting, before commit), then deletes their own rooms  |
 
 - **Access:** the auth endpoint returns a Liveblocks **ID token** (who you are). What you may do
   lives in the room's permissions, which Liveblocks checks on every connect: Owners and Editors
