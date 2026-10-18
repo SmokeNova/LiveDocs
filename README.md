@@ -130,13 +130,15 @@ src/
 │  ├─ globals.css                  # the entire design-token system
 │  ├─ not-found.tsx
 │  ├─ page.tsx                     # redirects to /articles
-│  ├─ (app)/                       # screens that wear the workspace top bar
-│  │  ├─ layout.tsx
-│  │  ├─ articles/page.tsx
-│  │  └─ settings/page.tsx
-│  └─ (editor)/                    # shared app header, full-height article workspace
-│     ├─ layout.tsx                # app header above article-specific chrome
-│     └─ articles/[articleId]/page.tsx
+│  └─ (workspace)/                 # signed-in screens: one chrome, header and query cache
+│     ├─ layout.tsx                # WorkspaceChrome, skip link and app header, mounted once
+│     ├─ (app)/                    # centred pages that scroll with the window
+│     │  ├─ layout.tsx
+│     │  ├─ articles/page.tsx
+│     │  └─ settings/page.tsx
+│     └─ (editor)/                 # full-height article workspace
+│        ├─ layout.tsx             # marks its <main> so the frame fits the viewport
+│        └─ articles/[articleId]/page.tsx
 │
 ├─ common-components/              # SHARED across ≥2 modules. No feature knowledge.
 │  ├─ ui/                          # shadcn primitives + LiveDocs primitives

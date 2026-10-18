@@ -47,14 +47,24 @@ export function ArticlesPage({
   if (searchState.source !== options.q) setSearchState({ source: options.q, value: options.q });
   const setSearch = (value: string) => setSearchState({ source: options.q, value });
   const [target, setTarget] = React.useState<ArticleListItem | null>(null);
+  const serverCopy =
+    !loading && JSON.stringify(options) === JSON.stringify(initialOptions) ? initial : undefined;
+  // The query cache outlives this page (it's shared with the editor), and `initialData` never
+  // replaces cached data. Whichever copy is newer wins: usually the list the server just rendered,
+  // but a Back navigation can reuse an older render. Dating it by `asOf` lets an old one refetch.
+  React.useState(() => {
+    if (!serverCopy) return;
+    const key = ["articles", initialOptions];
+    const renderedAt = Date.parse(serverCopy.asOf);
+    if ((client.getQueryState(key)?.dataUpdatedAt ?? 0) < renderedAt)
+      client.setQueryData(key, serverCopy, { updatedAt: renderedAt });
+  });
   const query = useQuery({
     // Route fallbacks must never seed the real list cache with empty placeholder data.
     queryKey: loading ? ["articles-loading"] : ["articles", options],
     enabled: !loading,
     queryFn: ({ signal }) => fetchArticles(options, signal),
     placeholderData: keepPreviousData,
-    initialData:
-      !loading && JSON.stringify(options) === JSON.stringify(initialOptions) ? initial : undefined,
   });
   const change = React.useCallback(
     (values: Partial<ArticleListOptions>) => {
