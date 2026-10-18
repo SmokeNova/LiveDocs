@@ -70,7 +70,7 @@ export function SettingsPage({ loading = false }: { loading?: boolean } = {}) {
           return;
         }
         setName(parsed.data.name);
-        notify("Profile and preferences saved");
+        notify("Settings saved");
         router.refresh();
       } catch {
         setError("Connection interrupted. Your changes are still here. Try saving again.");

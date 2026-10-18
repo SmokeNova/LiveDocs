@@ -53,6 +53,11 @@ the public page keep working from the saved snapshot.
 - **Carets:** names and colours come from the auth endpoint, but awareness is client-writable,
   so carets accept only `var(--color-collab-N)` colours and render names as text.
 - **Undo:** the Yjs undo manager replaces Tiptap's history and only reverts your own edits.
+  `y-prosemirror` 1.3.7 (the latest release) is patched through pnpm
+  (`patches/y-prosemirror@1.3.7.patch`): when undo removes the node that was selected, for
+  example an image pasted at the end of the document, it used to throw while restoring the
+  selection, and the editor and the shared document stopped matching. The patch falls back to a
+  text cursor next to it. Drop it once upstream guards `restoreRelativeSelection`.
 
 ## Limits
 

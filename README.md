@@ -67,7 +67,7 @@ and authenticated pages do.
 | Insights          | Length, structure, outline with current-section tracking and details; desktop rail, tablet/phone sheet                         |
 | Sharing           | Owner-managed Viewer/Editor grants, invitations that activate on email verification, email status and a notification inbox     |
 | Public reading    | Anonymous UUID link, read-only prose/Insights and owner-controlled TXT, Markdown and HTML downloads                            |
-| Images            | Cloudinary direct uploads (toolbar, paste, drop) with local previews, limits and cleanup on delete or removal                  |
+| Images            | Cloudinary uploads (toolbar, paste, drop) with previews, limits and cleanup; images from other articles are copied in          |
 | Settings          | Persisted profile/preferences; unavailable operations explained in place                                                       |
 | Authentication    | Login/sign-up/sign-out, verification OTP, password recovery, Argon2id credentials and database sessions; email slice validated |
 | Account data      | Real name/email in the account menu; persisted name, spellcheck and editor width preferences                                   |
@@ -84,8 +84,10 @@ controls do not perform backend operations.
 
 ### Known follow-ups
 
-- **Toasts are a design-phase stand-in.** `ToastViewport` exists so the visual language is defined;
-  swap it for `sonner` in the functional build, keeping the same tokens.
+- **Toasts are our own, not `sonner`.** `modules/shell` owns them: `notify()` in
+  `state/workspace-chrome.tsx`, the queue in `utils/toast-queue.ts` (tested), and the yellow-seal
+  card in `components/toast-viewport.tsx`. Where they're used, and where they deliberately aren't, is
+  in `../TOAST_PLAN.md`. The public `/view` reader has no workspace chrome and keeps its banner.
 - **Snapshots lag the live document slightly.** The Postgres copy trails Liveblocks by about ten
   seconds while someone types. See the realtime setup for revocation and free-plan limits.
 
@@ -438,7 +440,9 @@ Checked against the Vercel Web Interface Guidelines.
 - Focus is never removed. The global `:focus-visible` ring is yellow at 65% with an inner void ring
   so it reads on any surface.
 - Toggles expose state with `aria-pressed`; tabs and menus come from Base UI with correct roles.
-- Async regions (`toasts`, the inbox) are `aria-live="polite"`.
+- Async regions (the inbox) are `aria-live="polite"`. Toasts are read from two always-present
+  screen-reader regions: `role="status"` for success and info, `role="alert"` for errors. The
+  visible stack isn't live itself, so nothing is read twice.
 - Inputs carry `autocomplete`, a correct `type`, and `spellCheck={false}` on emails and search.
 - Colour never carries meaning alone: presence has a name flag, semantic states have an icon and a
   label, roles are spelled out.
@@ -486,7 +490,7 @@ land.
 ## Scripts
 
 `pnpm test` runs Vitest unit tests and migration-backed PostgreSQL integration tests with PGlite.
-The current suite has 126 tests across thirteen files, including image uploads, export formats, auth/OTP/recovery, session boundaries,
+The current suite has 143 tests across sixteen files, including image uploads and their placeholders, export formats, the toast queue, auth/OTP/recovery, session boundaries,
 safe auth logging, mail budgets, article CRUD/isolation, sharing/claim/invitation email/download contracts,
 save queues, validation and UI class merging. Automated auth
 tests use a recording sender and do not send real emails or require a Resend key. Browser checks

@@ -35,7 +35,7 @@ function AccountMenu() {
       router.replace("/login");
       router.refresh();
     } catch {
-      notify("Could not sign out. Please try again.", "danger");
+      notify({ title: "Couldn’t sign out", description: "Try again.", tone: "danger" });
     } finally {
       setSigningOut(false);
     }

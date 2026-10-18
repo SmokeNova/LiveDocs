@@ -28,8 +28,9 @@ export function ArticleReader({ initial }: { initial: ReaderArticle }) {
   const [railOpen, setRailOpen] = useState(false);
   const [error, setError] = useState("");
   const download = useDownload(
-    initial.canDownload ? `/api/public/articles/${initial.id}/download` : undefined,
-    setError,
+    // Follows the refreshed article, so turning downloads on while someone reads works at once.
+    article?.canDownload ? `/api/public/articles/${initial.id}/download` : undefined,
+    (message) => setError(`Download failed. ${message}`),
   );
   const editor = useEditor({
     extensions,

@@ -61,7 +61,12 @@ export function RichTextEditor({
         placeholder,
         collaboration,
         ...(editable
-          ? [ImageUpload.configure({ articleId, onError: (message) => notify(message, "danger") })]
+          ? [
+              ImageUpload.configure({
+                articleId,
+                onError: (error) => notify({ ...error, tone: "danger" }),
+              }),
+            ]
           : []),
       ],
       editable,
