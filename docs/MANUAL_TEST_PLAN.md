@@ -194,6 +194,8 @@ renamed to `.png` (or a `.bmp`).
 - [ ] **IMG-11b Image limit.** Put 10 images in one article, then add another. → Its preview shows,
       then disappears with an "Image limit reached" toast. Delete one image, wait ~10 s, add again.
       → It uploads.
+- [ ] **IMG-11c Daily upload limit.** (Optional, slow) After 50 uploads in 24 hours, add another.
+      → Preview disappears with a "Daily upload limit reached" toast.
 - [ ] **IMG-11 More than 10.** Pick 11+ images. → "Only 10 images at a time" toast; the first 10
       upload.
 - [ ] **IMG-12 Typing during upload.** Insert an image, then keep typing while it uploads. → The
@@ -422,6 +424,9 @@ the editor, so they should carry over when you move between them.
       lands in that page's main content.
 - [ ] **NAV-14 Liveblocks badge.** Open an article. → The "Powered by Liveblocks" badge is
       bottom-left. Go to the list, then Settings. → The badge is gone; "Save changes" is clickable.
+- [ ] **NAV-14b Header switches with the title.** From the list, open an article (and use Back).
+      → The header never shows the article title next to the full nav/search bar; it changes to
+      the editor layout in the same moment the title appears.
 - [ ] **NAV-15 Sign out and in as someone else.** Sign out from an article page, sign in as B. →
       Nothing of A's (list, toasts, notifications) shows for B.
 
