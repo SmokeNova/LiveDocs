@@ -483,6 +483,14 @@ the editor, so they should carry over when you move between them.
 - [ ] **PROD-09** Password reset email arrives and works.
 - [ ] **PROD-10** Delete the test article; no errors in the Vercel logs.
 
+## 23. Pull request checks (CI)
+
+- [ ] **CI-01 Runs on a PR.** Open a pull request into `main`. → The "Type check, lint and test"
+      check starts by itself and passes; it runs no build.
+- [ ] **CI-02 Reports every failure.** On a throwaway branch, add a type error and an unused
+      variable. → The check fails at Type check, and Lint and Test still run and report.
+- [ ] **CI-03 New pushes.** Push twice quickly to the same PR. → The older run is cancelled.
+
 ---
 
 ## Recording results

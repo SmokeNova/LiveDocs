@@ -487,12 +487,23 @@ feat(editor): add comment thread resolve toggle
 TypeScript, and `prettier --write` on everything else. A commit that cannot lint clean does not
 land.
 
+### Pull request checks
+
+`.github/workflows/ci.yml` runs on every pull request into `main`: a type check, lint and the
+tests, on Node 24 with the pnpm version from `packageManager`. It needs no secrets. It does not
+build or deploy; after merge, Vercel builds and deploys, and a failed build doesn't deploy.
+
+The type check runs `pnpm exec next typegen` before `pnpm typecheck`. `next-env.d.ts` and
+`.next/types` are git-ignored, and pages and routes use the generated `PageProps`, `LayoutProps`
+and `RouteContext` types, so `tsc` fails on a fresh checkout without them. Run the same pair
+locally if `tsc` complains about those names.
+
 ---
 
 ## Scripts
 
 `pnpm test` runs Vitest unit tests and migration-backed PostgreSQL integration tests with PGlite.
-The current suite has 143 tests across sixteen files, including image uploads and their placeholders, export formats, the toast queue, auth/OTP/recovery, session boundaries,
+The current suite has 147 tests across sixteen files, including image uploads and their placeholders, export formats, the toast queue, auth/OTP/recovery, session boundaries,
 safe auth logging, mail budgets, article CRUD/isolation, sharing/claim/invitation email/download contracts,
 save queues, validation and UI class merging. Automated auth
 tests use a recording sender and do not send real emails or require a Resend key. Browser checks
