@@ -15,8 +15,9 @@ import { WorkspaceChromeProvider } from "../state/workspace-chrome";
 
 /**
  * Everything that must exist on every authenticated screen: the tooltip
- * provider, the ⌘K palette, and the toast viewport. Both the app shell and the
- * editor mount this, so the palette works from either.
+ * provider, the ⌘K palette, the toast viewport and the query cache. The shared
+ * `(workspace)` layout mounts it once, so toasts, the cache and the inbox
+ * survive moving between the article list, settings and an article.
  */
 function WorkspaceChrome({ children, account }: { children: React.ReactNode; account: Account }) {
   return (
