@@ -10,6 +10,7 @@ import type {
 import { articleIdSchema } from "@/modules/articles/schemas";
 import { resolveArticleAccess, requireCapability } from "@/modules/sharing/data/article-access";
 import { invitationEmail } from "@/modules/sharing/data/invitation-email";
+import { MAX_RECIPIENTS } from "@/modules/sharing/constants";
 import {
   inviteSchema,
   policySchema,
@@ -33,7 +34,12 @@ type Outgoing = { shareId: string; generation: number; to: string; template: Aut
 
 const INVITATION_TTL = 7 * 86_400_000;
 const RESEND_COOLDOWN = 60_000;
-const MAX_RECIPIENTS = 10;
+const recipientLimit = () =>
+  new AppError(
+    429,
+    "RECIPIENT_LIMIT",
+    `Up to ${MAX_RECIPIENTS + 1} people can work on an article, including you. Remove someone to invite another.`,
+  );
 const expired = (s: Share, now: Date) => s.state === "pending" && s.expiresAt <= now;
 
 async function advance(tx: ArticleTransaction, id: string) {
@@ -371,12 +377,7 @@ export function sharingService(
           await updateRole(tx, policy, existing, values.role);
           return { shareId: existing.id, message: null, policy };
         }
-        if ((await activeRecipients(tx, id, now)) >= MAX_RECIPIENTS)
-          throw new AppError(
-            429,
-            "RECIPIENT_LIMIT",
-            `You can share an article with up to ${MAX_RECIPIENTS} people.`,
-          );
+        if ((await activeRecipients(tx, id, now)) >= MAX_RECIPIENTS) throw recipientLimit();
         const recipient = await verifiedAccount(tx, values.email);
         const data = {
           email: values.email,
@@ -477,11 +478,7 @@ export function sharingService(
             "Wait a minute before resending this invitation.",
           );
         if (expired(share, now) && (await activeRecipients(tx, id, now)) >= MAX_RECIPIENTS)
-          throw new AppError(
-            429,
-            "RECIPIENT_LIMIT",
-            `You can share an article with up to ${MAX_RECIPIENTS} people.`,
-          );
+          throw recipientLimit();
         // The recipient may have verified an account since the first invitation.
         const recipient = share.state === "pending" ? await verifiedAccount(tx, share.email) : null;
         const [updated] = await tx

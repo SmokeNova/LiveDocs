@@ -5,9 +5,11 @@ import { ReplaceStep } from "@tiptap/pm/transform";
 import { ySyncPluginKey } from "y-prosemirror";
 import { IMAGE_MIME_TYPES } from "@/modules/media/constants";
 import {
+  isUploadLimit,
   preloadImage,
   requestImageUpload,
   sendImage,
+  type UploadRequestError,
 } from "@/modules/media/data/image-upload-client";
 import {
   altFromFilename,
@@ -17,6 +19,7 @@ import {
 } from "@/modules/media/utils/image-paths";
 import {
   uploadFailureToast,
+  uploadLimitToast,
   type UploadError,
   type UploadFailure,
 } from "@/modules/media/utils/upload-failures";
@@ -137,6 +140,7 @@ function uploadImages(editor: Editor, options: Options, files: File[], pos?: num
   });
   report(options, uploadFailureToast(rejected, "upload-rejected"));
   const failures: UploadFailure[] = [];
+  const limited: UploadRequestError[] = [];
   // Every file uploads at once, but each waits for the one before it to land, so the images
   // appear in the order they were picked rather than the order they finish.
   let landed = Promise.resolve();
@@ -155,7 +159,8 @@ function uploadImages(editor: Editor, options: Options, files: File[], pos?: num
       if (editor.isDestroyed) return;
       if ("error" in result) {
         editor.view.dispatch(removeUploadPlaceholder(editor.state.tr, id));
-        if (!cancelled(result.error))
+        if (isUploadLimit(result.error)) limited.push(result.error);
+        else if (!cancelled(result.error))
           failures.push({ name: file.name, message: messageOf(result.error) });
         return;
       }
@@ -176,7 +181,11 @@ function uploadImages(editor: Editor, options: Options, files: File[], pos?: num
     });
   }
   void landed.then(() => {
-    if (!editor.isDestroyed) report(options, uploadFailureToast(failures, "upload-failed"));
+    if (editor.isDestroyed) return;
+    // The last refusal is the one that stopped the batch (an article fills before a day runs out).
+    const last = limited.at(-1);
+    if (last) report(options, uploadLimitToast(last.code!, last.message, limited.length));
+    report(options, uploadFailureToast(failures, "upload-failed"));
   });
 }
 

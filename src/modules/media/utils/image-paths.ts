@@ -59,7 +59,8 @@ export function referencedImageIds(content: JSONContent, articleId: string) {
 /** Why a file can't be uploaded, or null. Mirrors what Cloudinary will accept. */
 export function imageFileError(file: File) {
   if (!IMAGE_MIME_TYPES.includes(file.type)) return "Upload a PNG, JPEG, WebP or GIF image.";
-  if (file.size > MAX_IMAGE_BYTES) return "Images can be up to 10 MB.";
+  if (file.size > MAX_IMAGE_BYTES)
+    return `Images can be up to ${MAX_IMAGE_BYTES / 1024 / 1024} MB.`;
   return null;
 }
 

@@ -30,7 +30,7 @@ Verified accounts are emailed a direct article link; everyone else is emailed `/
 
 Each share stores `email_status` (`sent` means Resend accepted it, not inbox delivery; `failed`) and `emailed_at`. Email is sent after the access change commits, so a provider outage never removes access; the share dialog shows a failed email with a Resend action (one-minute cooldown per share). There is no retry scheduler or delivery webhook.
 
-Ten active or unexpired pending recipients/article; twenty invitation messages/owner/UTC day. Invitation recipients also share one-minute/three-per-hour request caps. Auth and invitations share eighty provider-message reservations/UTC day and 2,400/UTC calendar month. Other applications on the Resend account use its external allowance independently. HTTP sharing/inbox operations have sixty requests/account/route/minute limits.
+Nine active or unexpired pending recipients/article (`MAX_RECIPIENTS`), so ten people with the owner; the share dialog shows "N of 10 people", and at the limit the invite field and Renew are disabled with an explanation; twenty invitation messages/owner/UTC day. Invitation recipients also share one-minute/three-per-hour request caps. Auth and invitations share eighty provider-message reservations/UTC day and 2,400/UTC calendar month. Other applications on the Resend account use its external allowance independently. HTTP sharing/inbox operations have sixty requests/account/route/minute limits.
 
 ## One-time legacy verification
 

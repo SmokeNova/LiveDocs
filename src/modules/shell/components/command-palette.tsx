@@ -9,6 +9,8 @@ import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { Kbd } from "@/common-components/ui/kbd";
 import { Skeleton } from "@/common-components/ui/skeleton";
 import { createArticle, fetchArticles } from "@/modules/articles/data/articles-client";
+import { ARTICLE_LIMIT_HINT, MAX_ARTICLES } from "@/modules/articles/constants";
+import type { ArticleList } from "@/modules/articles/types";
 import { cn } from "@/lib/utils";
 
 import type { CommandItemKind } from "../types";
@@ -20,6 +22,8 @@ type CommandRow = {
   label: string;
   kind: CommandItemKind;
   run: () => void;
+  /** Shown under the label when the command can't run right now, and why. */
+  unavailable?: string;
 };
 
 const SKELETON_TITLE_WIDTHS = ["w-3/5", "w-2/5", "w-1/2", "w-1/3"] as const;
@@ -100,12 +104,23 @@ function CommandPalette() {
       },
     }));
 
+    // While a search loads, the newest list already cached still knows how many articles you own.
+    const known =
+      articleQuery.data ??
+      client
+        .getQueriesData<ArticleList>({ queryKey: ["articles"] })
+        .map(([, list]) => list)
+        .filter((list) => list !== undefined)
+        .sort((a, b) => Date.parse(b.asOf) - Date.parse(a.asOf))[0];
+    const full = (known?.ownedTotal ?? 0) >= MAX_ARTICLES;
     const actions = [
       {
         id: "action-new",
         label: "New article",
         kind: "Action" as const,
+        unavailable: full ? ARTICLE_LIMIT_HINT : undefined,
         run: () => {
+          if (full) return;
           close();
           if (!create.isPending) create.mutate();
         },
@@ -124,7 +139,7 @@ function CommandPalette() {
     ) satisfies CommandRow[];
 
     return [...articles, ...actions];
-  }, [close, query, searching, articleQuery.data, navigate, create]);
+  }, [close, query, searching, articleQuery.data, navigate, create, client]);
 
   function handleKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
     if (!rows.length) return;
@@ -232,12 +247,14 @@ function CommandPalette() {
                       id={`${listId}-${index}`}
                       role="option"
                       aria-selected={index === activeIndex}
+                      aria-disabled={row.unavailable ? true : undefined}
                       tabIndex={-1}
                       type="button"
                       onClick={row.run}
                       onMouseMove={() => setActiveIndex(index)}
                       className={cn(
                         "flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-left",
+                        "aria-disabled:cursor-not-allowed",
                         "transition-colors duration-(--duration-fast) motion-reduce:transition-none",
                         "hover:bg-white/5 focus-visible:bg-white/5",
                         index === activeIndex && "bg-white/6",
@@ -250,7 +267,21 @@ function CommandPalette() {
                       >
                         <Icon aria-hidden="true" className="size-4" />
                       </span>
-                      <span className="text-ui text-bone min-w-0 flex-1 truncate">{row.label}</span>
+                      <span className="min-w-0 flex-1">
+                        <span
+                          className={cn(
+                            "text-ui block truncate",
+                            row.unavailable ? "text-ash" : "text-bone",
+                          )}
+                        >
+                          {row.label}
+                        </span>
+                        {row.unavailable ? (
+                          <span className="text-meta text-ash block text-pretty">
+                            {row.unavailable}
+                          </span>
+                        ) : null}
+                      </span>
                       <span className="text-meta text-ash hidden sm:block">{row.kind}</span>
                     </button>
                   );

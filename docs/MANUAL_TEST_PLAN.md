@@ -28,7 +28,7 @@ be signed in at the same time. A phone, or devtools device mode at 375 px, for t
 `BETTER_AUTH_URL`, `RESEND_API_KEY`, `AUTH_EMAIL_FROM`, `LIVEBLOCKS_SECRET_KEY` and
 `CLOUDINARY_URL` set, and `pnpm db:check` passes.
 
-**Test images:** a small PNG, a JPEG, a WebP, a GIF, one image over 10 MB, and a non-image file
+**Test images:** a small PNG, a JPEG, a WebP, a GIF, one image over 5 MB, and a non-image file
 renamed to `.png` (or a `.bmp`).
 
 ---
@@ -123,8 +123,9 @@ renamed to `.png` (or a `.bmp`).
       an "Article deleted" toast names it; the row disappears. Cancel leaves it untouched.
 - [ ] **LIST-10 Delete is owner-only.** As B, look at an article shared with you. → No delete
       action.
-- [ ] **LIST-11 Article limit.** (Optional, slow) At 100 owned articles, create another. → Clear
-      error (banner or toast); no 101st article.
+- [ ] **LIST-11 Article limit.** Watch the "N of 20 articles" meter as you create articles. At 20,
+      New Article is disabled; hovering or focusing it explains why, and ⌘K shows "New article"
+      disabled with the same reason. Delete one. → The meter drops and the button works again.
 - [ ] **LIST-12 Loading.** Throttle the network (devtools "Slow 3G"). → Table headers and controls
       stay; only data cells shimmer.
 - [ ] **LIST-13 Responsive.** Check at all widths. → Access column appears from 640 px, People
@@ -184,12 +185,15 @@ renamed to `.png` (or a `.bmp`).
 - [ ] **IMG-04 Drag and drop.** Drop an image file into the document. → Lands where dropped.
 - [ ] **IMG-05 Image by URL.** Image popover → paste a public image URL. → Inserted.
 - [ ] **IMG-06 Alt text.** Edit an image's alt text. → Saved after reload.
-- [ ] **IMG-07 Too big.** Upload the >10 MB file. → Error toast right away, before any upload.
+- [ ] **IMG-07 Too big.** Upload the >5 MB file. → Error toast right away, before any upload.
 - [ ] **IMG-08 Wrong type.** Upload the non-image file. → Error toast right away.
 - [ ] **IMG-09 Batch order.** Select 3–5 images at once, at the end of a paragraph and again in the
       middle of one. → They land in the order you picked them, not the order they finish.
 - [ ] **IMG-10 Mixed batch.** Pick 2 good images and 1 bad file together. → One error toast
       straight away for the bad file; the good ones still upload.
+- [ ] **IMG-11b Image limit.** Put 10 images in one article, then add another. → Its preview shows,
+      then disappears with an "Image limit reached" toast. Delete one image, wait ~10 s, add again.
+      → It uploads.
 - [ ] **IMG-11 More than 10.** Pick 11+ images. → "Only 10 images at a time" toast; the first 10
       upload.
 - [ ] **IMG-12 Typing during upload.** Insert an image, then keep typing while it uploads. → The
@@ -245,7 +249,9 @@ renamed to `.png` (or a `.bmp`).
       gets an email linking to sign up with the invite.
 - [ ] **SH-04 Invite validation.** Invalid email, your own email, an already invited email with
       the same role. → Clear inline messages. Re-inviting with another role changes the role.
-- [ ] **SH-05 Recipient limit.** Invite 11 different emails. → The 11th is refused (limit 10).
+- [ ] **SH-05 Recipient limit.** The dialog shows "N of 10 people" (you included). Invite until it
+      reads 10 of 10. → The email field says "This article is full" with an explanation, and an
+      expired invitation's Renew is disabled with a tooltip. Remove someone. → Inviting works again.
 - [ ] **SH-06 Change role.** Change B Viewer → Editor. → "Access updated" toast naming B.
 - [ ] **SH-07 Remove access.** Choose "Remove access" for B. → "Access removed" toast; B leaves the
       list.
@@ -414,9 +420,8 @@ the editor, so they should carry over when you move between them.
       asked or it saves first.
 - [ ] **NAV-13 Skip link.** On each page press Tab once, then Enter on "Skip to content". → Focus
       lands in that page's main content.
-- [ ] **NAV-14 Liveblocks badge (known issue).** Open an article, then go to Settings. → Note
-      whether the "Powered by Liveblocks" badge still shows and covers "Save changes". Known open
-      issue; record what you see.
+- [ ] **NAV-14 Liveblocks badge.** Open an article. → The "Powered by Liveblocks" badge is
+      bottom-left. Go to the list, then Settings. → The badge is gone; "Save changes" is clickable.
 - [ ] **NAV-15 Sign out and in as someone else.** Sign out from an article page, sign in as B. →
       Nothing of A's (list, toasts, notifications) shows for B.
 

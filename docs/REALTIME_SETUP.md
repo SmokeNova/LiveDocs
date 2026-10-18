@@ -70,5 +70,9 @@ the public page keep working from the saved snapshot.
   while the person still holds a grant; Liveblocks has no per-user disconnect. Removing their
   access does.
 - Free plan: up to 10 simultaneous connections per room, 3,000 multi-person minutes per month
-  (solo editing is free), and the Liveblocks badge stays visible.
+  (solo editing is free), and the Liveblocks badge stays visible. Sharing allows the owner plus 9
+  people, so ten people fit a room (one tab each; extra tabs count as extra connections).
+- The badge: Liveblocks adds it when a room connects and never removes it. `CollaborationRoom`
+  places it bottom-left (clear of the toasts) and removes it on unmount, so it doesn't stay over
+  the list or Settings; the next room adds it back. Liveblocks' own badge has a hide button.
 - Comments, mentions, offline editing, version history and the `ydocUpdated` webhook are not used.

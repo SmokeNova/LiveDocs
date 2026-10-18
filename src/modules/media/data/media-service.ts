@@ -1,6 +1,9 @@
-import { and, count, eq, gt, inArray, isNotNull, isNull, lt, notInArray } from "drizzle-orm";
+import { and, count, eq, gt, inArray, isNotNull, isNull, lt, notInArray, or } from "drizzle-orm";
 import type { JSONContent } from "@tiptap/core";
-import type { ArticleDatabase } from "@/modules/articles/data/article-repository";
+import {
+  articleRepository,
+  type ArticleDatabase,
+} from "@/modules/articles/data/article-repository";
 import { articleIdSchema } from "@/modules/articles/schemas";
 import {
   DETACHED_IMAGE_TTL_MS,
@@ -8,6 +11,7 @@ import {
   INCOMING_TRANSFORMATION,
   MAX_IMAGES_PER_ARTICLE,
   MAX_UPLOADS_PER_DAY,
+  PENDING_UPLOAD_MS,
   UPLOAD_GRACE_MS,
 } from "@/modules/media/constants";
 import type { ImageUploadTicket, MediaGateway } from "@/modules/media/types";
@@ -21,61 +25,92 @@ import { AppError } from "@/server/errors";
  * never pass through our functions. Postgres records each upload for limits and cleanup; the
  * document itself holds only the delivery URL.
  */
-export function mediaService(db: ArticleDatabase, media: MediaGateway, now = () => new Date()) {
+export function mediaService(
+  db: ArticleDatabase,
+  media: MediaGateway,
+  now = () => new Date(),
+  hooks: {
+    /** Copies the live document into the saved copy; true when that changed it. */
+    refresh?: (articleId: string) => Promise<boolean>;
+  } = {},
+) {
+  /** Reserves an image slot and signs a one-file upload into the article's folder. */
+  function reserve(actorId: string, articleId: string): Promise<ImageUploadTicket> {
+    return db.transaction(async (tx) => {
+      // The row lock orders concurrent uploads, so the per-article limit holds.
+      const { access } = await resolveArticleAccess(tx, articleId, actorId, { lock: true });
+      requireCapability(access, "canEdit");
+      // An image holds a slot while the saved copy shows it, or while its upload is so recent it
+      // may not have got there yet. Removing an image frees its slot at the next snapshot.
+      const saved = await articleRepository(tx).readDocument(articleId);
+      const shown = saved ? referencedImageIds(saved as JSONContent, articleId) : [];
+      const recent = gt(articleImages.createdAt, new Date(now().getTime() - PENDING_UPLOAD_MS));
+      const [inArticle] = await tx
+        .select({ value: count() })
+        .from(articleImages)
+        .where(
+          and(
+            eq(articleImages.articleId, articleId),
+            shown.length ? or(inArray(articleImages.id, shown), recent) : recent,
+          ),
+        );
+      if (inArticle.value >= MAX_IMAGES_PER_ARTICLE)
+        throw new AppError(
+          429,
+          "IMAGE_LIMIT",
+          `An article can hold up to ${MAX_IMAGES_PER_ARTICLE} images. Remove one to add another.`,
+        );
+      const [today] = await tx
+        .select({ value: count() })
+        .from(articleImages)
+        .where(
+          and(
+            eq(articleImages.uploadedBy, actorId),
+            gt(articleImages.createdAt, new Date(now().getTime() - 86_400_000)),
+          ),
+        );
+      if (today.value >= MAX_UPLOADS_PER_DAY)
+        throw new AppError(
+          429,
+          "UPLOAD_LIMIT",
+          `You can upload up to ${MAX_UPLOADS_PER_DAY} images a day. Try again tomorrow.`,
+        );
+      const [row] = await tx
+        .insert(articleImages)
+        .values({ articleId, uploadedBy: actorId, createdAt: now() })
+        .returning({ id: articleImages.id });
+      const params = {
+        allowed_formats: IMAGE_FORMATS,
+        // A reused signature can never replace an image someone already placed.
+        overwrite: "false",
+        public_id: imagePublicId(articleId, row.id),
+        timestamp: String(Math.floor(now().getTime() / 1000)),
+        transformation: INCOMING_TRANSFORMATION,
+      };
+      // Signing throws MEDIA_NOT_CONFIGURED before commit, so no slot is used up.
+      const { cloudName, apiKey, signature } = media.signUpload(params);
+      return {
+        cloudName,
+        publicId: params.public_id,
+        uploadUrl: `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/image/upload`,
+        fields: { ...params, api_key: apiKey, signature },
+      };
+    });
+  }
+
   return {
-    /** Reserves an image slot and signs a one-file upload into the article's folder. */
     async createUpload(actorId: string, input: unknown): Promise<ImageUploadTicket> {
       const articleId = articleIdSchema.parse(input);
-      return db.transaction(async (tx) => {
-        // The row lock orders concurrent uploads, so the per-article limit holds.
-        const { access } = await resolveArticleAccess(tx, articleId, actorId, { lock: true });
-        requireCapability(access, "canEdit");
-        const [inArticle] = await tx
-          .select({ value: count() })
-          .from(articleImages)
-          .where(and(eq(articleImages.articleId, articleId), isNull(articleImages.detachedAt)));
-        if (inArticle.value >= MAX_IMAGES_PER_ARTICLE)
-          throw new AppError(
-            429,
-            "IMAGE_LIMIT",
-            `An article can hold up to ${MAX_IMAGES_PER_ARTICLE} images. Remove one to add another.`,
-          );
-        const [today] = await tx
-          .select({ value: count() })
-          .from(articleImages)
-          .where(
-            and(
-              eq(articleImages.uploadedBy, actorId),
-              gt(articleImages.createdAt, new Date(now().getTime() - 86_400_000)),
-            ),
-          );
-        if (today.value >= MAX_UPLOADS_PER_DAY)
-          throw new AppError(
-            429,
-            "UPLOAD_LIMIT",
-            `You can upload up to ${MAX_UPLOADS_PER_DAY} images a day. Try again tomorrow.`,
-          );
-        const [row] = await tx
-          .insert(articleImages)
-          .values({ articleId, uploadedBy: actorId, createdAt: now() })
-          .returning({ id: articleImages.id });
-        const params = {
-          allowed_formats: IMAGE_FORMATS,
-          // A reused signature can never replace an image someone already placed.
-          overwrite: "false",
-          public_id: imagePublicId(articleId, row.id),
-          timestamp: String(Math.floor(now().getTime() / 1000)),
-          transformation: INCOMING_TRANSFORMATION,
-        };
-        // Signing throws MEDIA_NOT_CONFIGURED before commit, so no slot is used up.
-        const { cloudName, apiKey, signature } = media.signUpload(params);
-        return {
-          cloudName,
-          publicId: params.public_id,
-          uploadUrl: `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/image/upload`,
-          fields: { ...params, api_key: apiKey, signature },
-        };
-      });
+      try {
+        return await reserve(actorId, articleId);
+      } catch (error) {
+        // The saved copy trails the live document by a few seconds, so an image removed just now
+        // can still count. A full article gets one more look against a fresh copy.
+        if (!(error instanceof AppError) || error.code !== "IMAGE_LIMIT" || !hooks.refresh)
+          throw error;
+        if (!(await hooks.refresh(articleId).catch(() => false))) throw error;
+        return reserve(actorId, articleId);
+      }
     },
 
     /** Runs after the article row is gone. Failure leaves files nobody can reach, so it's logged. */
