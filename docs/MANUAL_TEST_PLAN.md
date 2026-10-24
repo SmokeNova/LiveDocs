@@ -507,6 +507,59 @@ the editor, so they should carry over when you move between them.
       variable. → The check fails at Type check, and Lint and Test still run and report.
 - [ ] **CI-03 New pushes.** Push twice quickly to the same PR. → The older run is cancelled.
 
+## 24. Landing page (`/`)
+
+- [ ] **LAND-01 Signed out.** Open `/` in a private window. → Header, hero, "How it works" and the
+      footer. No pill above the headline. The hero reads "Write together, on the same page." with
+      Create account (yellow, arrow) and Log in, and the editor screenshot beside it: an article,
+      Daniel Reyes's named selection and the Insights panel.
+- [ ] **LAND-02 Signed in.** Open `/` while signed in. → You go straight to `/articles`.
+- [ ] **LAND-03 Header matches the app.** Compare the landing header with the signed-in header at the
+      same width. → Same 64 px height, same 20 px (phone) / 24 px side gutters, the real logo at the
+      far left, and "How it works" / "Log in" look and hover exactly like Articles / Settings (fog
+      text, a soft white wash on hover). A faint yellow line runs along the bottom edge.
+- [ ] **LAND-04 How it works.** Click "How it works" in the header. → The page scrolls so the
+      section starts right under the header, and the header item turns yellow (active) while the
+      section is on screen; scroll back to the top and it returns to grey.
+- [ ] **LAND-05 Hero layout.** Desktop (1024 px and up): text left, screenshot right, a soft yellow
+      light behind both. Narrow the window below 1024 px. → The screenshot drops under the buttons;
+      nothing is cut off.
+- [ ] **LAND-06 Steps.** Scroll to "How it works". → Four steps (Create an account, Start an
+      article, Invite collaborators, Write together). Desktop: one row; the numbered markers turn
+      yellow and a yellow line runs from 1 to 4 the first time the row comes into view, ending at
+      step 4. Below
+      1024 px: a vertical timeline. No Create account block after the steps.
+- [ ] **LAND-07 Reduced motion.** Turn on "reduce motion" in the OS and reload. → The steps are
+      already lit, with no running line.
+- [ ] **LAND-08 Footer.** → Logo, "Write it together. Share it when it’s ready.", How it
+      works / Log in / Create account, then "LiveDocs is a portfolio showcase project." with GitHub,
+      LinkedIn, Portfolio and Email icons. No author name. The three web icons open a new tab
+      (placeholder addresses until real ones are set in `modules/landing/constants.ts`); Email opens
+      a mail draft.
+- [ ] **LAND-09 Phone (320 and 375 px).** → No sideways scroll; the header shows the logo without
+      the wordmark, Log in and Create account; the headline, buttons and screenshot fit.
+- [ ] **LAND-10 Actions.** Each Create account goes to `/signup`, each Log in to `/login`.
+- [ ] **LAND-11 Keyboard.** Press Tab on a fresh load. → "Skip to content" appears first, then the
+      header links in order, each with the yellow focus ring.
+
+## 25. Maintenance mode
+
+Needs `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` (see `docs/MAINTENANCE_SETUP.md`).
+
+- [ ] **MNT-01 Off.** With the key unset or `false`, `GET /api/maintenance` → `{"maintenance":false}`
+      and the app works normally; `/maintenance` redirects to `/`.
+- [ ] **MNT-02 On, pages.** `SET livedocs:maintenance true`, wait 10 s, open `/`, `/articles`,
+      `/login` and a `/view/<id>` link. → Each lands on "We'll be right back", with the large logo
+      centred above the heading (the same size as on the login page). Check it at 375 px too.
+- [ ] **MNT-03 On, APIs.** `curl -i /api/articles` and a sign-in POST. → `503` with
+      `Retry-After: 60` and the maintenance message. `/api/health` still returns `{"status":"ok"}`.
+- [ ] **MNT-04 Open tab, going down.** Leave an article and the list open, then turn it on. → Within
+      about 30 s each tab moves to the maintenance page by itself.
+- [ ] **MNT-05 Open tab, coming back.** On the maintenance page, set the key to `false`. → Within
+      about 30 s the tab returns to the app by itself.
+- [ ] **MNT-06 Noom unaffected.** Toggling `livedocs:maintenance` doesn't change Noom, and
+      `noom:maintenance` doesn't change LiveDocs.
+
 ---
 
 ## Recording results

@@ -17,6 +17,7 @@ A collaborative article editor in development, with private and shared writing, 
 - **Images and downloads:** [Media setup](docs/MEDIA_SETUP.md).
 - **Database and Vercel setup:** [Authentication setup](docs/AUTH_SETUP.md)
 - **Account emails and recovery:** [Email setup](docs/EMAIL_SETUP.md).
+- **Maintenance mode:** [Maintenance setup](docs/MAINTENANCE_SETUP.md).
 
 ---
 
@@ -73,6 +74,8 @@ and authenticated pages do.
 | Account data      | Real name/email in the account menu; persisted name, spellcheck and editor width preferences                                   |
 | Database          | Neon-compatible Postgres pool, Drizzle schema/migrations, validation and connection check scripts                              |
 | Errors            | Shared `StatusScreen` for not-found, error, no-access, access-ended and unavailable public links                               |
+| Landing page      | `/` for signed-out visitors: hero beside a real editor screenshot, four steps, footer; signed-in visitors go to `/articles`    |
+| Maintenance mode  | A Redis flag redirects every page to `/maintenance`, refuses APIs with 503 and moves open tabs over within about 30 seconds    |
 
 ### Deliberately not built yet
 
@@ -129,7 +132,8 @@ src/
 │  ├─ layout.tsx                   # fonts, metadata, <html>/<body>
 │  ├─ globals.css                  # the entire design-token system
 │  ├─ not-found.tsx
-│  ├─ page.tsx                     # redirects to /articles
+│  ├─ page.tsx                     # landing page (signed-in visitors are sent to /articles)
+│  ├─ maintenance/page.tsx         # shown everywhere while maintenance mode is on
 │  └─ (workspace)/                 # signed-in screens: one chrome, header and query cache
 │     ├─ layout.tsx                # WorkspaceChrome, skip link and app header, mounted once
 │     ├─ (app)/                    # centred pages that scroll with the window
@@ -143,6 +147,7 @@ src/
 ├─ common-components/              # SHARED across ≥2 modules. No feature knowledge.
 │  ├─ ui/                          # shadcn primitives + LiveDocs primitives
 │  ├─ brand/                       # brand mark
+│  ├─ navigation/                  # top-bar nav link shared by the app and landing headers
 │  ├─ feedback/                    # empty states
 │  └─ a11y/                        # skip link
 │
@@ -151,6 +156,8 @@ src/
 │  ├─ articles/                    # CRUD service/repository, APIs, list and query provider
 │  ├─ editor/                      # document schema, save queue, toolbar and insights
 │  ├─ settings/                    # profile, preferences, danger zone
+│  ├─ landing/                     # the signed-out landing page: header, hero, steps, footer
+│  ├─ maintenance/                 # maintenance flag, routing decisions, watcher and screen
 │  └─ collaboration/               # presence: avatars, rings, carets, live badges
 │
 └─ lib/                            # framework-agnostic helpers (cn, Intl formatting)
@@ -167,7 +174,9 @@ tests. They contain no secrets and are imported into runtime code only through s
 Never import database/password/configuration factories into client components. The client auth
 SDK is `src/lib/auth-client.ts`.
 
-`src/proxy.ts` checks only cookie presence for early redirects. Every protected page and account
+`src/proxy.ts` runs on every page and API request. It applies maintenance mode first (see the
+maintenance setup), then makes early redirects from cookie presence alone: `/` to `/articles` for
+people with a session, and protected pages to `/login` for people without. Every protected page and account
 mutation also validates the database session. A cookie-presence check never authorizes data access.
 Better Auth owns identity/session tables; preferences live in `user_profile`. Article metadata
 and JSON document rows are separate and commit atomically. The central sharing resolver authorizes
@@ -284,7 +293,9 @@ revised on 3 October 2026; the existing layout and functionality are preserved.
   search strip has the requested yellow glow; auth actions retain their warm hover shadow.
   Other controls use neutral depth. No large ambient gradients or gradient text. The Insights
   length card and toned status-screen/notification icon tiles carry small local Signal washes
-  (requested on 17 October 2026).
+  (requested on 17 October 2026). The landing page alone adds soft Signal light behind its hero
+  and screenshot and a Signal hairline along its header and footer edges (`bg-landing-glow`,
+  `bg-landing-halo`, `bg-signal-rule`; requested on 24 October 2026).
 - **Presence colours are yellow-free** and never fill a button. Collaborator carets, selections
   and live avatar rings use their stable presence colour and a visible name.
 - Presence colour is set through a static class that assigns `--presence`
@@ -504,7 +515,7 @@ locally if `tsc` complains about those names.
 ## Scripts
 
 `pnpm test` runs Vitest unit tests and migration-backed PostgreSQL integration tests with PGlite.
-The current suite has 157 tests across seventeen files, including account deletion, image uploads and their placeholders, export formats, the toast queue, auth/OTP/recovery, session boundaries,
+The current suite has 165 tests across eighteen files, including maintenance mode, account deletion, image uploads and their placeholders, export formats, the toast queue, auth/OTP/recovery, session boundaries,
 safe auth logging, mail budgets, article CRUD/isolation, sharing/claim/invitation email/download contracts,
 save queues, validation and UI class merging. Automated auth
 tests use a recording sender and do not send real emails or require a Resend key. Browser checks

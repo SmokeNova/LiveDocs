@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 
+import { MaintenanceWatcher } from "@/modules/maintenance/components/maintenance-watcher";
+
 import "./globals.css";
 
 const inter = Inter({
@@ -22,7 +24,7 @@ export const metadata: Metadata = {
     template: "%s · LiveDocs",
   },
   description:
-    "A real-time collaborative article editor — write together with live cursors, presence, comments and mentions.",
+    "A shared editor for articles and long-form writing, where the people you invite write with you in real time.",
 };
 
 export const viewport: Viewport = {
@@ -35,6 +37,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className={`${inter.variable} ${jetBrainsMono.variable} h-full`}>
       <body className="bg-void text-mist text-ui flex min-h-full flex-col font-sans antialiased">
         {children}
+        <MaintenanceWatcher />
       </body>
     </html>
   );

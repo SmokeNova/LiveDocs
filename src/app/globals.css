@@ -82,6 +82,22 @@
     --alpha(var(--color-paper) / 3%),
     transparent
   );
+  /* Landing page only (requested 24 October 2026): soft Signal light behind the hero, and a
+     hairline that brightens toward the middle of the header and footer edges. */
+  --background-image-landing-glow:
+    radial-gradient(56% 60% at 8% -6%, --alpha(var(--color-signal) / 14%), transparent 72%),
+    radial-gradient(44% 52% at 76% 46%, --alpha(var(--color-signal) / 10%), transparent 72%);
+  --background-image-landing-halo: radial-gradient(
+    closest-side,
+    --alpha(var(--color-signal) / 20%),
+    transparent
+  );
+  --background-image-signal-rule: linear-gradient(
+    90deg,
+    transparent,
+    --alpha(var(--color-signal) / 45%) 50%,
+    transparent
+  );
   --background-image-signal-seal: linear-gradient(
     180deg,
     var(--color-signal-lift),

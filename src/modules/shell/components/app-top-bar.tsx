@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { BrandMark } from "@/common-components/brand/brand-mark";
+import { TopNavLink } from "@/common-components/navigation/top-nav-link";
 import { cn } from "@/lib/utils";
 
 import { AccountMenu } from "./account-menu";
@@ -52,22 +53,18 @@ function AppTopBar() {
               const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
 
               return (
-                <Link
+                <TopNavLink
                   key={item.href}
                   href={item.href}
+                  active={active}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "text-ui inline-flex h-10 items-center rounded-lg px-3 font-medium",
-                    "transition-[color,background,box-shadow] duration-(--duration-fast)",
                     item.href === "/settings" &&
                       (focused ? "hidden 2xl:inline-flex" : "hidden sm:inline-flex"),
-                    active
-                      ? "text-signal-tint bg-white/5"
-                      : "text-fog hover:text-mist hover:bg-white/5",
                   )}
                 >
                   {item.label}
-                </Link>
+                </TopNavLink>
               );
             })}
           </nav>
