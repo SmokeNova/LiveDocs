@@ -24,7 +24,7 @@ export const metadata: Metadata = {
     template: "%s · LiveDocs",
   },
   description:
-    "An editor for articles you write with other people, live, with named cursors and controlled sharing.",
+    "A shared editor for articles and long-form writing, where the people you invite write with you in real time.",
 };
 
 export const viewport: Viewport = {

@@ -1,8 +1,12 @@
-/** What the illustrated article shows; later states keep everything earlier ones added. */
-export type SheetState = "draft" | "invite" | "together" | "link" | "download";
-
-export type StoryStep = {
-  id: SheetState;
+export type LandingStep = {
   title: string;
   body: string;
+};
+
+export type SocialNetwork = "github" | "linkedin" | "website" | "email";
+
+export type SocialLink = {
+  network: SocialNetwork;
+  label: string;
+  href: string;
 };

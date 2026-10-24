@@ -509,21 +509,38 @@ the editor, so they should carry over when you move between them.
 
 ## 24. Landing page (`/`)
 
-- [ ] **LAND-01 Signed out.** Open `/` in a private window. → The landing page: "Write together, on
-      the same page.", Create account (yellow) and Log in, and an editor sheet where two named
-      cursors work in the same paragraph while Sam's text types out.
+- [ ] **LAND-01 Signed out.** Open `/` in a private window. → Header, hero, "How it works" and the
+      footer. No pill above the headline. The hero reads "Write together, on the same page." with
+      Create account (yellow, arrow) and Log in, and the editor screenshot beside it: an article,
+      Daniel Reyes's named selection and the Insights panel.
 - [ ] **LAND-02 Signed in.** Open `/` while signed in. → You go straight to `/articles`.
-- [ ] **LAND-03 Story (desktop, 1280 px and up).** Scroll slowly. → The sheet sticks beside the
-      steps and changes at each one: draft (your text types out), invite (share panel), together
-      (both cursors), link (public link bar), download (menu). It only ever gains things: Sam's
-      avatar and text and the link bar stay once they've appeared. The current step's number turns
-      yellow and the others dim.
-- [ ] **LAND-04 Step links.** Click a step in the hero's 01–05 list. → The page scrolls to it.
-- [ ] **LAND-05 Phone (375 px).** → No sideways scroll; the hero sheet sits under the buttons and
-      every step except 03 has its own small sheet; the share panel and download menu fit.
-- [ ] **LAND-06 Reduced motion.** Turn on "reduce motion" in the OS and reload. → No typing, no
-      fades; every sheet shows its finished text.
-- [ ] **LAND-07 Actions.** Each Create account goes to `/signup`, each Log in to `/login`.
+- [ ] **LAND-03 Header matches the app.** Compare the landing header with the signed-in header at the
+      same width. → Same 64 px height, same 20 px (phone) / 24 px side gutters, the real logo at the
+      far left, and "How it works" / "Log in" look and hover exactly like Articles / Settings (fog
+      text, a soft white wash on hover). A faint yellow line runs along the bottom edge.
+- [ ] **LAND-04 How it works.** Click "How it works" in the header. → The page scrolls so the
+      section starts right under the header, and the header item turns yellow (active) while the
+      section is on screen; scroll back to the top and it returns to grey.
+- [ ] **LAND-05 Hero layout.** Desktop (1024 px and up): text left, screenshot right, a soft yellow
+      light behind both. Narrow the window below 1024 px. → The screenshot drops under the buttons;
+      nothing is cut off.
+- [ ] **LAND-06 Steps.** Scroll to "How it works". → Four steps (Create an account, Start an
+      article, Invite collaborators, Write together). Desktop: one row; the numbered markers turn
+      yellow and a yellow line runs from 1 to 4 the first time the row comes into view, ending at
+      step 4. Below
+      1024 px: a vertical timeline. No Create account block after the steps.
+- [ ] **LAND-07 Reduced motion.** Turn on "reduce motion" in the OS and reload. → The steps are
+      already lit, with no running line.
+- [ ] **LAND-08 Footer.** → Logo, "Write it together. Share it when it’s ready.", How it
+      works / Log in / Create account, then "LiveDocs is a portfolio showcase project." with GitHub,
+      LinkedIn, Portfolio and Email icons. No author name. The three web icons open a new tab
+      (placeholder addresses until real ones are set in `modules/landing/constants.ts`); Email opens
+      a mail draft.
+- [ ] **LAND-09 Phone (320 and 375 px).** → No sideways scroll; the header shows the logo without
+      the wordmark, Log in and Create account; the headline, buttons and screenshot fit.
+- [ ] **LAND-10 Actions.** Each Create account goes to `/signup`, each Log in to `/login`.
+- [ ] **LAND-11 Keyboard.** Press Tab on a fresh load. → "Skip to content" appears first, then the
+      header links in order, each with the yellow focus ring.
 
 ## 25. Maintenance mode
 
@@ -532,7 +549,8 @@ Needs `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` (see `docs/MAINTEN
 - [ ] **MNT-01 Off.** With the key unset or `false`, `GET /api/maintenance` → `{"maintenance":false}`
       and the app works normally; `/maintenance` redirects to `/`.
 - [ ] **MNT-02 On, pages.** `SET livedocs:maintenance true`, wait 10 s, open `/`, `/articles`,
-      `/login` and a `/view/<id>` link. → Each lands on "We'll be right back".
+      `/login` and a `/view/<id>` link. → Each lands on "We'll be right back", with the large logo
+      centred above the heading (the same size as on the login page). Check it at 375 px too.
 - [ ] **MNT-03 On, APIs.** `curl -i /api/articles` and a sign-in POST. → `503` with
       `Retry-After: 60` and the maintenance message. `/api/health` still returns `{"status":"ok"}`.
 - [ ] **MNT-04 Open tab, going down.** Leave an article and the list open, then turn it on. → Within

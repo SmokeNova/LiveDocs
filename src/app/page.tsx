@@ -5,7 +5,7 @@ import { LandingPage } from "@/modules/landing/components/landing-page";
 export const metadata: Metadata = {
   title: { absolute: "LiveDocs · Write together, on the same page" },
   description:
-    "An editor for articles you write with other people: everyone types at once with named cursors, and you decide who can edit, who can read and when it goes public.",
+    "A shared editor for articles and long-form writing. Start a draft, invite the people you work with, and write together in real time.",
 };
 
 // Signed-in visitors are sent to /articles by the proxy, so this page never needs a session.

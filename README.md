@@ -74,7 +74,7 @@ and authenticated pages do.
 | Account data      | Real name/email in the account menu; persisted name, spellcheck and editor width preferences                                   |
 | Database          | Neon-compatible Postgres pool, Drizzle schema/migrations, validation and connection check scripts                              |
 | Errors            | Shared `StatusScreen` for not-found, error, no-access, access-ended and unavailable public links                               |
-| Landing page      | `/` for signed-out visitors: one article's life on a sticky, code-drawn editor sheet; signed-in visitors go to `/articles`     |
+| Landing page      | `/` for signed-out visitors: hero beside a real editor screenshot, four steps, footer; signed-in visitors go to `/articles`    |
 | Maintenance mode  | A Redis flag redirects every page to `/maintenance`, refuses APIs with 503 and moves open tabs over within about 30 seconds    |
 
 ### Deliberately not built yet
@@ -147,6 +147,7 @@ src/
 ├─ common-components/              # SHARED across ≥2 modules. No feature knowledge.
 │  ├─ ui/                          # shadcn primitives + LiveDocs primitives
 │  ├─ brand/                       # brand mark
+│  ├─ navigation/                  # top-bar nav link shared by the app and landing headers
 │  ├─ feedback/                    # empty states
 │  └─ a11y/                        # skip link
 │
@@ -155,7 +156,7 @@ src/
 │  ├─ articles/                    # CRUD service/repository, APIs, list and query provider
 │  ├─ editor/                      # document schema, save queue, toolbar and insights
 │  ├─ settings/                    # profile, preferences, danger zone
-│  ├─ landing/                     # the signed-out landing page and its illustrated sheet
+│  ├─ landing/                     # the signed-out landing page: header, hero, steps, footer
 │  ├─ maintenance/                 # maintenance flag, routing decisions, watcher and screen
 │  └─ collaboration/               # presence: avatars, rings, carets, live badges
 │
@@ -292,7 +293,9 @@ revised on 3 October 2026; the existing layout and functionality are preserved.
   search strip has the requested yellow glow; auth actions retain their warm hover shadow.
   Other controls use neutral depth. No large ambient gradients or gradient text. The Insights
   length card and toned status-screen/notification icon tiles carry small local Signal washes
-  (requested on 17 October 2026).
+  (requested on 17 October 2026). The landing page alone adds soft Signal light behind its hero
+  and screenshot and a Signal hairline along its header and footer edges (`bg-landing-glow`,
+  `bg-landing-halo`, `bg-signal-rule`; requested on 24 October 2026).
 - **Presence colours are yellow-free** and never fill a button. Collaborator carets, selections
   and live avatar rings use their stable presence colour and a visible name.
 - Presence colour is set through a static class that assigns `--presence`
