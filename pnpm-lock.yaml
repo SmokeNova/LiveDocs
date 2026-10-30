@@ -14,6 +14,9 @@ importers:
       '@base-ui/react':
         specifier: ^1.7.0
         version: 1.7.0(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+      '@floating-ui/dom':
+        specifier: 1.8.0
+        version: 1.8.0
       '@liveblocks/client':
         specifier: 3.24.3
         version: 3.24.3(@types/json-schema@7.0.15)
@@ -41,6 +44,9 @@ importers:
       '@tiptap/core':
         specifier: ^3.31.2
         version: 3.31.2(@tiptap/pm@3.31.2)
+      '@tiptap/extension-bubble-menu':
+        specifier: 3.31.2
+        version: 3.31.2(@tiptap/core@3.31.2(@tiptap/pm@3.31.2))(@tiptap/pm@3.31.2)
       '@tiptap/extension-file-handler':
         specifier: ^3.31.2
         version: 3.31.2(@tiptap/core@3.31.2(@tiptap/pm@3.31.2))(@tiptap/extension-text-style@3.31.2(@tiptap/core@3.31.2(@tiptap/pm@3.31.2)))(@tiptap/pm@3.31.2)
@@ -7591,7 +7597,6 @@ snapshots:
       '@floating-ui/dom': 1.8.0
       '@tiptap/core': 3.31.2(@tiptap/pm@3.31.2)
       '@tiptap/pm': 3.31.2
-    optional: true
 
   '@tiptap/extension-bullet-list@3.31.2(@tiptap/extension-list@3.31.2(@tiptap/core@3.31.2(@tiptap/pm@3.31.2))(@tiptap/pm@3.31.2))':
     dependencies:

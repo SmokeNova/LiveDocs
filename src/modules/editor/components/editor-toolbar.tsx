@@ -39,7 +39,7 @@ import { Input } from "@/common-components/ui/input";
 import { Kbd } from "@/common-components/ui/kbd";
 import { Popover, PopoverContent, PopoverTrigger } from "@/common-components/ui/popover";
 import { Separator } from "@/common-components/ui/separator";
-import { IMAGE_MIME_TYPES } from "@/modules/media/constants";
+import { IMAGE_MIME_TYPES, MAX_IMAGE_BYTES } from "@/modules/media/constants";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/common-components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { safeDocumentUrl } from "@/modules/editor/utils/document-url";
@@ -183,6 +183,8 @@ type ToolbarButtonProps = Omit<React.ComponentProps<typeof Button>, "aria-label"
   render?: React.ReactElement;
   keys?: readonly string[];
   pressed?: boolean;
+  /** Where the tooltip opens; floating bars above content use "top". */
+  side?: "top" | "bottom" | "left" | "right";
 };
 
 /** A 28px toolbar button whose tooltip names it and shows its shortcut. */
@@ -191,6 +193,7 @@ function ToolbarButton({
   keys,
   pressed,
   render,
+  side = "bottom",
   className,
   children,
   ...props
@@ -217,7 +220,7 @@ function ToolbarButton({
       >
         {children}
       </TooltipTrigger>
-      <TooltipContent side="bottom">
+      <TooltipContent side={side}>
         {label}
         {keys ? <Kbd>{shortcutText(keys)}</Kbd> : null}
       </TooltipContent>
@@ -666,7 +669,9 @@ function ImageControl({ editor, active }: { editor: Editor | null; active: boole
               editor.chain().focus().uploadImages(files).run();
             }}
           />
-          <p className="text-meta text-ash">PNG, JPEG, WebP or GIF, up to 10 MB. Or use a link:</p>
+          <p className="text-meta text-ash">
+            PNG, JPEG, WebP or GIF, up to {MAX_IMAGE_BYTES / 1024 / 1024} MB. Or use a link:
+          </p>
         </>
       )}
       <Input
@@ -704,4 +709,4 @@ function ImageControl({ editor, active }: { editor: Editor | null; active: boole
   );
 }
 
-export { EditorToolbar };
+export { EditorToolbar, ToolbarButton, ToolbarDivider, shortcutText };
