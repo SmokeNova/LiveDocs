@@ -181,12 +181,13 @@ describe("PostgreSQL authentication and accounts", () => {
     await repository.save(userId, {
       name: "Updated Writer",
       spellcheck: false,
-      editorWidth: "wide",
     });
-    expect(await repository.load(userId)).toMatchObject({
+    expect(await repository.load(userId)).toEqual({
+      id: userId,
       name: "Updated Writer",
+      email: expect.any(String),
+      image: null,
       spellcheck: false,
-      editorWidth: "wide",
     });
     expect((await (await request("/get-session", undefined, cookie)).json()).user.name).toBe(
       "Updated Writer",
@@ -194,18 +195,18 @@ describe("PostgreSQL authentication and accounts", () => {
     expect(await repository.load(otherUserId)).toMatchObject({
       name: "Other Writer",
       spellcheck: true,
-      editorWidth: "comfortable",
     });
     await expect(
       repository.save(userId, {
         userId: otherUserId,
         name: "Hijacked",
         spellcheck: false,
-        editorWidth: "wide",
       }),
     ).rejects.toThrow();
+    await expect(repository.save(userId, { name: " ", spellcheck: false })).rejects.toThrow();
+    // The width preference is gone; an old client that still sends it is refused, not ignored.
     await expect(
-      repository.save(userId, { name: " ", spellcheck: false, editorWidth: "wide" }),
+      repository.save(userId, { name: "Writer", spellcheck: false, editorWidth: "wide" }),
     ).rejects.toThrow();
   });
 

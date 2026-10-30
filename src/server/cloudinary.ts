@@ -50,6 +50,9 @@ export const cloudinaryGateway: MediaGateway = {
       return false;
     }
   },
+  cloudName() {
+    return credentials().cloudName;
+  },
   signUpload(params) {
     const { cloudName, apiKey, apiSecret } = credentials();
     return { cloudName, apiKey, signature: cloudinary.utils.api_sign_request(params, apiSecret) };

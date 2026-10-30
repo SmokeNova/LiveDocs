@@ -10,10 +10,12 @@ export type Person = {
    * carets, the avatar stack and thread author dots so all three agree.
    */
   colorIndex: PresenceColorIndex;
+  /** Profile photo URL; initials show without one. */
+  image?: string | null;
 };
 
 /** What an avatar shows: never an email, so it can describe people the viewer can't manage. */
-export type AvatarPerson = Pick<Person, "id" | "name" | "colorIndex">;
+export type AvatarPerson = Pick<Person, "id" | "name" | "colorIndex" | "image">;
 
 export type PresenceState = "idle" | "viewing" | "editing";
 
@@ -23,6 +25,8 @@ export type CollaboratorInfo = {
   /** `var(--color-collab-N)`; the Tiptap caret applies it as a custom property value. */
   color: string;
   colorIndex: PresenceColorIndex;
+  /** Profile photo URL; Liveblocks reserves this key as an optional string, so no photo omits it. */
+  avatar?: string;
 };
 
 /**

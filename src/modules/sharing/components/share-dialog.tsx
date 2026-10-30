@@ -15,7 +15,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/common-components/ui/dialog";
-import { Avatar, AvatarFallback } from "@/common-components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/common-components/ui/avatar";
 import { Button } from "@/common-components/ui/button";
 import { Input } from "@/common-components/ui/input";
 import { Switch } from "@/common-components/ui/switch";
@@ -352,6 +352,7 @@ export function ShareDialog({
                 <ul className="mt-2">
                   <li className="flex items-center gap-3 py-2.5">
                     <Avatar className="size-9">
+                      {state.ownerImage ? <AvatarImage src={state.ownerImage} alt="" /> : null}
                       <AvatarFallback className="bg-signal/14 text-signal-tint text-caption">
                         {initials({ name: state.ownerName, email: state.ownerEmail })}
                       </AvatarFallback>
@@ -377,6 +378,7 @@ export function ShareDialog({
                         className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5"
                       >
                         <Avatar className="size-9">
+                          {share.image ? <AvatarImage src={share.image} alt="" /> : null}
                           <AvatarFallback
                             className={cn(
                               "text-caption",

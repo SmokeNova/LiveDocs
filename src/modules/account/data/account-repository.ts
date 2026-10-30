@@ -19,8 +19,8 @@ export function accountRepository<TSchema extends Record<string, unknown>>(
           id: user.id,
           name: user.name,
           email: user.email,
+          image: user.image,
           spellcheck: userProfile.spellcheck,
-          editorWidth: userProfile.editorWidth,
         })
         .from(user)
         .innerJoin(userProfile, eq(user.id, userProfile.userId))
@@ -37,14 +37,10 @@ export function accountRepository<TSchema extends Record<string, unknown>>(
           .where(eq(user.id, userId));
         await tx
           .insert(userProfile)
-          .values({ userId, spellcheck: values.spellcheck, editorWidth: values.editorWidth })
+          .values({ userId, spellcheck: values.spellcheck })
           .onConflictDoUpdate({
             target: userProfile.userId,
-            set: {
-              spellcheck: values.spellcheck,
-              editorWidth: values.editorWidth,
-              updatedAt: new Date(),
-            },
+            set: { spellcheck: values.spellcheck, updatedAt: new Date() },
           });
       });
     },

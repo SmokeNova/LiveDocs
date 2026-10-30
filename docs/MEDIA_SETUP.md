@@ -61,8 +61,8 @@ skipped. Everything else (URL images, downloads, collaboration) keeps working.
 - **Article deleted:** after the row is gone, every file under the article's prefix is deleted
   (`delete_resources_by_prefix`). Best effort and logged, like the Liveblocks room.
 - **Account deleted:** every article the account owns is deleted, and its prefix is removed the
-  same way. Images the person uploaded into other people's articles stay, because they're part of
-  those documents. See section 5 of [AUTH_SETUP.md](AUTH_SETUP.md).
+  same way, and so is the account's profile photo folder (`livedocs/avatars/<userId>/`). Images the person uploaded into other people's articles stay, because they're part of
+  those documents. See section 6 of [AUTH_SETUP.md](AUTH_SETUP.md).
 - **Image removed from a live article:** each time a changed snapshot is saved, uploads the
   document no longer shows are marked `detached_at` (uploads under an hour old are skipped, since
   they may still be in flight). An image that comes back, for example through undo, is unmarked.

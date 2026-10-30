@@ -11,6 +11,8 @@ export type ImageUploadTicket = {
 export type MediaGateway = {
   /** False until `CLOUDINARY_URL` is set; cleanup is skipped rather than failing. */
   isConfigured(): boolean;
+  /** The configured cloud; throws a 503 `MEDIA_NOT_CONFIGURED` error when unset. */
+  cloudName(): string;
   /** Signs upload parameters; throws a 503 `MEDIA_NOT_CONFIGURED` error when unset. */
   signUpload(params: Record<string, string>): {
     cloudName: string;

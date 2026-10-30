@@ -115,12 +115,17 @@ export function articleRepository(db: Handle) {
         if (!ids.length) return people;
         const [owners, members] = await Promise.all([
           db
-            .select({ articleId: articles.id, id: user.id, name: user.name })
+            .select({ articleId: articles.id, id: user.id, name: user.name, image: user.image })
             .from(articles)
             .innerJoin(user, eq(user.id, articles.ownerId))
             .where(inArray(articles.id, ids)),
           db
-            .select({ articleId: articleShares.articleId, id: user.id, name: user.name })
+            .select({
+              articleId: articleShares.articleId,
+              id: user.id,
+              name: user.name,
+              image: user.image,
+            })
             .from(articleShares)
             .innerJoin(
               user,
@@ -132,7 +137,12 @@ export function articleRepository(db: Handle) {
         for (const row of [...owners, ...members]) {
           if (row.id === viewerId) continue;
           const list = people.get(row.articleId) ?? [];
-          list.push({ id: row.id, name: row.name, colorIndex: presenceColorIndex(row.id) });
+          list.push({
+            id: row.id,
+            name: row.name,
+            image: row.image,
+            colorIndex: presenceColorIndex(row.id),
+          });
           people.set(row.articleId, list);
         }
         return people;

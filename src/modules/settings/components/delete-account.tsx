@@ -73,7 +73,7 @@ export function DeleteAccount({ ownedArticles }: { ownedArticles?: number }) {
 
   return (
     <>
-      <div className="border-graphite-soft mt-5 flex flex-col items-start justify-between gap-5 border-y py-6 sm:flex-row sm:items-center">
+      <div className="flex flex-col items-start justify-between gap-5 py-6 sm:flex-row sm:items-center">
         <div>
           <p className="text-body-sm text-mist">Delete account</p>
           <p className="text-caption text-fog mt-1 max-w-96">

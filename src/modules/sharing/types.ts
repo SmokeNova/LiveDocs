@@ -16,11 +16,14 @@ export type SharingState = {
   allowViewerDownloads: boolean;
   ownerName: string;
   ownerEmail: string;
+  ownerImage: string | null;
   shares: {
     id: string;
     email: string;
     /** Display name once the address belongs to a verified account. */
     name: string | null;
+    /** Profile photo of that account, if it has one. */
+    image: string | null;
     role: ShareRole;
     state: "pending" | "active" | "expired";
     emailStatus: "sent" | "failed" | null;

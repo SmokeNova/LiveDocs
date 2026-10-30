@@ -179,7 +179,8 @@ renamed to `.png` (or a `.bmp`).
 - [ ] **ED-09 Title failure.** Go offline (devtools), rename. → "Title not saved" with Retry;
       Retry works once back online.
 - [ ] **ED-10 Word count.** Type and delete. → The toolbar word count updates live.
-- [ ] **ED-11 Editor width.** Change editor width in Settings. → The page is wider or narrower.
+- [ ] **ED-11 One page width.** Open an article. → The page has one fixed width (776 px); Settings
+      has no editor width option any more.
 - [ ] **ED-12 Spellcheck.** Turn spellcheck off in Settings. → No red underlines in the editor.
       With the article already open in another tab, save the change in Settings → that tab's
       editor follows within a second, without a reload. (Browser add-ons such as Grammarly or
@@ -400,15 +401,30 @@ renamed to `.png` (or a `.bmp`).
 - [ ] **SET-13 Section nav.** Click Writing, then Account, then Profile. → Each click highlights
       that item straight away and keeps it while the page scrolls. Scroll to the very bottom →
       Account is highlighted; back to the top → Profile.
-- [ ] **SET-02 Save.** Change your name, spellcheck and editor width. → The save bar appears only
+- [ ] **SET-02 Save.** Change your name and spellcheck. → The save bar appears only
       when something changed; Save shows a "Settings saved" toast; the header name updates;
       reloading keeps the changes.
 - [ ] **SET-03 Reset.** Change things, then Reset. → Back to saved values; the save bar disappears.
 - [ ] **SET-04 Validation.** Empty name, a very long name. → Inline error; nothing saved.
 - [ ] **SET-05 Save fails.** Go offline and save. → Inline error above the save bar; your changes
       stay in the form.
-- [ ] **SET-06 Unavailable items.** Profile photo, email change. → Clearly marked as not available;
-      clicking does nothing harmful.
+- [ ] **SET-06 Unavailable items.** Email change. → Clearly marked as not available; clicking does
+      nothing harmful.
+- [ ] **SET-14 Profile photo.** Settings → Profile → Upload photo, pick a PNG/JPEG. → The avatar
+      dims with a percentage, then shows the photo cropped square; a "Profile photo updated" toast;
+      the header avatar changes at once. A >5 MB file or a PDF shows an inline error before any
+      upload. Change photo replaces it (the old file is deleted from Cloudinary).
+- [ ] **SET-15 Photo everywhere.** With B's photo set: A sees it in the article list's People column,
+      in Share → People with access, and on B's live avatar in an article they're both in. People
+      without a photo show initials everywhere.
+- [ ] **SET-16 Remove photo.** Click Remove. → Initials come back everywhere; the file is gone
+      from Cloudinary. Deleting the account also removes every photo it uploaded.
+- [ ] **SET-17 Change password.** Settings → Account → Change password. A wrong current password,
+      a new one under 12 characters, the same as the current one, and a mismatched confirmation
+      each show an inline error. A valid change closes the dialog with "Password changed". → The old
+      password no longer logs in; the new one does; this device stays signed in. With "Sign out
+      other devices" on (the default), a second browser signed in as the same account is signed
+      out.
 - [ ] **SET-07 Unsaved changes.** Change something and navigate away. → You're warned or the change
       is clearly dropped (note which).
 - [ ] **SET-08 Delete account dialog.** Settings → Account → Delete account. → A dialog says what

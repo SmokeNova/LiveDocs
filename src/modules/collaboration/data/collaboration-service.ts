@@ -100,19 +100,26 @@ export function collaborationService(
       // Strangers are refused before anything is created.
       const { policy } = await resolveArticleAccess(db, id, actorId);
       if (policy.documentMode === "local") await seed(id);
-      const name = await db.transaction(async (tx) => {
+      const profile = await db.transaction(async (tx) => {
         // Sharing changes lock this row for update, so a revoke can't land between reading the
         // grant and copying it, and be undone by this request.
         const { access } = await resolveArticleAccess(tx, id, actorId, { lock: "share" });
         await rooms.setAccess(roomIdFor(id), actorId, access.canEdit ? "write" : "read");
-        const [profile] = await tx
-          .select({ name: user.name })
+        const [row] = await tx
+          .select({ name: user.name, image: user.image })
           .from(user)
           .where(eq(user.id, actorId));
-        return profile?.name ?? "Collaborator";
+        return {
+          name: row?.name ?? "Collaborator",
+          ...(row?.image ? { avatar: row.image } : {}),
+        };
       });
       const colorIndex = presenceColorIndex(actorId);
-      return rooms.identify(actorId, { name, color: presenceColor(colorIndex), colorIndex });
+      return rooms.identify(actorId, {
+        ...profile,
+        color: presenceColor(colorIndex),
+        colorIndex,
+      });
     },
     async sync(actorId: string, input: unknown) {
       const id = articleIdSchema.parse(input);

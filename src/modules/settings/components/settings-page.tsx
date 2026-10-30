@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { CheckIcon, UserRoundIcon, SlidersHorizontalIcon, ShieldCheckIcon } from "lucide-react";
+import { UserRoundIcon, SlidersHorizontalIcon, ShieldCheckIcon } from "lucide-react";
 import { Button } from "@/common-components/ui/button";
 import { Input } from "@/common-components/ui/input";
 import { Label } from "@/common-components/ui/label";
@@ -11,10 +11,10 @@ import { Skeleton } from "@/common-components/ui/skeleton";
 import { announceAccountChange, useAccount } from "@/modules/account/components/account-provider";
 import { saveAccount } from "@/modules/account/data/account-actions";
 import { accountSchema } from "@/modules/account/schemas";
-import type { Account } from "@/modules/account/types";
+import { ChangePassword } from "@/modules/settings/components/change-password";
 import { DeleteAccount } from "@/modules/settings/components/delete-account";
+import { ProfilePhoto } from "@/modules/settings/components/profile-photo";
 import { useWorkspaceChrome } from "@/modules/shell/state/workspace-chrome";
-import { toInitials } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const sections = [
@@ -22,15 +22,6 @@ const sections = [
   { id: "writing", label: "Writing", icon: SlidersHorizontalIcon },
   { id: "account", label: "Account", icon: ShieldCheckIcon },
 ];
-const widths = [
-  {
-    value: "comfortable",
-    label: "Comfortable",
-    measure: "680px",
-    description: "A focused column for longer reads.",
-  },
-  { value: "wide", label: "Wide", measure: "760px", description: "More room for tables and code." },
-] as const;
 
 export function SettingsPage({
   loading = false,
@@ -41,24 +32,19 @@ export function SettingsPage({
   const { notify } = useWorkspaceChrome();
   const [name, setName] = React.useState(account.name);
   const [spellcheck, setSpellcheck] = React.useState(account.spellcheck);
-  const [editorWidth, setEditorWidth] = React.useState<Account["editorWidth"]>(account.editorWidth);
   const [pending, startTransition] = React.useTransition();
   const [error, setError] = React.useState<string | null>(null);
   const active = useActiveSection();
-  const dirty =
-    name !== account.name ||
-    spellcheck !== account.spellcheck ||
-    editorWidth !== account.editorWidth;
+  const dirty = name !== account.name || spellcheck !== account.spellcheck;
   function reset() {
     setName(account.name);
     setSpellcheck(account.spellcheck);
-    setEditorWidth(account.editorWidth);
     setError(null);
   }
   function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending || loading) return;
-    const parsed = accountSchema.safeParse({ name, spellcheck, editorWidth });
+    const parsed = accountSchema.safeParse({ name, spellcheck });
     if (!parsed.success) {
       setError(parsed.error.issues[0].message);
       document.getElementById("settings-name")?.focus();
@@ -118,23 +104,12 @@ export function SettingsPage({
                 <p className="text-ui text-fog mt-2">How you appear in your workspace.</p>
               </div>
               <div className="bg-carbon border-graphite overflow-hidden rounded-xl border">
-                <div className="border-graphite-soft flex items-center gap-4 border-b px-5 py-5 sm:px-6">
-                  <div
-                    className="bg-obsidian text-mist text-lead grid size-14 shrink-0 place-items-center rounded-full font-medium"
-                    aria-hidden="true"
-                  >
-                    {loading ? (
-                      <Skeleton className="size-6 rounded-full" />
-                    ) : (
-                      toInitials(name || account.name)
-                    )}
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-body-sm text-bone truncate font-medium">
-                      {loading ? <Skeleton className="h-5 w-40" /> : name || "Your name"}
-                    </div>
-                    <p className="text-caption text-ash mt-1">Profile photos are coming later.</p>
-                  </div>
+                <div className="border-graphite-soft border-b px-5 py-5 sm:px-6">
+                  <ProfilePhoto
+                    name={name || account.name}
+                    image={account.image}
+                    loading={loading}
+                  />
                 </div>
                 <div className="grid gap-6 p-5 sm:p-6">
                   <div className="grid gap-2 sm:grid-cols-[140px_minmax(0,1fr)] sm:items-center">
@@ -193,7 +168,7 @@ export function SettingsPage({
                 </p>
               </div>
               <div className="bg-carbon border-graphite rounded-xl border p-5 sm:p-6">
-                <div className="border-graphite-soft flex items-center justify-between gap-6 border-b pb-6">
+                <div className="flex items-center justify-between gap-6">
                   <div>
                     <Label htmlFor="settings-spellcheck" className="text-body-sm text-bone">
                       Spellcheck
@@ -206,6 +181,8 @@ export function SettingsPage({
                     <Switch
                       disabled={pending || loading}
                       id="settings-spellcheck"
+                      // The label targets Base UI's hidden input; the switch itself needs a name.
+                      aria-label="Spellcheck"
                       checked={loading ? false : spellcheck}
                       onCheckedChange={setSpellcheck}
                       aria-describedby="spellcheck-help"
@@ -215,65 +192,14 @@ export function SettingsPage({
                     ) : null}
                   </div>
                 </div>
-                <fieldset className="mt-6">
-                  <legend className="text-body-sm text-bone font-medium">Editor width</legend>
-                  <p className="text-caption text-fog mt-1 mb-4">
-                    Choose how much room your writing has.
-                  </p>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    {widths.map((width) => (
-                      <label
-                        key={width.value}
-                        className={cn(
-                          "relative cursor-pointer rounded-lg border p-4 transition-[border-color,background-color] duration-(--duration-fast) motion-reduce:transition-none",
-                          !loading && editorWidth === width.value
-                            ? "border-signal/45 bg-white/3"
-                            : "border-graphite hover:border-smoke",
-                        )}
-                      >
-                        <input
-                          type="radio"
-                          name="editor-width"
-                          value={width.value}
-                          checked={!loading && editorWidth === width.value}
-                          onChange={() => setEditorWidth(width.value)}
-                          className="peer sr-only"
-                        />
-                        <span className="peer-focus-visible:outline-signal pointer-events-none absolute inset-0 rounded-lg peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2" />
-                        <span className="flex items-center justify-between gap-2">
-                          <span className="text-ui text-bone font-medium">{width.label}</span>
-                          {loading ? (
-                            <Skeleton className="size-4 rounded-full" />
-                          ) : editorWidth === width.value ? (
-                            <CheckIcon aria-hidden="true" className="text-signal-tint size-4" />
-                          ) : (
-                            <span className="size-4" />
-                          )}
-                        </span>
-                        <span className="text-meta text-ash mt-1 block tabular-nums">
-                          {width.measure}
-                        </span>
-                        <span
-                          aria-hidden="true"
-                          className={cn(
-                            "my-4 flex flex-col gap-1.5",
-                            width.value === "comfortable" ? "w-3/4" : "w-full",
-                          )}
-                        >
-                          <span className="bg-smoke h-1 rounded-full" />
-                          <span className="bg-graphite-strong h-1 rounded-full" />
-                          <span className="bg-graphite-strong h-1 w-2/3 rounded-full" />
-                        </span>
-                        <span className="text-caption text-fog block">{width.description}</span>
-                      </label>
-                    ))}
-                  </div>
-                </fieldset>
               </div>
             </section>
             <section id="account" className="mt-10 scroll-mt-24">
               <h2 className="text-subheading text-bone font-medium">Account</h2>
-              <DeleteAccount ownedArticles={ownedArticles} />
+              <div className="border-graphite-soft divide-graphite-soft mt-5 divide-y border-y">
+                <ChangePassword />
+                <DeleteAccount ownedArticles={ownedArticles} />
+              </div>
             </section>
           </fieldset>
           <p role="status" className="sr-only">

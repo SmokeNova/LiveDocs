@@ -121,7 +121,7 @@ export function RichTextEditor({
         className="bg-void flex min-h-0 flex-1 flex-col overflow-y-auto sm:px-6 sm:py-8 lg:has-[+aside]:pr-[calc(var(--rail-width)+24px)]"
       >
         {synced ? null : <LoadingSpinner label="Opening the live document…" />}
-        <DocumentPage wide={account.editorWidth === "wide"} hidden={!synced}>
+        <DocumentPage hidden={!synced}>
           <EditorContent
             editor={editor}
             aria-busy={!synced}

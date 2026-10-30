@@ -30,7 +30,7 @@ const doc = (...content: JSONContent[]): JSONContent => ({ type: "doc", content 
 function fakeRooms() {
   const rooms = new Map<string, Y.Doc>();
   const writes: string[] = [];
-  const tokens: { userId: string; name: string }[] = [];
+  const tokens: { userId: string; name: string; avatar?: string }[] = [];
   const accesses = new Map<string, Map<string, RoomAccess>>();
   /** Every permission change, reconnect and broadcast, in order. */
   const calls: string[] = [];
@@ -59,7 +59,7 @@ function fakeRooms() {
       accesses.set(roomId, room);
     },
     async identify(userId, info) {
-      tokens.push({ userId, name: info.name });
+      tokens.push({ userId, name: info.name, ...(info.avatar ? { avatar: info.avatar } : {}) });
       return { status: 200, body: JSON.stringify({ token: `id:${userId}` }) };
     },
     async disconnectAll() {
@@ -164,6 +164,11 @@ describe("Live collaboration through committed migrations", () => {
     expect(row.documentMode).toBe("collaborative");
     expect(fake.tokens.at(-1)).toEqual({ userId: "owner", name: "Olive Owner" });
     expect(fake.accessOf(roomIdFor(id), "owner")).toBe("write");
+    // A profile photo travels with the identity, so other people's avatars show it.
+    const photo = "https://res.cloudinary.com/demo/image/upload/x/v1/livedocs/avatars/owner/a";
+    await db.update(user).set({ image: photo }).where(eq(user.id, "owner"));
+    await service.authorize("owner", roomIdFor(id));
+    expect(fake.tokens.at(-1)).toEqual({ userId: "owner", name: "Olive Owner", avatar: photo });
   });
 
   it("seeds once when two people open a saved article at the same moment", async () => {

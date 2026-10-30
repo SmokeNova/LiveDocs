@@ -69,9 +69,9 @@ and authenticated pages do.
 | Sharing           | Owner-managed Viewer/Editor grants, invitations that activate on email verification, email status and a notification inbox     |
 | Public reading    | Anonymous UUID link, read-only prose/Insights and owner-controlled TXT, Markdown and HTML downloads                            |
 | Images            | Cloudinary uploads (toolbar, paste, drop) with previews, limits and cleanup; images from other articles are copied in          |
-| Settings          | Persisted profile/preferences and password-confirmed account deletion; unavailable operations explained in place               |
+| Settings          | Profile photo, name, spellcheck, password change and password-confirmed account deletion; email change explained in place      |
 | Authentication    | Login/sign-up/sign-out, verification OTP, password recovery, Argon2id credentials and database sessions; email slice validated |
-| Account data      | Real name/email in the account menu; persisted name, spellcheck and editor width preferences                                   |
+| Account data      | Real name, email and photo in the account menu, avatars and People; persisted name and spellcheck                              |
 | Database          | Neon-compatible Postgres pool, Drizzle schema/migrations, validation and connection check scripts                              |
 | Errors            | In-app `StatusScreen` for no access and access ended; `BrandedStatusPage` (large logo) for 404, errors and dead public links   |
 | Landing page      | `/` for signed-out visitors: hero beside a real editor screenshot, four steps, footer; signed-in visitors go to `/articles`    |
@@ -82,8 +82,9 @@ and authenticated pages do.
 Publishing, imports, PDF export, comments and OAuth. Account verification
 and password recovery are implemented and validated; see the email review. Comments and synthetic
 collaboration remain removed; a real sharing notification inbox is now implemented.
-Photos and email changes are visibly unavailable in settings; their old demo controls do not
-perform backend operations. Account deletion is built; see [Authentication setup](docs/AUTH_SETUP.md).
+Email changes are visibly unavailable in settings. Profile photos, password changes and account
+deletion are built; see [Authentication setup](docs/AUTH_SETUP.md) and [Media setup](docs/MEDIA_SETUP.md).
+The editor has one page width; the old Comfortable/Wide preference was removed.
 
 ### Known follow-ups
 
@@ -375,7 +376,7 @@ rename popover and a save-state/role line, plus live avatars, a Download menu (T
 shrinks to an icon there; phones fold Insights, Download, search and "Here now" into a ⋯ menu.
 Below it, a left-aligned 44px toolbar (text-style menu with previews and shortcuts, tooltips, link
 and image popovers, live word count) sits over a darker canvas that holds a raised document page
-(`bg-sheet`, `--sheet-width`/`--sheet-width-wide`). Inside the document, writers get three
+(`bg-sheet`, `--sheet-width`). Inside the document, writers get three
 contextual controls (`@tiptap/react/menus`, mounted on `document.body` so prose styles never reach
 them): a link bar under the link the cursor is in (address, open, copy, edit in place, remove;
 Ctrl/⌘-click opens a link from the text), a table bar above the table (rows, columns, header row,
@@ -520,7 +521,7 @@ locally if `tsc` complains about those names.
 ## Scripts
 
 `pnpm test` runs Vitest unit tests and migration-backed PostgreSQL integration tests with PGlite.
-The current suite has 171 tests across nineteen files, including snapshot validation against the editor schema, maintenance mode, account deletion, image uploads and their placeholders, export formats, the toast queue, auth/OTP/recovery, session boundaries,
+The current suite has 175 tests across twenty files, including profile photos, snapshot validation against the editor schema, maintenance mode, account deletion, image uploads and their placeholders, export formats, the toast queue, auth/OTP/recovery, session boundaries,
 safe auth logging, mail budgets, article CRUD/isolation, sharing/claim/invitation email/download contracts,
 save queues, validation and UI class merging. Automated auth
 tests use a recording sender and do not send real emails or require a Resend key. Browser checks

@@ -1,4 +1,4 @@
-import { Avatar, AvatarFallback } from "@/common-components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/common-components/ui/avatar";
 import { cn } from "@/lib/utils";
 import { toInitials } from "@/lib/format";
 
@@ -43,6 +43,7 @@ function PresenceAvatar({
         className,
       )}
     >
+      {person.image ? <AvatarImage src={person.image} alt="" /> : null}
       <AvatarFallback>{toInitials(person.name)}</AvatarFallback>
     </Avatar>
   );

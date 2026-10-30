@@ -34,6 +34,11 @@ function fakeCloudinary() {
   let failDelete = false;
   const gateway: MediaGateway = {
     isConfigured: () => configured,
+    cloudName() {
+      if (!configured)
+        throw new AppError(503, "MEDIA_NOT_CONFIGURED", "Image uploads are not configured.");
+      return "demo";
+    },
     signUpload(params) {
       if (!configured)
         throw new AppError(503, "MEDIA_NOT_CONFIGURED", "Image uploads are not configured.");

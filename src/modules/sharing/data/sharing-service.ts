@@ -300,11 +300,11 @@ export function sharingService(
           const { policy, access } = await resolveArticleAccess(tx, id, actorId);
           requireCapability(access, "canManageSharing");
           const [person] = await tx
-            .select({ name: user.name, email: user.email })
+            .select({ name: user.name, email: user.email, image: user.image })
             .from(user)
             .where(eq(user.id, policy.ownerId));
           const rows = await tx
-            .select({ share: articleShares, name: user.name })
+            .select({ share: articleShares, name: user.name, image: user.image })
             .from(articleShares)
             .leftJoin(user, eq(user.id, articleShares.recipientId))
             .where(and(eq(articleShares.articleId, id), sql`${articleShares.state} <> 'revoked'`))
@@ -320,10 +320,12 @@ export function sharingService(
             allowViewerDownloads: policy.allowViewerDownloads,
             ownerName: person.name,
             ownerEmail: person.email,
-            shares: rows.map(({ share, name }) => ({
+            ownerImage: person.image,
+            shares: rows.map(({ share, name, image }) => ({
               id: share.id,
               email: share.email,
               name,
+              image,
               role: share.role,
               state: expired(share, now) ? "expired" : (share.state as "pending" | "active"),
               emailStatus: share.emailStatus,

@@ -21,6 +21,7 @@ export const userProfile = pgTable("user_profile", {
     .primaryKey()
     .references(() => user.id, { onDelete: "cascade" }),
   spellcheck: boolean("spellcheck").notNull().default(true),
+  /** No longer read or written: the editor has one width since 31 October 2026. Kept to avoid a migration. */
   editorWidth: text("editor_width", { enum: ["comfortable", "wide"] })
     .notNull()
     .default("comfortable"),
