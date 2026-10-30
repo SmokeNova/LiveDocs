@@ -1,10 +1,12 @@
-import { and, asc, count, desc, eq, ilike, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
-import { articles, articleDocuments } from "@/server/db/schema";
+import { articles, articleDocuments, articleShares } from "@/server/db/schema";
 import { user } from "@/server/db/auth-schema";
 import type { ArticleDetail, ArticleList, ArticleListOptions } from "@/modules/articles/types";
 import type { JSONContent } from "@tiptap/core";
 import type { ArticleAccess } from "@/modules/sharing/types";
+import type { AvatarPerson } from "@/modules/collaboration/types";
+import { presenceColorIndex } from "@/modules/collaboration/utils/presence";
 
 export type ArticleDatabase = PgDatabase<PgQueryResultHKT, Record<string, unknown>>;
 export type ArticleTransaction = Parameters<Parameters<ArticleDatabase["transaction"]>[0]>[0];
@@ -107,6 +109,34 @@ export function articleRepository(db: Handle) {
       return row ? { ...articleDetail(row), access } : null;
     },
     async list(ownerId: string, options: ArticleListOptions): Promise<ArticleList> {
+      /** Everyone with access to each listed article except the viewer: owner first, then members. */
+      async function collaboratorsOf(ids: string[], viewerId: string) {
+        const people = new Map<string, AvatarPerson[]>();
+        if (!ids.length) return people;
+        const [owners, members] = await Promise.all([
+          db
+            .select({ articleId: articles.id, id: user.id, name: user.name })
+            .from(articles)
+            .innerJoin(user, eq(user.id, articles.ownerId))
+            .where(inArray(articles.id, ids)),
+          db
+            .select({ articleId: articleShares.articleId, id: user.id, name: user.name })
+            .from(articleShares)
+            .innerJoin(
+              user,
+              and(eq(user.id, articleShares.recipientId), eq(user.emailVerified, true)),
+            )
+            .where(and(inArray(articleShares.articleId, ids), eq(articleShares.state, "active")))
+            .orderBy(asc(articleShares.activatedAt), asc(user.id)),
+        ]);
+        for (const row of [...owners, ...members]) {
+          if (row.id === viewerId) continue;
+          const list = people.get(row.articleId) ?? [];
+          list.push({ id: row.id, name: row.name, colorIndex: presenceColorIndex(row.id) });
+          people.set(row.articleId, list);
+        }
+        return people;
+      }
       const owned = eq(articles.ownerId, ownerId);
       const granted = sql`exists (select 1 from article_shares s inner join "user" u on u.id = s.recipient_id and u.email_verified = true where s.article_id = ${articles.id} and s.recipient_id = ${ownerId} and s.state = 'active')`;
       const pattern = `%${options.q.replace(/[\\%_]/g, "\\$&")}%`;
@@ -153,13 +183,17 @@ export function articleRepository(db: Handle) {
         .orderBy(order(column), order(articles.id))
         .limit(options.pageSize)
         .offset((page - 1) * options.pageSize);
+      const people = await collaboratorsOf(
+        rows.map((row) => row.id),
+        ownerId,
+      );
       return {
         asOf: new Date().toISOString(),
         items: rows.map((row) => ({
           ...row,
           createdAt: row.createdAt.toISOString(),
           updatedAt: row.updatedAt.toISOString(),
-          collaborators: [],
+          collaborators: people.get(row.id) ?? [],
           livePresence: null,
         })),
         total: matched.value,

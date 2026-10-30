@@ -35,8 +35,10 @@ skipped. Everything else (URL images, downloads, collaboration) keeps working.
 - **Limits:** 10 images per article, 50 uploads per person a day and 5 MB per image, plus the
   shared 60 requests a minute. They protect the Cloudinary Free credits.
   - An image holds one of the article's slots while the saved snapshot shows it, or for 5 minutes
-    after its upload was signed (it may still be landing). Removing an image frees its slot at the
-    next snapshot, not after the 7-day cleanup.
+    after its upload was signed if no snapshot has shown it yet (it may still be landing). The
+    first snapshot that shows an image sets `article_images.placed_at` (migration `0005`), after
+    which only the snapshot counts: removing it frees its slot at the next snapshot, even minutes
+    after upload, not after the 7-day cleanup.
   - The snapshot trails the live document by about ten seconds, so when an article looks full the
     route re-reads the live document once (`collaboration().refresh`) and checks again.
   - 5 MB is checked in the browser. A signed upload can't carry a size limit, so a client that

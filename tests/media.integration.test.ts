@@ -177,6 +177,37 @@ describe("Image uploads through committed migrations", () => {
     await media().createUpload("owner", id);
   });
 
+  it("frees a recent upload's slot as soon as a placed image is removed", async () => {
+    // The smoke-test case: ten images uploaded minutes ago, then one removed.
+    const recent = await db
+      .insert(articleImages)
+      .values(
+        Array.from({ length: MAX_IMAGES_PER_ARTICLE }, () => ({
+          articleId: id,
+          uploadedBy: "owner",
+          createdAt: new Date(clock.getTime() - 60_000),
+        })),
+      )
+      .returning({ id: articleImages.id });
+    const ids = recent.map((row) => row.id);
+    // The snapshot showing all ten marks them placed.
+    const ten = withImages(...ids.map((imageId) => urlFor(imageId)));
+    await db
+      .update(articleDocuments)
+      .set({ content: ten })
+      .where(eq(articleDocuments.articleId, id));
+    await media().sweep(id, ten);
+    expect((await rows()).every((row) => row.placedAt)).toBe(true);
+    await expect(media().createUpload("owner", id)).rejects.toMatchObject({ code: "IMAGE_LIMIT" });
+    const nine = withImages(...ids.slice(1).map((imageId) => urlFor(imageId)));
+    await db
+      .update(articleDocuments)
+      .set({ content: nine })
+      .where(eq(articleDocuments.articleId, id));
+    // Well inside the pending window, the removed image no longer holds a slot.
+    await media().createUpload("owner", id);
+  });
+
   it("re-reads the live document once before saying an article is full", async () => {
     const pending = await db
       .insert(articleImages)

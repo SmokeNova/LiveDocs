@@ -23,6 +23,20 @@ export function roomAccess(rooms: Pick<RoomGateway, "setAccess" | "disconnectAll
         throw error;
       }
     },
+    /**
+     * Copies a new grant into an existing room, so the recipient's first connection is admitted
+     * without waiting for their own token request to widen it. Callers hold the article row lock,
+     * so no revoke can land in between. Best effort: that token request copies it anyway.
+     */
+    async grant(articleId: string, userId: string, access: "read" | "write") {
+      try {
+        await rooms.setAccess(roomIdFor(articleId), userId, access);
+      } catch {
+        console.error(
+          "Could not copy a new grant into its room. The recipient's sign-in copies it.",
+        );
+      }
+    },
     /** Best effort: clients also poll their access, so a missed event only delays them. */
     async announce(articleId: string, event: RoomEvent) {
       try {

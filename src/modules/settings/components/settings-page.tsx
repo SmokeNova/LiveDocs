@@ -8,7 +8,7 @@ import { Input } from "@/common-components/ui/input";
 import { Label } from "@/common-components/ui/label";
 import { Switch } from "@/common-components/ui/switch";
 import { Skeleton } from "@/common-components/ui/skeleton";
-import { useAccount } from "@/modules/account/components/account-provider";
+import { announceAccountChange, useAccount } from "@/modules/account/components/account-provider";
 import { saveAccount } from "@/modules/account/data/account-actions";
 import { accountSchema } from "@/modules/account/schemas";
 import type { Account } from "@/modules/account/types";
@@ -75,6 +75,7 @@ export function SettingsPage({
         setName(parsed.data.name);
         notify("Settings saved");
         router.refresh();
+        announceAccountChange();
       } catch {
         setError("Connection interrupted. Your changes are still here. Try saving again.");
       }
@@ -321,24 +322,64 @@ export function SettingsPage({
   );
 }
 
-/** The section nearest the top of the viewport, for the side navigation's current marker. */
+/** Sections count as reached once their top passes this line, just under the sticky header. */
+const SECTION_LINE_PX = 120;
+
+/**
+ * The section being read, for the side navigation's current marker: the last one whose top has
+ * passed the line under the header, or the last section once the page can't scroll further (a
+ * short final section never reaches the line). A click marks its section straight away and holds
+ * it while the page scrolls there.
+ */
 function useActiveSection() {
   const [active, setActive] = React.useState<string>(sections[0].id);
+  const held = React.useRef<string | null>(null);
   React.useEffect(() => {
-    const visible = new Map<string, boolean>();
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) visible.set(entry.target.id, entry.isIntersecting);
-        const first = sections.find((section) => visible.get(section.id));
-        if (first) setActive(first.id);
-      },
-      { rootMargin: "-80px 0px -55% 0px" },
-    );
-    for (const section of sections) {
-      const element = document.getElementById(section.id);
-      if (element) observer.observe(element);
+    let frame = 0;
+    let release: ReturnType<typeof setTimeout> | undefined;
+    function measure() {
+      frame = 0;
+      if (held.current) return;
+      const atBottom =
+        window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+      let current = sections[0].id;
+      for (const section of sections) {
+        const element = document.getElementById(section.id);
+        if (element && element.getBoundingClientRect().top <= SECTION_LINE_PX) current = section.id;
+      }
+      setActive(atBottom ? sections.at(-1)!.id : current);
     }
-    return () => observer.disconnect();
+    const onScroll = () => {
+      frame ||= requestAnimationFrame(measure);
+    };
+    function onClick(event: MouseEvent) {
+      const link = (event.target as Element | null)?.closest?.('a[href^="#"]');
+      const id = link?.getAttribute("href")?.slice(1);
+      if (!id || !sections.some((section) => section.id === id)) return;
+      held.current = id;
+      setActive(id);
+      clearTimeout(release);
+      // Released when the scroll it started settles (or straight away if it didn't move).
+      release = setTimeout(() => (held.current = null), 1_000);
+    }
+    const settle = () => {
+      if (!held.current) return;
+      clearTimeout(release);
+      release = setTimeout(() => (held.current = null), 150);
+    };
+    measure();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("scrollend", settle);
+    window.addEventListener("resize", onScroll);
+    document.addEventListener("click", onClick);
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(release);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("scrollend", settle);
+      window.removeEventListener("resize", onScroll);
+      document.removeEventListener("click", onClick);
+    };
   }, []);
   return active;
 }

@@ -40,11 +40,14 @@ export function mediaService(
       // The row lock orders concurrent uploads, so the per-article limit holds.
       const { access } = await resolveArticleAccess(tx, articleId, actorId, { lock: true });
       requireCapability(access, "canEdit");
-      // An image holds a slot while the saved copy shows it, or while its upload is so recent it
-      // may not have got there yet. Removing an image frees its slot at the next snapshot.
+      // An image holds a slot while the saved copy shows it, or while it is a recent upload no
+      // saved copy has shown yet. Once placed, removing it frees its slot at the next snapshot.
       const saved = await articleRepository(tx).readDocument(articleId);
       const shown = saved ? referencedImageIds(saved as JSONContent, articleId) : [];
-      const recent = gt(articleImages.createdAt, new Date(now().getTime() - PENDING_UPLOAD_MS));
+      const recent = and(
+        isNull(articleImages.placedAt),
+        gt(articleImages.createdAt, new Date(now().getTime() - PENDING_UPLOAD_MS)),
+      );
       const [inArticle] = await tx
         .select({ value: count() })
         .from(articleImages)
@@ -133,6 +136,17 @@ export function mediaService(
       const referenced = referencedImageIds(content, articleId);
       const time = now();
       const expired = await db.transaction(async (tx) => {
+        if (referenced.length)
+          await tx
+            .update(articleImages)
+            .set({ placedAt: time })
+            .where(
+              and(
+                eq(articleImages.articleId, articleId),
+                inArray(articleImages.id, referenced),
+                isNull(articleImages.placedAt),
+              ),
+            );
         if (referenced.length)
           await tx
             .update(articleImages)

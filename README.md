@@ -63,7 +63,7 @@ and authenticated pages do.
 | Design tokens     | Complete Tailwind v4 `@theme` for colour, type, radii, elevation, motion and presence                                          |
 | Common components | shadcn/Base UI primitives restyled onto LiveDocs tokens, plus LiveDocs-native primitives                                       |
 | App shell         | Top bar, primary nav, account menu, real article search/create palette and toasts                                              |
-| Articles list     | Owned UUID articles, URL filters/search/sorting, server pagination and confirmed permanent delete                              |
+| Articles list     | Owned and shared UUID articles, People avatars, URL filters/search/sorting, server pagination and confirmed delete             |
 | Editor            | Live Liveblocks/Yjs document, named carets and avatars, title saves and server-pulled Postgres snapshots                       |
 | Insights          | Length, structure, outline with current-section tracking and details; desktop rail, tablet/phone sheet                         |
 | Sharing           | Owner-managed Viewer/Editor grants, invitations that activate on email verification, email status and a notification inbox     |
@@ -73,7 +73,7 @@ and authenticated pages do.
 | Authentication    | Login/sign-up/sign-out, verification OTP, password recovery, Argon2id credentials and database sessions; email slice validated |
 | Account data      | Real name/email in the account menu; persisted name, spellcheck and editor width preferences                                   |
 | Database          | Neon-compatible Postgres pool, Drizzle schema/migrations, validation and connection check scripts                              |
-| Errors            | Shared `StatusScreen` for not-found, error, no-access, access-ended and unavailable public links                               |
+| Errors            | In-app `StatusScreen` for no access and access ended; `BrandedStatusPage` (large logo) for 404, errors and dead public links   |
 | Landing page      | `/` for signed-out visitors: hero beside a real editor screenshot, four steps, footer; signed-in visitors go to `/articles`    |
 | Maintenance mode  | A Redis flag redirects every page to `/maintenance`, refuses APIs with 503 and moves open tabs over within about 30 seconds    |
 
@@ -515,7 +515,7 @@ locally if `tsc` complains about those names.
 ## Scripts
 
 `pnpm test` runs Vitest unit tests and migration-backed PostgreSQL integration tests with PGlite.
-The current suite has 165 tests across eighteen files, including maintenance mode, account deletion, image uploads and their placeholders, export formats, the toast queue, auth/OTP/recovery, session boundaries,
+The current suite has 171 tests across nineteen files, including snapshot validation against the editor schema, maintenance mode, account deletion, image uploads and their placeholders, export formats, the toast queue, auth/OTP/recovery, session boundaries,
 safe auth logging, mail budgets, article CRUD/isolation, sharing/claim/invitation email/download contracts,
 save queues, validation and UI class merging. Automated auth
 tests use a recording sender and do not send real emails or require a Resend key. Browser checks

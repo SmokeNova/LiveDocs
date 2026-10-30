@@ -42,8 +42,9 @@ renamed to `.png` (or a `.bmp`).
 - [ ] **AUTH-02 Enter the code.** Type the 6 digits. → It submits by itself on the 6th digit,
       signs you in and opens `/articles` (or the page you were heading to).
 - [ ] **AUTH-03 Wrong code.** Enter a wrong code. → Inline error; the field stays usable.
-- [ ] **AUTH-04 Too many wrong codes.** Enter 5 wrong codes. → The code stops working; you're
-      told to request a new one.
+- [ ] **AUTH-04 Too many wrong codes.** Enter 5 wrong codes. → The 5th already says the code no
+      longer works and to request a new one (not the generic "invalid" message); the right code
+      then fails too, and a resent code works.
 - [ ] **AUTH-05 Resend code.** Click resend. → A new code arrives and the old one no longer works.
       Clicking resend again within 60 s is blocked with a wait message.
 - [ ] **AUTH-06 Expired code.** Wait more than 5 minutes, then enter the code. → Rejected as
@@ -128,6 +129,9 @@ renamed to `.png` (or a `.bmp`).
       disabled with the same reason. Delete one. → The meter drops and the button works again.
 - [ ] **LIST-12 Loading.** Throttle the network (devtools "Slow 3G"). → Table headers and controls
       stay; only data cells shimmer.
+- [ ] **LIST-14 People column.** As A, share an article with B. → A's row shows B's avatar under
+      People (hover for the name); B's row for it shows A. Unshared articles show "—". No emails
+      appear anywhere in the list.
 - [ ] **LIST-13 Responsive.** Check at all widths. → Access column appears from 640 px, People
       from 768 px; phones show access under the title; no horizontal page scroll.
 
@@ -166,6 +170,13 @@ renamed to `.png` (or a `.bmp`).
 - [ ] **ED-10 Word count.** Type and delete. → The toolbar word count updates live.
 - [ ] **ED-11 Editor width.** Change editor width in Settings. → The page is wider or narrower.
 - [ ] **ED-12 Spellcheck.** Turn spellcheck off in Settings. → No red underlines in the editor.
+      With the article already open in another tab, save the change in Settings → that tab's
+      editor follows within a second, without a reload. (Browser add-ons such as Grammarly or
+      Edge's Microsoft Editor ignore this setting.)
+- [ ] **ED-14 Heading sizes.** Add H1, H2 and H3 headings above body text. → 32, 26 and 21 px,
+      all in the heading colour; H3 clearly reads as a heading, not bold body text.
+- [ ] **ED-15 Bottom space.** Scroll to the end of a long article. → About 64 px of page below the
+      last line, not a large empty band.
 - [ ] **ED-13 Leaving mid-save.** Type, then immediately click Back to the list. → Nothing is
       lost; reopening shows the last words.
 - [ ] **ED-14 Large document.** Paste a very long text (about 300 KB). → It's refused or kept
@@ -194,6 +205,8 @@ renamed to `.png` (or a `.bmp`).
 - [ ] **IMG-11b Image limit.** Put 10 images in one article, then add another. → Its preview shows,
       then disappears with an "Image limit reached" toast. Delete one image, wait ~10 s, add again.
       → It uploads.
+- [ ] **IMG-11d Slot freed right away.** Upload 10 images within a minute or two, remove one, wait
+      ~10 s, add another. → It uploads; there's no five-minute wait for a recent upload's slot.
 - [ ] **IMG-11c Daily upload limit.** (Optional, slow) After 50 uploads in 24 hours, add another.
       → Preview disappears with a "Daily upload limit reached" toast.
 - [ ] **IMG-11 More than 10.** Pick 11+ images. → "Only 10 images at a time" toast; the first 10
@@ -284,7 +297,14 @@ renamed to `.png` (or a `.bmp`).
 - [ ] **INV-04 Account already exists.** Open a `/signup?invite=…` link for an email that already
       has an account. → Redirected to log in.
 - [ ] **INV-05 Wrong account.** Signed in as A, open B's invite link. → A "You don't have access"
-      screen with **Switch account**.
+      screen with **Back to articles** and "Signed in as A". No Switch account button.
+- [ ] **INV-08 Invite signup copy.** Open C's invite signup link. → The notice shows who invited
+      you and the article; there is no "Create your account with the invited email…" line.
+- [ ] **INV-09 Opens by itself.** As B, open an article URL of A's before A shares it. → "You don't
+      have access", with "it opens here by itself" in the footnote. A shares it with B. → Within
+      about 10 seconds B's tab opens the article, with no reload.
+- [ ] **INV-10 Opens straight away.** A shares an article B has never opened; B opens it from the
+      list or the email at once. → The editor opens; B never sees "This article isn't available".
 - [ ] **INV-06 Revoked invite.** Revoke C's pending invite, then open its link. → Doesn't grant
       access.
 - [ ] **INV-07 Forwarded link.** B forwards the article URL to someone without access. → They see
@@ -333,10 +353,14 @@ renamed to `.png` (or a `.bmp`).
       read-only, and Insights. No editing anywhere.
 - [ ] **PUB-02 Downloads.** With downloads off: no Download. Turn it on while the page is open →
       the Download menu appears without a reload and works.
-- [ ] **PUB-03 Turned off.** The owner switches back to Restricted. → The public page shows the
-      "unavailable" status screen (after its refresh or a reload).
-- [ ] **PUB-04 Bad IDs.** Open `/view/not-a-uuid` and a random UUID. → Unavailable screen, no
-      error details.
+- [ ] **PUB-03 Turned off.** The owner switches back to Restricted. → The open public page
+      changes (on focus, or within 30 s) to "This link isn't available" with the large logo and
+      "Go to LiveDocs". Reloading shows exactly the same page.
+- [ ] **PUB-04 Bad IDs.** Open `/view/not-a-uuid` and a random UUID. → The same "This link isn't
+      available" page, no error details.
+- [ ] **PUB-06 Full content.** Write an article with links, images, a table and H3s, wait ~15 s,
+      then open its public link and download TXT/MD/HTML. → All text, images and the table are
+      there in the page and every file (links used to freeze the saved copy).
 - [ ] **PUB-05 No private data.** View the page source/network. → No owner email, share list or
       edit tokens.
 
@@ -345,8 +369,9 @@ renamed to `.png` (or a `.bmp`).
 - [ ] **NOT-01 New access.** After A shares with B, B's bell shows an unread badge. → The list
       item says who shared what and the role.
 - [ ] **NOT-02 Open from inbox.** Click the item. → Opens the article and marks it read.
-- [ ] **NOT-03 Mark read / all read.** → Badge count updates; "Mark all read" is disabled when
-      nothing is unread.
+- [ ] **NOT-03 Mark read / all read.** → The badge and the row update the moment you click, before
+      the server answers; "Mark all read" is disabled when nothing is unread. Offline, a mark-read
+      that fails puts the unread state back.
 - [ ] **NOT-04 Removed article.** Click an item for an article B lost access to. → Inline "no longer
       available" message in the inbox.
 - [ ] **NOT-05 Pagination.** With many notifications, page through them.
@@ -355,6 +380,9 @@ renamed to `.png` (or a `.bmp`).
 
 - [ ] **SET-01 Load.** Open Settings. → Your name, email and preferences show; the section nav
       highlights the section you're in as you scroll.
+- [ ] **SET-13 Section nav.** Click Writing, then Account, then Profile. → Each click highlights
+      that item straight away and keeps it while the page scrolls. Scroll to the very bottom →
+      Account is highlighted; back to the top → Profile.
 - [ ] **SET-02 Save.** Change your name, spellcheck and editor width. → The save bar appears only
       when something changed; Save shows a "Settings saved" toast; the header name updates;
       reloading keeps the changes.
@@ -449,7 +477,8 @@ the editor, so they should carry over when you move between them.
 ## 19. Errors, status screens and edge cases
 
 - [ ] **ERR-01 Not found.** Open `/articles/<random uuid>` and `/articles/not-a-uuid`, and a random
-      URL like `/nope`. → A clean not-found screen with a way back.
+      URL like `/nope`. → A clean not-found screen with a way back. `/nope` shows "This page isn't
+      here" with the large centred logo and "Go to LiveDocs".
 - [ ] **ERR-02 No access.** Open someone else's private article. → "No access" screen, nothing
       leaked.
 - [ ] **ERR-03 Offline.** Go offline in the editor. → Offline notice after a moment (not for brief

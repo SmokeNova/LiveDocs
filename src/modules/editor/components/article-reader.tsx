@@ -3,12 +3,12 @@ import type * as React from "react";
 import { useEffect, useMemo, useState } from "react";
 import { EditorContent, useEditor } from "@tiptap/react";
 import Link from "next/link";
-import { ChartNoAxesColumnIcon, EyeIcon, Link2OffIcon } from "lucide-react";
+import { ChartNoAxesColumnIcon, EyeIcon } from "lucide-react";
 import { BrandMark } from "@/common-components/brand/brand-mark";
-import { StatusScreen } from "@/common-components/feedback/status-screen";
 import { Button } from "@/common-components/ui/button";
 import { DocumentPage } from "@/modules/editor/components/document-page";
 import { DownloadMenu } from "@/modules/editor/components/download-menu";
+import { PublicLinkUnavailable } from "@/modules/editor/components/public-link-unavailable";
 import { useDownload } from "@/modules/editor/state/use-download";
 import { useActiveHeading } from "@/modules/editor/state/use-active-heading";
 import { documentExtensions } from "@/modules/editor/utils/editor-extensions";
@@ -90,23 +90,7 @@ export function ArticleReader({ initial }: { initial: ReaderArticle }) {
       document.removeEventListener("visibilitychange", refresh);
     };
   }, [initial.id]);
-  if (!article)
-    return (
-      <div className="flex h-dvh flex-col">
-        <ReaderHeader />
-        <StatusScreen
-          icon={Link2OffIcon}
-          title="Article unavailable"
-          description="The owner stopped sharing this link, or the article was removed."
-          announce="status"
-          actions={
-            <Button variant="outline" nativeButton={false} render={<Link href="/login" />}>
-              Log in to LiveDocs
-            </Button>
-          }
-        />
-      </div>
-    );
+  if (!article) return <PublicLinkUnavailable />;
   const updated = new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(
     new Date(article.updatedAt),
   );

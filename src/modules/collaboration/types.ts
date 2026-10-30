@@ -12,6 +12,9 @@ export type Person = {
   colorIndex: PresenceColorIndex;
 };
 
+/** What an avatar shows: never an email, so it can describe people the viewer can't manage. */
+export type AvatarPerson = Pick<Person, "id" | "name" | "colorIndex">;
+
 export type PresenceState = "idle" | "viewing" | "editing";
 
 /** What every client in a room can see about a participant. Set only by the auth endpoint. */

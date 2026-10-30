@@ -1,4 +1,4 @@
-import type { Person, PresenceColorIndex } from "@/modules/collaboration/types";
+import type { AvatarPerson, PresenceColorIndex } from "@/modules/collaboration/types";
 
 /** Mirrors the sharing model in the implementation plan. */
 export type ArticleRole = "Owner" | "Editor" | "Viewer";
@@ -16,7 +16,8 @@ export type ArticleListItem = {
   role: ArticleRole;
   updatedAt: string;
   createdAt: string;
-  collaborators: Person[];
+  /** Everyone else with access: the owner first, then active members in the order they joined. */
+  collaborators: AvatarPerson[];
   /** Set while someone is in the room right now. */
   livePresence: PresenceColorIndex | null;
 };

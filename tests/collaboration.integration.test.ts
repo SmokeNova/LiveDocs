@@ -312,6 +312,16 @@ describe("Live collaboration through committed migrations", () => {
       expect(fake.accessOf(room(), "viewer")).toBe("write");
     });
 
+    it("copies a new grant into an open room, so the recipient's first connect is admitted", async () => {
+      await sharing().invite(id, {
+        revision: await revision(),
+        email: "stranger@example.com",
+        role: "Editor",
+      });
+      expect(fake.accessOf(room(), "stranger")).toBe("write");
+      expect((await shareOf("stranger")).state).toBe("active");
+    });
+
     it("also narrows the room when re-inviting someone with a lower role", async () => {
       await sharing().invite(id, {
         revision: await revision(),

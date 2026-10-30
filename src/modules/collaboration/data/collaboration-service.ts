@@ -70,7 +70,9 @@ export function collaborationService(
       } catch (error) {
         if (!(error instanceof AppError)) throw error;
         // Keep the last valid snapshot; the live document is unaffected.
-        console.error(`Collaboration snapshot skipped: ${error.code}.`);
+        console.error(
+          `Collaboration snapshot skipped: ${error.code}${error.detail ? ` (${error.detail})` : ""}.`,
+        );
         return false;
       }
       // ProseMirror builds prototype-less attrs; compare plain JSON like Postgres returns.

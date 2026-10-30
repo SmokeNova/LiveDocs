@@ -39,7 +39,7 @@ export function RoomPeopleMenuGroup({ self }: { self: Person }) {
       {[{ ...self, name: `${self.name} (you)` }, ...others].map((person) => (
         <DropdownMenuItem key={person.id} disabled className="data-disabled:opacity-100">
           <PresenceAvatar
-            person={{ ...person, email: "" }}
+            person={person}
             live={person.id !== self.id}
             surface="obsidian"
             size="xs"

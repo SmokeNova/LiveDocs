@@ -24,11 +24,11 @@ export function InvitationNotice({
           {action}
         </p>
         <p className="text-ui text-paper mt-0.5 font-medium break-words">{invitation.title}</p>
-        <p className="text-caption text-ash mt-2">
-          {mode === "signup"
-            ? "Create your account with the invited email. The article opens right after you confirm it."
-            : "Log in with the invited email and the article opens straight away."}
-        </p>
+        {mode === "login" ? (
+          <p className="text-caption text-ash mt-2">
+            Log in with the invited email and the article opens straight away.
+          </p>
+        ) : null}
       </div>
     </div>
   );

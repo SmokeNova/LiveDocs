@@ -397,10 +397,15 @@ describe("PostgreSQL authentication and accounts", () => {
     const id = await register(email);
     const real = codes.get(email);
     const wrong = real === "000000" ? "111111" : "000000";
-    for (let i = 0; i < 5; i++)
+    for (let i = 0; i < 4; i++)
       expect((await edgeRequest("/email-otp/verify-email", { email, otp: wrong })).status).toBe(
         400,
       );
+    // The fifth wrong try uses the code up, and says so straight away. Better Auth keeps the
+    // endpoint's status when an after hook replaces the error; clients read the code.
+    const last = await edgeRequest("/email-otp/verify-email", { email, otp: wrong });
+    expect(last.status).toBe(400);
+    expect((await last.json()).code).toBe("TOO_MANY_ATTEMPTS");
     const locked = await edgeRequest("/email-otp/verify-email", { email, otp: real });
     expect(locked.status).toBe(403);
     expect((await locked.json()).code).toBe("TOO_MANY_ATTEMPTS");

@@ -160,6 +160,22 @@ export function createAuth(
           });
         ctx.body.name = result.data;
       }),
+      after: createAuthMiddleware(async (ctx) => {
+        // Better Auth refuses a code only on the try after the last allowed one, so the last wrong
+        // try still read "invalid". Say it's used up as soon as the attempts run out.
+        if (ctx.path !== "/email-otp/verify-email") return;
+        const returned = ctx.context.returned;
+        if (!(returned instanceof APIError) || returned.body?.code !== "INVALID_OTP") return;
+        const stored = await ctx.context.internalAdapter.findVerificationValue(
+          `email-verification-otp-${String(ctx.body?.email ?? "")}`,
+        );
+        const attempts = Number(stored?.value.split(":").at(-1) || 0);
+        if (stored && attempts >= EMAIL_OTP_ALLOWED_ATTEMPTS)
+          throw new APIError("FORBIDDEN", {
+            code: "TOO_MANY_ATTEMPTS",
+            message: "Too many incorrect attempts. Request a new verification code.",
+          });
+      }),
     },
     emailAndPassword: {
       enabled: true,

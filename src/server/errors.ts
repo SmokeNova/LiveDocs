@@ -3,6 +3,8 @@ export class AppError extends Error {
     public status: number,
     public code: string,
     message: string,
+    /** Diagnostic detail for logs; never sent to clients. */
+    public detail?: string,
   ) {
     super(message);
   }

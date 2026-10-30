@@ -3,10 +3,10 @@ import { cn } from "@/lib/utils";
 import { toInitials } from "@/lib/format";
 
 import { PRESENCE_COLOR_CLASS, PRESENCE_SURFACE_CLASS, type PresenceSurface } from "../constants";
-import type { Person } from "../types";
+import type { AvatarPerson } from "../types";
 
 type PresenceAvatarProps = {
-  person: Person;
+  person: AvatarPerson;
   /** Draws the 2px presence ring. Only true while the user is live in the room. */
   live?: boolean;
   /** The surface the avatar sits on — fills the gap ring so stacks separate. */

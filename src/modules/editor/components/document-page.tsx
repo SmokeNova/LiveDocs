@@ -14,7 +14,7 @@ export function DocumentPage({
   return (
     <article
       className={cn(
-        "bg-sheet mx-auto w-full flex-1 px-5 pt-8 pb-32 sm:flex-none sm:rounded-xl sm:px-10 sm:pt-10",
+        "bg-sheet mx-auto w-full flex-1 px-5 pt-8 pb-16 sm:flex-none sm:rounded-xl sm:px-10 sm:pt-10",
         "sm:min-h-full sm:ring-1 sm:ring-white/6 sm:ring-inset md:px-12",
         wide ? "max-w-(--sheet-width-wide)" : "max-w-(--sheet-width)",
         hidden && "hidden",

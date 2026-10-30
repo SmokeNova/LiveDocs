@@ -404,6 +404,9 @@ export function sharingService(
         const message = await prepareEmail(tx, policy, share);
         await notify(tx, share, "access_granted", policy.sharingRevision + 1);
         await advance(tx, id);
+        // A room exists only once someone has opened the article; until then there's nothing to copy.
+        if (share.recipientId && policy.documentMode === "collaborative")
+          await rooms.grant(id, share.recipientId, share.role === "Viewer" ? "read" : "write");
         return { shareId: share.id, message, policy };
       });
       await announce(policy);

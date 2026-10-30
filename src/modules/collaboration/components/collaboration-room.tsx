@@ -17,8 +17,11 @@ export function CollaborationRoom({
   children,
 }: {
   articleId: string;
-  /** Our auth endpoint refused the room: access ended, or realtime is not configured. */
-  onRefused: (message: string) => void;
+  /**
+   * Our auth endpoint or Liveblocks refused the room. `retryable` is false when realtime isn't
+   * configured; otherwise the caller checks our grants, since a new grant can be refused briefly.
+   */
+  onRefused: (message: string, retryable: boolean) => void;
   children: React.ReactNode;
 }) {
   const refused = React.useRef(onRefused);
@@ -40,7 +43,7 @@ export function CollaborationRoom({
       [401, 403, 404].includes(response.status) ||
       result?.error?.code === "REALTIME_NOT_CONFIGURED"
     ) {
-      refused.current(message);
+      refused.current(message, result?.error?.code !== "REALTIME_NOT_CONFIGURED");
       return { error: "forbidden", reason: message };
     }
     throw new Error(message);
@@ -63,10 +66,14 @@ export function CollaborationRoom({
   );
 }
 
-function RefusalListener({ onRefused }: { onRefused: React.RefObject<(message: string) => void> }) {
+function RefusalListener({
+  onRefused,
+}: {
+  onRefused: React.RefObject<(message: string, retryable: boolean) => void>;
+}) {
   useErrorListener((error) => {
     if (error.context.type === "ROOM_CONNECTION_ERROR" && error.context.code === 4001)
-      onRefused.current(ACCESS_ENDED);
+      onRefused.current(ACCESS_ENDED, true);
   });
   return null;
 }

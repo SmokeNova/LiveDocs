@@ -5,13 +5,13 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/common-components/ui/
 import { cn } from "@/lib/utils";
 
 import type { PresenceSurface } from "../constants";
-import type { Person } from "../types";
+import type { AvatarPerson } from "../types";
 import { PresenceAvatar } from "./presence-avatar";
 
 type AvatarStackProps = {
-  people: Person[];
+  people: AvatarPerson[];
   /** The signed-in user, shown first and without a presence ring. */
-  self?: Person;
+  self?: AvatarPerson;
   max?: number;
   surface?: PresenceSurface;
   size?: "xs" | "sm" | "md" | "lg";
