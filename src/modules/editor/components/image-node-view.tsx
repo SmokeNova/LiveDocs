@@ -106,8 +106,10 @@ export function ImageNodeView({
       <div
         contentEditable={false}
         className={cn(
-          "absolute top-0 left-full flex flex-col gap-1.5 pl-2",
-          "max-sm:top-2 max-sm:right-2 max-sm:left-auto max-sm:pl-0",
+          // The whole strip beside the image keeps the hover, so the pointer can reach the buttons
+          // from anywhere along the edge.
+          "absolute inset-y-0 left-full flex w-10 flex-col gap-1.5 pl-2",
+          "max-sm:top-2 max-sm:right-2 max-sm:bottom-auto max-sm:left-auto max-sm:w-auto max-sm:pl-0",
           "transition-opacity duration-(--duration-fast) ease-(--ease-out) motion-reduce:transition-none",
           "group-focus-within/image:opacity-100 group-hover/image:opacity-100",
           selected || editing ? "opacity-100" : "pointer-events-none opacity-0",

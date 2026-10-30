@@ -162,6 +162,17 @@ renamed to `.png` (or a `.bmp`).
       document, press undo. → The image goes, the text stays, no error, no stray empty lines.
 - [ ] **ED-07 Links.** Select text → link button → enter `https://example.com`. → Link created;
       the popover can edit and remove it. `javascript:alert(1)` is rejected.
+- [ ] **ED-16 Link bar.** Click inside a link. → A small bar appears under the link with its
+      address, Open, Copy, Edit and Remove; tooltips name each, and Open shows Ctrl/⌘+Click.
+      Open and the address open the link in a new tab; Copy shows a tick and "Copied"; Edit turns
+      the bar into a field (Enter saves, Escape cancels, `javascript:…` shows an inline error);
+      Remove unlinks, and undo brings it back. Moving out of the link hides the bar.
+- [ ] **ED-17 Ctrl/⌘-click.** While editing, plain-click a link → the cursor goes into it.
+      Ctrl-click (⌘-click on a Mac) → the link opens in a new tab.
+- [ ] **ED-18 Table bar.** Insert a table and click into a cell. → A bar appears above the table:
+      add row above/below, delete row, add column left/right, delete column, header row (shows
+      pressed when on), delete table. Each works and undo reverses it. Clicking outside the table
+      hides the bar. At 375 px the bar fits on screen.
 - [ ] **ED-08 Rename.** Use the title rename popover. → New title shows in the header, the tab and
       (after going back) the list. An empty title shows "Untitled". A 201+ character title is
       rejected.
@@ -195,7 +206,13 @@ renamed to `.png` (or a `.bmp`).
       appears.
 - [ ] **IMG-04 Drag and drop.** Drop an image file into the document. → Lands where dropped.
 - [ ] **IMG-05 Image by URL.** Image popover → paste a public image URL. → Inserted.
-- [ ] **IMG-06 Alt text.** Edit an image's alt text. → Saved after reload.
+- [ ] **IMG-06 Alt text.** Hover an image → two round buttons appear just right of it (on phones,
+      tap the image: they sit inside its top-right corner). Click the captions button → a small
+      dialog with a thumbnail, the current alt text and a counter. Saving empty shows an error;
+      Enter saves, Shift+Enter adds a line. → Saved after reload and in downloads.
+- [ ] **IMG-06b Remove from the image.** Click ✕ beside an image. → It's removed; undo brings it
+      back. Moving the pointer from anywhere along the image's right edge to the buttons keeps them
+      visible; a selected image keeps them visible without hovering. Viewers see no buttons.
 - [ ] **IMG-07 Too big.** Upload the >5 MB file. → Error toast right away, before any upload.
 - [ ] **IMG-08 Wrong type.** Upload the non-image file. → Error toast right away.
 - [ ] **IMG-09 Batch order.** Select 3–5 images at once, at the end of a paragraph and again in the

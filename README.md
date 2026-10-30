@@ -375,7 +375,12 @@ rename popover and a save-state/role line, plus live avatars, a Download menu (T
 shrinks to an icon there; phones fold Insights, Download, search and "Here now" into a ⋯ menu.
 Below it, a left-aligned 44px toolbar (text-style menu with previews and shortcuts, tooltips, link
 and image popovers, live word count) sits over a darker canvas that holds a raised document page
-(`bg-sheet`, `--sheet-width`/`--sheet-width-wide`). Insights is a 340px rail on desktop, a right
+(`bg-sheet`, `--sheet-width`/`--sheet-width-wide`). Inside the document, writers get three
+contextual controls (`@tiptap/react/menus`, mounted on `document.body` so prose styles never reach
+them): a link bar under the link the cursor is in (address, open, copy, edit in place, remove;
+Ctrl/⌘-click opens a link from the text), a table bar above the table (rows, columns, header row,
+delete), and remove/alt-text actions in a column just right of each image (inside its top-right
+corner on phones), shown on hover, focus or selection. Viewers get none of them. Insights is a 340px rail on desktop, a right
 sheet on tablets and a bottom sheet on phones. Full-area states (no access, access ended, not
 found, failed to load) use the shared `StatusScreen`.
 

@@ -42,6 +42,8 @@ export function TableBubble({ editor, scroller }: { editor: Editor; scroller: HT
       editor={editor}
       pluginKey="tableBubble"
       updateDelay={0}
+      // Outside the article, so its prose styles never reach the bar.
+      appendTo={() => document.body}
       shouldShow={({ editor: current, view }) =>
         current.isEditable && current.isActive("table") && view.hasFocus()
       }
@@ -58,7 +60,7 @@ export function TableBubble({ editor, scroller }: { editor: Editor; scroller: HT
         scrollTarget: scroller,
       }}
       className={cn(
-        "bg-obsidian bg-menu-sheen border-graphite shadow-panel z-30 flex items-center rounded-xl border p-1",
+        "not-prose bg-obsidian bg-menu-sheen border-graphite shadow-panel z-30 flex items-center rounded-xl border p-1",
         "max-w-[calc(100vw-24px)] overflow-x-auto",
       )}
     >

@@ -51,7 +51,6 @@ export function LinkBubble({ editor, scroller }: { editor: Editor; scroller: HTM
     setError("");
     setCopied(false);
   }
-  const mac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 
   function save() {
     const value = draft.trim();
@@ -69,6 +68,8 @@ export function LinkBubble({ editor, scroller }: { editor: Editor; scroller: HTM
       editor={editor}
       pluginKey="linkBubble"
       updateDelay={0}
+      // Outside the article, so its prose styles never reach the bar.
+      appendTo={() => document.body}
       shouldShow={({ editor: current, view }) =>
         current.isEditable && current.isActive("link") && (view.hasFocus() || editing)
       }
@@ -85,7 +86,7 @@ export function LinkBubble({ editor, scroller }: { editor: Editor; scroller: HTM
         scrollTarget: scroller,
       }}
       className={cn(
-        "bg-obsidian bg-menu-sheen border-graphite shadow-panel z-30 flex items-center rounded-xl border p-1",
+        "not-prose bg-obsidian bg-menu-sheen border-graphite shadow-panel z-30 flex items-center rounded-xl border p-1",
         "max-w-[calc(100vw-24px)]",
       )}
     >
@@ -148,7 +149,8 @@ export function LinkBubble({ editor, scroller }: { editor: Editor; scroller: HTM
           </a>
           <ToolbarDivider />
           <ToolbarButton
-            label={`Open link · ${mac ? "⌘" : "Ctrl"}-click in text`}
+            label="Open link"
+            keys={["Mod", "Click"]}
             side="top"
             onClick={() => openLink(href)}
           >
