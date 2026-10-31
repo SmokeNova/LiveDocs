@@ -39,7 +39,11 @@ Accounts already over the limit keep their articles and can create again once un
 shows a "N of 20 articles" meter beside New Article; at the limit the button (and the palette's
 "New article") is disabled with a tooltip saying to delete one. Request bodies are capped at
 300 KiB. Every snapshot is validated: tree depth/nodes are bounded, ProseMirror
-structure is checked, and unknown attributes and unsafe URLs are rejected. Images use HTTPS URLs, with no
+structure is checked, and unsafe URLs and unknown attributes with a value are rejected. An unknown
+attribute that is `null` is accepted: Tiptap upgrades add attributes with null defaults (the Link
+mark's `title` did), and rejecting those silently froze the snapshot of every article with a link.
+`tests/validate-document.test.ts` runs every node and mark of the editor schema, with all default
+attributes, through the validator, so the next such upgrade fails a test instead. Images use HTTPS URLs, with no
 upload or base64 storage. A conservative JSONB formatting allowance can reject
 a structurally dense document before the DB byte limit.
 

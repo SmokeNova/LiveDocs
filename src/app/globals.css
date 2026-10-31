@@ -339,9 +339,8 @@
   --workspace-topbar-height: 64px;
   --toolbar-height: 44px;
   --toast-width: 380px;
-  /* The editor page: the prose measure plus 48px margins (comfortable / wide). */
+  /* The editor page: the prose measure plus 48px margins. */
   --sheet-width: 776px;
-  --sheet-width-wide: 856px;
 
   /* Motion — consumed as `duration-(--duration-fast)`. */
   --duration-instant: 80ms;
@@ -535,14 +534,15 @@
   letter-spacing: -0.016em;
 }
 
+/* 32 / 26 / 21 against 16px body: each level a clear step, and H3 still reads as a heading. */
 .prose-livedocs .livedocs-editor > h3 {
-  margin-top: 1.75rem;
+  margin-top: 2rem;
   margin-bottom: 0.5rem;
-  color: var(--color-bone);
-  font-size: var(--text-body-lg);
-  line-height: 1.5;
+  color: var(--color-paper);
+  font-size: var(--text-subheading);
+  line-height: 1.35;
   font-weight: var(--font-weight-medium);
-  letter-spacing: -0.011em;
+  letter-spacing: -0.013em;
 }
 
 .prose-livedocs .livedocs-editor blockquote {

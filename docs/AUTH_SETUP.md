@@ -8,7 +8,8 @@ historical validation is in EMAIL_REVIEW.md. Read [EMAIL_SETUP.md](EMAIL_SETUP.m
 
 Article content now persists in Postgres; see [ARTICLES_SETUP.md](ARTICLES_SETUP.md).
 Sharing, public reading and the persisted inbox are implemented; see [SHARING_SETUP.md](SHARING_SETUP.md). Realtime collaboration is in [REALTIME_SETUP.md](REALTIME_SETUP.md). Email changes
-and photos are unavailable until their functional slice. Account deletion is described in section 5.
+are unavailable until their functional slice. Password changes and profile photos are described in
+section 5, account deletion in section 6.
 
 ## 1. Create the database
 
@@ -116,7 +117,30 @@ values. Auth service failures return a safe 503 message; workspace failures have
 `pnpm db:check` verifies runtime settings, connection and all required tables. If it fails,
 check the URLs and apply the migrations before trying to register.
 
-## 5. Account deletion
+## 5. Password change and profile photo
+
+**Change password** (Settings → Account) calls Better Auth's `changePassword`
+(`POST /api/auth/change-password`) with the current password; it's limited to five a minute. The
+dialog checks the 12–128 character policy, a different new password and the confirmation first.
+"Sign out other devices" (on by default) passes `revokeOtherSessions`; this device stays signed in.
+
+**Profile photos** are stored on Better Auth's `user.image`. `POST /api/account/photo` signs a
+one-file upload into `livedocs/avatars/<userId>/`; the browser sends the file straight to
+Cloudinary, then `PUT` saves the delivery URL. The server accepts only that person's folder in the
+configured cloud with the avatar transformation (`c_fill,g_face,w_256,h_256`), so a photo can never
+point elsewhere. Better Auth's own `/update-user` and `/sign-up/email` refuse an `image` field
+(`INVALID_PHOTO`), so that route is the only way to set one. Reading checks it again: the account,
+the Liveblocks identity (`avatar`), the article list's People column and the share dialog show a
+stored photo only if it's an upload in that person's folder in our cloud (`shownPhoto`); anything
+else shows initials, so another person's browser never loads an address someone typed in.
+
+Uploads are limited to 20 tickets per person per day (`PHOTO_UPLOADS_PER_DAY`, on top of the
+shared 60 requests a minute). Replacing or removing (`DELETE`) deletes the old file at once, and
+also any upload in the folder that was never saved and is over an hour old (Cloudinary accepts a
+signed upload for an hour, so a younger one may still be saved from another tab). Deleting the
+account deletes the whole folder.
+
+## 6. Account deletion
 
 Settings → Account → **Delete account** opens a dialog that asks for the account password. It calls
 Better Auth's `deleteUser` (`POST /api/auth/delete-user`), enabled in `auth-config.ts` with these

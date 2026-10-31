@@ -5,6 +5,7 @@ import type { Account } from "@/modules/account/types";
 import { accountSchema } from "@/modules/account/schemas";
 import { user } from "@/server/db/auth-schema";
 import { userProfile } from "@/server/db/schema";
+import { shownPhoto } from "@/modules/account/data/shown-photo";
 
 /** The caller supplies the authenticated session ID, never a form-supplied ID. */
 export function accountRepository<TSchema extends Record<string, unknown>>(
@@ -19,14 +20,14 @@ export function accountRepository<TSchema extends Record<string, unknown>>(
           id: user.id,
           name: user.name,
           email: user.email,
+          image: user.image,
           spellcheck: userProfile.spellcheck,
-          editorWidth: userProfile.editorWidth,
         })
         .from(user)
         .innerJoin(userProfile, eq(user.id, userProfile.userId))
         .where(eq(user.id, userId));
       if (!account) throw new Error("Account does not exist");
-      return account;
+      return { ...account, image: shownPhoto(account.image, account.id) };
     },
     async save(userId: string, input: unknown) {
       const values = accountSchema.parse(input);
@@ -37,14 +38,10 @@ export function accountRepository<TSchema extends Record<string, unknown>>(
           .where(eq(user.id, userId));
         await tx
           .insert(userProfile)
-          .values({ userId, spellcheck: values.spellcheck, editorWidth: values.editorWidth })
+          .values({ userId, spellcheck: values.spellcheck })
           .onConflictDoUpdate({
             target: userProfile.userId,
-            set: {
-              spellcheck: values.spellcheck,
-              editorWidth: values.editorWidth,
-              updatedAt: new Date(),
-            },
+            set: { spellcheck: values.spellcheck, updatedAt: new Date() },
           });
       });
     },

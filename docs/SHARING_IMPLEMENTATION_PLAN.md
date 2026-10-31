@@ -25,7 +25,7 @@ Content revision and sharing revision are independent. Owner sharing mutations r
 The share UUID only selects context for the signup/login pages (inviter name, title, role, invited
 email). It never grants access. Revoked or expired invitations show the ordinary signup page.
 Logging in with another account shows "You don’t have access to this article" with the signed-in
-email and a Switch account action.
+email and Back to articles; the screen re-checks and opens the article by itself if it's shared.
 
 Pending invitations activate inside Better Auth's `afterEmailVerification` hook, in the same request
 that verifies the code and before its session is issued. The claim locks article rows in UUID order,

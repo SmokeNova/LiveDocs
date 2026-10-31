@@ -11,10 +11,14 @@ import { useAccount } from "@/modules/account/components/account-provider";
 import { useDocumentSynced } from "@/modules/collaboration/state/use-document-synced";
 import { caretOptions } from "@/modules/collaboration/utils/carets";
 import { documentExtensions } from "@/modules/editor/utils/editor-extensions";
+import { EditableImage } from "@/modules/editor/utils/editable-image";
+import { LinkClick } from "@/modules/editor/utils/link-click";
 import { ImageUpload } from "@/modules/media/utils/image-upload-extension";
 import { useWorkspaceChrome } from "@/modules/shell/state/workspace-chrome";
 import { DocumentPage } from "./document-page";
 import { EditorToolbar } from "./editor-toolbar";
+import { LinkBubble } from "./link-bubble";
+import { TableBubble } from "./table-bubble";
 
 const placeholder = Placeholder.configure({
   placeholder: "Start writing, or paste something you’re working on…",
@@ -57,11 +61,15 @@ export function RichTextEditor({
   const editor = useEditor(
     {
       extensions: [
-        ...documentExtensions(!editable, true),
+        // Writers get the image's remove and alt-text actions; the schema is the same either way.
+        ...documentExtensions(!editable, true).map((extension) =>
+          editable && extension.name === "image" ? EditableImage : extension,
+        ),
         placeholder,
         collaboration,
         ...(editable
           ? [
+              LinkClick,
               ImageUpload.configure({
                 articleId,
                 onError: (error) => notify({ ...error, tone: "danger" }),
@@ -96,15 +104,24 @@ export function RichTextEditor({
     // document would show nothing and send nothing. Rebuilding is safe: content lives in Yjs.
     [room, account.spellcheck],
   );
+  // The bars follow the document as it scrolls inside this element, not the window.
+  const [scroller, setScroller] = React.useState<HTMLDivElement | null>(null);
   return (
     <>
       {editable ? <EditorToolbar editor={synced ? editor : null} words={words} /> : null}
+      {editable && editor && scroller ? (
+        <>
+          <LinkBubble editor={editor} scroller={scroller} />
+          <TableBubble editor={editor} scroller={scroller} />
+        </>
+      ) : null}
       <div
+        ref={setScroller}
         id="editor-scroll"
         className="bg-void flex min-h-0 flex-1 flex-col overflow-y-auto sm:px-6 sm:py-8 lg:has-[+aside]:pr-[calc(var(--rail-width)+24px)]"
       >
         {synced ? null : <LoadingSpinner label="Opening the live document…" />}
-        <DocumentPage wide={account.editorWidth === "wide"} hidden={!synced}>
+        <DocumentPage hidden={!synced}>
           <EditorContent
             editor={editor}
             aria-busy={!synced}

@@ -50,6 +50,9 @@ export const cloudinaryGateway: MediaGateway = {
       return false;
     }
   },
+  cloudName() {
+    return credentials().cloudName;
+  },
   signUpload(params) {
     const { cloudName, apiKey, apiSecret } = credentials();
     return { cloudName, apiKey, signature: cloudinary.utils.api_sign_request(params, apiSecret) };
@@ -66,6 +69,19 @@ export const cloudinaryGateway: MediaGateway = {
       cursor = result.partial ? result.next_cursor : undefined;
       if (!cursor) return;
     }
+  },
+  async listByPrefix(prefix) {
+    credentials();
+    const result = await cloudinary.api.resources({
+      type: "upload",
+      prefix,
+      max_results: 100,
+      timeout: TIMEOUT_MS,
+    });
+    return (result.resources as { public_id: string; created_at: string }[]).map((file) => ({
+      publicId: file.public_id,
+      createdAt: new Date(file.created_at),
+    }));
   },
   async deleteImages(publicIds) {
     credentials();

@@ -17,7 +17,6 @@ import {
 import { Badge } from "@/common-components/ui/badge";
 import { Button } from "@/common-components/ui/button";
 import { StatusScreen } from "@/common-components/feedback/status-screen";
-import { authClient } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
 import { LoadingSpinner } from "@/common-components/feedback/loading-spinner";
 import type { ArticleDetail } from "@/modules/articles/types";
@@ -57,52 +56,41 @@ export function EditorPage({ articleId }: { articleId: string }) {
     refetchOnWindowFocus: false,
     retry: (count, error) =>
       !(error instanceof ArticleRequestError && [401, 404].includes(error.status)) && count < 1,
+    // A link opened just before it was shared opens by itself once access arrives.
+    refetchInterval: (current) =>
+      isMissing(current.state.error) && current.state.errorUpdateCount < ACCESS_RECHECKS
+        ? ACCESS_RECHECK_MS
+        : false,
+    refetchIntervalInBackground: false,
   });
   if (query.data && loaded?.id !== articleId) setLoaded(query.data);
   if (loaded?.id === articleId) return <AccessWorkspace key={articleId} article={loaded} />;
   if (!query.error) return <LoadingSpinner label="Loading article…" />;
-  return <ArticleUnavailable articleId={articleId} error={query.error} retry={query.refetch} />;
+  return <ArticleUnavailable error={query.error} retry={query.refetch} />;
 }
 
-/** A shared link opened in the wrong account is the common cause, so offer switching. */
-function ArticleUnavailable({
-  articleId,
-  error,
-  retry,
-}: {
-  articleId: string;
-  error: Error;
-  retry: () => unknown;
-}) {
+const ACCESS_RECHECK_MS = 5_000;
+/** About ten minutes of rechecks while the tab is visible. */
+const ACCESS_RECHECKS = 120;
+const isMissing = (error: unknown) => error instanceof ArticleRequestError && error.status === 404;
+
+function ArticleUnavailable({ error, retry }: { error: Error; retry: () => unknown }) {
   const account = useAccount();
-  const router = useRouter();
-  const [switching, setSwitching] = React.useState(false);
-  const missing = error instanceof ArticleRequestError && error.status === 404;
-  async function switchAccount() {
-    setSwitching(true);
-    await authClient.signOut().catch(() => undefined);
-    router.replace(`/login?next=${encodeURIComponent(`/articles/${articleId}`)}`);
-    router.refresh();
-  }
-  return missing ? (
+  return isMissing(error) ? (
     <StatusScreen
       icon={FileLock2Icon}
       title="You don’t have access to this article"
       description="It may have been deleted, or it was shared with a different email address."
       announce="alert"
       actions={
-        <>
-          <Button variant="primary" nativeButton={false} render={<Link href="/articles" />}>
-            Back to articles
-          </Button>
-          <Button variant="outline" disabled={switching} onClick={() => void switchAccount()}>
-            {switching ? "Signing out…" : "Switch account"}
-          </Button>
-        </>
+        <Button variant="primary" nativeButton={false} render={<Link href="/articles" />}>
+          Back to articles
+        </Button>
       }
       footnote={
         <>
-          Signed in as <span className="text-fog break-all">{account.email}</span>
+          Signed in as <span className="text-fog break-all">{account.email}</span>. If it’s shared
+          with you, it opens here by itself.
         </>
       }
     />
@@ -126,6 +114,9 @@ function ArticleUnavailable({
     />
   );
 }
+
+/** Waits between reconnects after a refusal our grants don't explain: about two minutes in all. */
+const ROOM_RETRY_DELAYS_MS = [1_000, 2_000, 4_000, 8_000, 15_000, 30_000, 30_000, 30_000];
 
 /** Polls our grants for every role; a role change remounts the room with a fresh token. */
 function AccessWorkspace({ article }: { article: ArticleDetail }) {
@@ -171,12 +162,27 @@ function AccessWorkspace({ article }: { article: ArticleDetail }) {
       key: "access-change",
     });
   }, [notify, role]);
+  // Liveblocks can refuse a grant made moments ago; our own grants decide whether access ended.
+  const [connectAttempt, setConnectAttempt] = React.useState(0);
+  const attempts = React.useRef(0);
   const onRefused = React.useCallback(
-    (message: string) => {
+    async (message: string, retryable: boolean) => {
+      if (retryable && attempts.current < ROOM_RETRY_DELAYS_MS.length) {
+        const granted = await articleRequest(`/api/articles/${article.id}/access`).then(
+          () => true,
+          (error: unknown) =>
+            !(error instanceof ArticleRequestError && [401, 403, 404].includes(error.status)),
+        );
+        if (granted) {
+          const delay = ROOM_RETRY_DELAYS_MS[attempts.current++];
+          setTimeout(() => setConnectAttempt((count) => count + 1), delay);
+          return;
+        }
+      }
       clearContent();
       setRefused(message);
     },
-    [clearContent],
+    [article.id, clearContent],
   );
   if (lost || refused)
     return (
@@ -186,7 +192,11 @@ function AccessWorkspace({ article }: { article: ArticleDetail }) {
     );
   const current = access.data ?? article.access;
   return (
-    <CollaborationRoom key={current.role} articleId={article.id} onRefused={onRefused}>
+    <CollaborationRoom
+      key={`${current.role}:${connectAttempt}`}
+      articleId={article.id}
+      onRefused={onRefused}
+    >
       <ArticleWorkspace article={article} access={current} />
     </CollaborationRoom>
   );

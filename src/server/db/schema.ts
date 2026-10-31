@@ -21,6 +21,7 @@ export const userProfile = pgTable("user_profile", {
     .primaryKey()
     .references(() => user.id, { onDelete: "cascade" }),
   spellcheck: boolean("spellcheck").notNull().default(true),
+  /** No longer read or written: the editor has one width since 31 October 2026. Kept to avoid a migration. */
   editorWidth: text("editor_width", { enum: ["comfortable", "wide"] })
     .notNull()
     .default("comfortable"),
@@ -150,6 +151,8 @@ export const articleImages = pgTable(
       .references(() => articles.id, { onDelete: "cascade" }),
     uploadedBy: text("uploaded_by").references(() => user.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    /** When a saved document first showed the image. A placed image no longer counts as pending. */
+    placedAt: timestamp("placed_at", { withTimezone: true }),
     /** When the saved document stopped referencing the image; cleared if it comes back. */
     detachedAt: timestamp("detached_at", { withTimezone: true }),
   },

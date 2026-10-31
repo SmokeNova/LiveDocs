@@ -181,12 +181,13 @@ describe("PostgreSQL authentication and accounts", () => {
     await repository.save(userId, {
       name: "Updated Writer",
       spellcheck: false,
-      editorWidth: "wide",
     });
-    expect(await repository.load(userId)).toMatchObject({
+    expect(await repository.load(userId)).toEqual({
+      id: userId,
       name: "Updated Writer",
+      email: expect.any(String),
+      image: null,
       spellcheck: false,
-      editorWidth: "wide",
     });
     expect((await (await request("/get-session", undefined, cookie)).json()).user.name).toBe(
       "Updated Writer",
@@ -194,18 +195,18 @@ describe("PostgreSQL authentication and accounts", () => {
     expect(await repository.load(otherUserId)).toMatchObject({
       name: "Other Writer",
       spellcheck: true,
-      editorWidth: "comfortable",
     });
     await expect(
       repository.save(userId, {
         userId: otherUserId,
         name: "Hijacked",
         spellcheck: false,
-        editorWidth: "wide",
       }),
     ).rejects.toThrow();
+    await expect(repository.save(userId, { name: " ", spellcheck: false })).rejects.toThrow();
+    // The width preference is gone; an old client that still sends it is refused, not ignored.
     await expect(
-      repository.save(userId, { name: " ", spellcheck: false, editorWidth: "wide" }),
+      repository.save(userId, { name: "Writer", spellcheck: false, editorWidth: "wide" }),
     ).rejects.toThrow();
   });
 
@@ -246,6 +247,22 @@ describe("PostgreSQL authentication and accounts", () => {
     expect(
       (await request("/update-user", { name: "x".repeat(81) }, cookie, "192.0.2.8")).status,
     ).toBe(400);
+  });
+
+  it("sets photos only through the photo route, never sign-up or profile updates", async () => {
+    const image = "https://tracker.example/p.png";
+    const update = await request("/update-user", { image }, cookie, "192.0.2.11");
+    expect(update.status).toBe(400);
+    expect((await update.json()).code).toBe("INVALID_PHOTO");
+    const signUp = await request(
+      "/sign-up/email",
+      { name: "Photo Writer", email: "photo@example.com", password, image },
+      "",
+      "192.0.2.12",
+    );
+    expect((await signUp.json()).code).toBe("INVALID_PHOTO");
+    const rows = await db.select({ image: user.image }).from(user);
+    expect(rows.some((row) => row.image === image)).toBe(false);
   });
 
   it("enforces the shared database login rate limit across auth instances", async () => {
@@ -397,10 +414,15 @@ describe("PostgreSQL authentication and accounts", () => {
     const id = await register(email);
     const real = codes.get(email);
     const wrong = real === "000000" ? "111111" : "000000";
-    for (let i = 0; i < 5; i++)
+    for (let i = 0; i < 4; i++)
       expect((await edgeRequest("/email-otp/verify-email", { email, otp: wrong })).status).toBe(
         400,
       );
+    // The fifth wrong try uses the code up, and says so straight away. Better Auth keeps the
+    // endpoint's status when an after hook replaces the error; clients read the code.
+    const last = await edgeRequest("/email-otp/verify-email", { email, otp: wrong });
+    expect(last.status).toBe(400);
+    expect((await last.json()).code).toBe("TOO_MANY_ATTEMPTS");
     const locked = await edgeRequest("/email-otp/verify-email", { email, otp: real });
     expect(locked.status).toBe(403);
     expect((await locked.json()).code).toBe("TOO_MANY_ATTEMPTS");

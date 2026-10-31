@@ -8,10 +8,13 @@ import {
 import { PresenceAvatar } from "@/modules/collaboration/components/presence-avatar";
 import type { Person } from "@/modules/collaboration/types";
 
-type Present = Pick<Person, "id" | "name" | "colorIndex">;
+type Present = Pick<Person, "id" | "name" | "colorIndex" | "image">;
 const same = (a: Present[], b: Present[]) =>
   a.length === b.length &&
-  a.every((person, index) => person.id === b[index].id && person.name === b[index].name);
+  a.every(
+    (person, index) =>
+      person.id === b[index].id && person.name === b[index].name && person.image === b[index].image,
+  );
 
 /** Everyone else in the room, once per person even with several tabs open. */
 export function useRoomPeople(selfId: string): Present[] {
@@ -19,7 +22,12 @@ export function useRoomPeople(selfId: string): Present[] {
     const seen = new Map<string, Present>();
     for (const user of users)
       if (user.id !== selfId && !seen.has(user.id))
-        seen.set(user.id, { id: user.id, name: user.info.name, colorIndex: user.info.colorIndex });
+        seen.set(user.id, {
+          id: user.id,
+          name: user.info.name,
+          colorIndex: user.info.colorIndex,
+          image: user.info.avatar ?? null,
+        });
     return [...seen.values()];
   }, same);
 }
@@ -39,7 +47,7 @@ export function RoomPeopleMenuGroup({ self }: { self: Person }) {
       {[{ ...self, name: `${self.name} (you)` }, ...others].map((person) => (
         <DropdownMenuItem key={person.id} disabled className="data-disabled:opacity-100">
           <PresenceAvatar
-            person={{ ...person, email: "" }}
+            person={person}
             live={person.id !== self.id}
             surface="obsidian"
             size="xs"

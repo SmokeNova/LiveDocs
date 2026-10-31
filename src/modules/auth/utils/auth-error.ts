@@ -4,7 +4,7 @@ export function authEmailError(error: { code?: string; status?: number }) {
   if (error.status === 429)
     return "Too many requests. Wait a minute before trying again. If this continues, try again later.";
   if (error.code === "TOO_MANY_ATTEMPTS")
-    return "Too many incorrect attempts. Request a new verification code.";
+    return "Too many incorrect attempts, so this code no longer works. Request a new code below.";
   if (["INVALID_OTP", "OTP_EXPIRED"].includes(error.code ?? ""))
     return "That code is invalid or has expired. Use the newest code, or request another.";
   if (["INVALID_TOKEN", "INVALID_RESET_TOKEN", "TOKEN_EXPIRED"].includes(error.code ?? ""))

@@ -14,16 +14,23 @@ const attributes: Record<string, string[]> = {
   image: ["src", "alt", "title", "width", "height"],
   tableCell: ["colspan", "rowspan", "colwidth", "align"],
   tableHeader: ["colspan", "rowspan", "colwidth", "align"],
-  link: ["href", "target", "rel", "class"],
+  link: ["href", "target", "rel", "class", "title"],
 };
 
-/** Bound work before recursive ProseMirror parsing; reject unsafe/unsupported attributes. */
+/**
+ * Bound work before recursive ProseMirror parsing; reject unsafe/unsupported attributes. An
+ * attribute this list doesn't know is accepted only while it's null: Tiptap upgrades add
+ * attributes with null defaults, and rejecting those froze every snapshot holding a link.
+ */
 export function validateDocument(input: unknown): JSONContent {
+  // Names only, never values: enough to find the cause in the logs.
+  let reason = "structure";
   const invalid = () => {
     throw new AppError(
       422,
       "INVALID_DOCUMENT",
       "This document contains unsupported formatting or an unsafe link.",
+      reason,
     );
   };
   let nodes = 0;
@@ -47,8 +54,9 @@ export function validateDocument(input: unknown): JSONContent {
     if (node.attrs) {
       if (typeof node.attrs !== "object" || Array.isArray(node.attrs)) invalid();
       for (const [key, val] of Object.entries(node.attrs)) {
-        if (!(attributes[node.type!] ?? []).includes(key)) invalid();
         if (val === null) continue;
+        reason = `${node.type}.${key}`;
+        if (!(attributes[node.type!] ?? []).includes(key)) invalid();
         if (key === "href" && !safeDocumentUrl(val)) invalid();
         if (key === "src" && !safeDocumentUrl(val, true)) invalid();
         if (key === "level" && ![1, 2, 3].includes(Number(val))) invalid();
@@ -85,6 +93,7 @@ export function validateDocument(input: unknown): JSONContent {
           invalid();
       }
     }
+    reason = "structure";
     if (node.content !== undefined) {
       if (!Array.isArray(node.content)) invalid();
       for (const child of node.content!) inspect(child, depth + 1);
@@ -95,6 +104,7 @@ export function validateDocument(input: unknown): JSONContent {
     }
   }
   inspect(input, 0);
+  reason = "schema";
   try {
     const doc = schema.nodeFromJSON(input);
     if (doc.type.name !== "doc") invalid();

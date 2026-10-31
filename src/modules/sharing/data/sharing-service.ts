@@ -21,6 +21,7 @@ import { reserveAuthEmailRequest } from "@/modules/auth/data/auth-email-budget";
 import type { AuthEmailTemplate } from "@/modules/auth/data/auth-email-template";
 import type { RoomAccessControl } from "@/modules/collaboration/data/room-access";
 import { AppError } from "@/server/errors";
+import { shownPhoto } from "@/modules/account/data/shown-photo";
 import type { InvitationContext, SharingState } from "@/modules/sharing/types";
 
 /** `origin` throws when mail is not configured, so invitations fail before committing access. */
@@ -300,11 +301,11 @@ export function sharingService(
           const { policy, access } = await resolveArticleAccess(tx, id, actorId);
           requireCapability(access, "canManageSharing");
           const [person] = await tx
-            .select({ name: user.name, email: user.email })
+            .select({ name: user.name, email: user.email, image: user.image })
             .from(user)
             .where(eq(user.id, policy.ownerId));
           const rows = await tx
-            .select({ share: articleShares, name: user.name })
+            .select({ share: articleShares, name: user.name, image: user.image })
             .from(articleShares)
             .leftJoin(user, eq(user.id, articleShares.recipientId))
             .where(and(eq(articleShares.articleId, id), sql`${articleShares.state} <> 'revoked'`))
@@ -320,10 +321,12 @@ export function sharingService(
             allowViewerDownloads: policy.allowViewerDownloads,
             ownerName: person.name,
             ownerEmail: person.email,
-            shares: rows.map(({ share, name }) => ({
+            ownerImage: shownPhoto(person.image, policy.ownerId),
+            shares: rows.map(({ share, name, image }) => ({
               id: share.id,
               email: share.email,
               name,
+              image: share.recipientId ? shownPhoto(image, share.recipientId) : null,
               role: share.role,
               state: expired(share, now) ? "expired" : (share.state as "pending" | "active"),
               emailStatus: share.emailStatus,
@@ -404,6 +407,9 @@ export function sharingService(
         const message = await prepareEmail(tx, policy, share);
         await notify(tx, share, "access_granted", policy.sharingRevision + 1);
         await advance(tx, id);
+        // A room exists only once someone has opened the article; until then there's nothing to copy.
+        if (share.recipientId && policy.documentMode === "collaborative")
+          await rooms.grant(id, share.recipientId, share.role === "Viewer" ? "read" : "write");
         return { shareId: share.id, message, policy };
       });
       await announce(policy);

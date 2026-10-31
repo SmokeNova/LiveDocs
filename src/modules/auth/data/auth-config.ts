@@ -125,6 +125,16 @@ export function createAuth(
           callback.searchParams.set("next", destination);
           ctx.body.redirectTo = callback.href;
         }
+        // Photos are shown to other people, so they're set only through /api/account/photo, which
+        // accepts nothing but an upload in the person's own folder.
+        if (
+          (ctx.path === "/sign-up/email" || ctx.path === "/update-user") &&
+          ctx.body?.image !== undefined
+        )
+          throw new APIError("BAD_REQUEST", {
+            code: "INVALID_PHOTO",
+            message: "Change your photo from LiveDocs settings.",
+          });
         if (
           [
             "/sign-up/email",
@@ -159,6 +169,22 @@ export function createAuth(
             message: "Use a name between 1 and 80 characters.",
           });
         ctx.body.name = result.data;
+      }),
+      after: createAuthMiddleware(async (ctx) => {
+        // Better Auth refuses a code only on the try after the last allowed one, so the last wrong
+        // try still read "invalid". Say it's used up as soon as the attempts run out.
+        if (ctx.path !== "/email-otp/verify-email") return;
+        const returned = ctx.context.returned;
+        if (!(returned instanceof APIError) || returned.body?.code !== "INVALID_OTP") return;
+        const stored = await ctx.context.internalAdapter.findVerificationValue(
+          `email-verification-otp-${String(ctx.body?.email ?? "")}`,
+        );
+        const attempts = Number(stored?.value.split(":").at(-1) || 0);
+        if (stored && attempts >= EMAIL_OTP_ALLOWED_ATTEMPTS)
+          throw new APIError("FORBIDDEN", {
+            code: "TOO_MANY_ATTEMPTS",
+            message: "Too many incorrect attempts. Request a new verification code.",
+          });
       }),
     },
     emailAndPassword: {
@@ -235,6 +261,7 @@ export function createAuth(
         "/email-otp/send-verification-otp": { window: 60, max: 3 },
         "/email-otp/verify-email": { window: 60, max: 5 },
         "/delete-user": { window: 60, max: 5 },
+        "/change-password": { window: 60, max: 5 },
       },
     },
     advanced: {

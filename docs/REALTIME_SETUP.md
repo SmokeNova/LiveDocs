@@ -17,6 +17,14 @@ downloads read. Our sharing grants stay the only source of access.
 Without the key, the editor shows that live collaboration is not configured; lists, sharing and
 the public page keep working from the saved snapshot.
 
+**Keep the database and the key together.** An article's live document lives in the Liveblocks
+project that first opened it. Pointing a local server at the production database with a dev key
+makes every already-live article fail: `POST /api/liveblocks-auth` returns 503 and the server logs
+`Collaboration request failed (LiveblocksError 404). The room isn't in this Liveblocks project`.
+Use the production key with the production database (or a dev database with the dev key). Never
+fix it by creating the room in the dev project: edits there would overwrite the production
+snapshot and then be lost when production's room syncs again.
+
 ## How it works
 
 | Piece                           | Responsibility                                                                                                  |
@@ -35,7 +43,9 @@ the public page keep working from the saved snapshot.
   document writes even from a modified client. Rooms have no default access.
 - **Grants stay the source of truth.** The auth endpoint copies your current grant into the room
   each time you connect (under a shared lock on the article row, so it can't undo a concurrent
-  revoke). Sharing only ever narrows the room: a revoke or downgrade removes or lowers the member
+  revoke). A new grant on an article that already has a room is also copied in when it's made,
+  inside the sharing transaction (best effort), so the recipient's first connect is admitted.
+  Otherwise sharing only ever narrows the room: a revoke or downgrade removes or lowers the member
   in Liveblocks and reconnects the room **before** the change commits. Liveblocks keeps open
   connections as they are when permissions change, so the reconnect is what makes every client
   re-check (we drop the room's empty Storage document, which disconnects everyone and leaves the
@@ -44,13 +54,17 @@ the public page keep working from the saved snapshot.
 - **Server events:** after a sharing change the server broadcasts `{type: "access"}` and after a
   rename `{type: "title"}`. Clients trust only server events (`connectionId === -1`), because any
   member, Viewers included, can broadcast. `access` (or the room reporting read-only while the UI
-  is editable) re-checks the grant at once; a refused reconnect (4001) shows the unavailable
-  screen.
+  is editable) re-checks the grant at once. A refused connection (4001, or a refused token) is checked against
+  our own access API first: while the grant still exists the room reconnects with backoff for about
+  two minutes, and only a missing grant shows the unavailable screen. An article that returned
+  404 re-checks every 5 s for about ten minutes, so a link opened just before it was shared opens
+  by itself.
 - **Snapshots:** clients request a sync 10 s after the last local change (at most every 30 s),
   on leaving, before sharing, and once on open to catch up. The server never trusts document
   content from the browser; it reads Liveblocks directly. Concurrent syncs are ordered by the
   article row lock. A document that fails validation (unsafe link, over 256 KiB) keeps the
-  previous snapshot and logs the error code.
+  previous snapshot and logs the error code with the offending `node.attribute` name, never its
+  value.
 - **Carets:** names and colours come from the auth endpoint, but awareness is client-writable,
   so carets accept only `var(--color-collab-N)` colours and render names as text.
 - **Undo:** the Yjs undo manager replaces Tiptap's history and only reverts your own edits.

@@ -172,6 +172,12 @@ describe("Sharing permissions through committed migrations", () => {
     const shared = await article("viewer").list({ scope: "shared", q: "literal_100%", page: 100 });
     expect(shared).toMatchObject({ total: 1, ownedTotal: 1, page: 1 });
     expect(shared.items[0]).toMatchObject({ id, mine: false, role: "Viewer" });
+    // People shows everyone else with access, owner first, without email addresses.
+    expect(shared.items[0].collaborators.map((person) => person.id)).toEqual(["owner"]);
+    expect(shared.items[0].collaborators[0]).not.toHaveProperty("email");
+    const owned = (await article().list({})).items.find((row) => row.id === id)!;
+    expect(owned.collaborators.map((person) => person.id)).toEqual(["viewer"]);
+    expect((await article("viewer").list({ scope: "mine" })).items[0].collaborators).toEqual([]);
     await sharing().policy(id, { revision: 2, publicViewEnabled: true });
     expect((await article("stranger").list({})).items).toEqual([]);
     await expect(article("stranger").detail(id)).rejects.toMatchObject({ status: 404 });

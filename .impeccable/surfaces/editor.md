@@ -30,6 +30,14 @@ STORY: Owners and email Editors open a UUID article, rename it from the header, 
 live document and see Connecting/Saving/Saved/Offline. Owners manage access through Share.
 Viewers keep the same header and page with a static title, "Live · View only" and no toolbar.
 
+IN-DOCUMENT CONTROLS (31 October 2026, from the production smoke test): writers get a link bar
+under the link the cursor is in (address, open, copy, edit in place, remove; Ctrl/⌘-click opens
+from the text), a table bar above the table (rows, columns, header row, delete table), and a
+column of round remove/alt-text actions just right of each image (inside its top-right corner on
+phones), shown on hover, focus or selection; alt text opens a small dialog. Bars reuse the
+popover surface and 28px toolbar buttons with tooltips, mount on `document.body`, and never
+appear for Viewers. H3 is 21px in Paper (32/26/21 over 16px body).
+
 FEEDBACK: Offline, title-not-saved and unsupported-content states are slim toned notices above
 the document. No access, access ended, failed to load and unavailable public links use the
 shared `StatusScreen` (toned icon tile, heading, reason, primary way out, footnote). Initial

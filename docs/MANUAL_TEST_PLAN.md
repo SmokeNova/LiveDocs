@@ -42,8 +42,9 @@ renamed to `.png` (or a `.bmp`).
 - [ ] **AUTH-02 Enter the code.** Type the 6 digits. → It submits by itself on the 6th digit,
       signs you in and opens `/articles` (or the page you were heading to).
 - [ ] **AUTH-03 Wrong code.** Enter a wrong code. → Inline error; the field stays usable.
-- [ ] **AUTH-04 Too many wrong codes.** Enter 5 wrong codes. → The code stops working; you're
-      told to request a new one.
+- [ ] **AUTH-04 Too many wrong codes.** Enter 5 wrong codes. → The 5th already says the code no
+      longer works and to request a new one (not the generic "invalid" message); the right code
+      then fails too, and a resent code works.
 - [ ] **AUTH-05 Resend code.** Click resend. → A new code arrives and the old one no longer works.
       Clicking resend again within 60 s is blocked with a wait message.
 - [ ] **AUTH-06 Expired code.** Wait more than 5 minutes, then enter the code. → Rejected as
@@ -128,6 +129,9 @@ renamed to `.png` (or a `.bmp`).
       disabled with the same reason. Delete one. → The meter drops and the button works again.
 - [ ] **LIST-12 Loading.** Throttle the network (devtools "Slow 3G"). → Table headers and controls
       stay; only data cells shimmer.
+- [ ] **LIST-14 People column.** As A, share an article with B. → A's row shows B's avatar under
+      People (hover for the name); B's row for it shows A. Unshared articles show "—". No emails
+      appear anywhere in the list.
 - [ ] **LIST-13 Responsive.** Check at all widths. → Access column appears from 640 px, People
       from 768 px; phones show access under the title; no horizontal page scroll.
 
@@ -158,14 +162,33 @@ renamed to `.png` (or a `.bmp`).
       document, press undo. → The image goes, the text stays, no error, no stray empty lines.
 - [ ] **ED-07 Links.** Select text → link button → enter `https://example.com`. → Link created;
       the popover can edit and remove it. `javascript:alert(1)` is rejected.
+- [ ] **ED-16 Link bar.** Click inside a link. → A small bar appears under the link with its
+      address, Open, Copy, Edit and Remove; tooltips name each, and Open shows Ctrl/⌘+Click.
+      Open and the address open the link in a new tab; Copy shows a tick and "Copied"; Edit turns
+      the bar into a field (Enter saves, Escape cancels, `javascript:…` shows an inline error);
+      Remove unlinks, and undo brings it back. Moving out of the link hides the bar.
+- [ ] **ED-17 Ctrl/⌘-click.** While editing, plain-click a link → the cursor goes into it.
+      Ctrl-click (⌘-click on a Mac) → the link opens in a new tab.
+- [ ] **ED-18 Table bar.** Insert a table and click into a cell. → A bar appears above the table:
+      add row above/below, delete row, add column left/right, delete column, header row (shows
+      pressed when on), delete table. Each works and undo reverses it. Clicking outside the table
+      hides the bar. At 375 px the bar fits on screen.
 - [ ] **ED-08 Rename.** Use the title rename popover. → New title shows in the header, the tab and
       (after going back) the list. An empty title shows "Untitled". A 201+ character title is
       rejected.
 - [ ] **ED-09 Title failure.** Go offline (devtools), rename. → "Title not saved" with Retry;
       Retry works once back online.
 - [ ] **ED-10 Word count.** Type and delete. → The toolbar word count updates live.
-- [ ] **ED-11 Editor width.** Change editor width in Settings. → The page is wider or narrower.
+- [ ] **ED-11 One page width.** Open an article. → The page has one fixed width (776 px); Settings
+      has no editor width option any more.
 - [ ] **ED-12 Spellcheck.** Turn spellcheck off in Settings. → No red underlines in the editor.
+      With the article already open in another tab, save the change in Settings → that tab's
+      editor follows within a second, without a reload. (Browser add-ons such as Grammarly or
+      Edge's Microsoft Editor ignore this setting.)
+- [ ] **ED-14 Heading sizes.** Add H1, H2 and H3 headings above body text. → 32, 26 and 21 px,
+      all in the heading colour; H3 clearly reads as a heading, not bold body text.
+- [ ] **ED-15 Bottom space.** Scroll to the end of a long article. → About 64 px of page below the
+      last line, not a large empty band.
 - [ ] **ED-13 Leaving mid-save.** Type, then immediately click Back to the list. → Nothing is
       lost; reopening shows the last words.
 - [ ] **ED-14 Large document.** Paste a very long text (about 300 KB). → It's refused or kept
@@ -184,7 +207,13 @@ renamed to `.png` (or a `.bmp`).
       appears.
 - [ ] **IMG-04 Drag and drop.** Drop an image file into the document. → Lands where dropped.
 - [ ] **IMG-05 Image by URL.** Image popover → paste a public image URL. → Inserted.
-- [ ] **IMG-06 Alt text.** Edit an image's alt text. → Saved after reload.
+- [ ] **IMG-06 Alt text.** Hover an image → two round buttons appear just right of it (on phones,
+      tap the image: they sit inside its top-right corner). Click the captions button → a small
+      dialog with a thumbnail, the current alt text and a counter. Saving empty shows an error;
+      Enter saves, Shift+Enter adds a line. → Saved after reload and in downloads.
+- [ ] **IMG-06b Remove from the image.** Click ✕ beside an image. → It's removed; undo brings it
+      back. Moving the pointer from anywhere along the image's right edge to the buttons keeps them
+      visible; a selected image keeps them visible without hovering. Viewers see no buttons.
 - [ ] **IMG-07 Too big.** Upload the >5 MB file. → Error toast right away, before any upload.
 - [ ] **IMG-08 Wrong type.** Upload the non-image file. → Error toast right away.
 - [ ] **IMG-09 Batch order.** Select 3–5 images at once, at the end of a paragraph and again in the
@@ -194,6 +223,8 @@ renamed to `.png` (or a `.bmp`).
 - [ ] **IMG-11b Image limit.** Put 10 images in one article, then add another. → Its preview shows,
       then disappears with an "Image limit reached" toast. Delete one image, wait ~10 s, add again.
       → It uploads.
+- [ ] **IMG-11d Slot freed right away.** Upload 10 images within a minute or two, remove one, wait
+      ~10 s, add another. → It uploads; there's no five-minute wait for a recent upload's slot.
 - [ ] **IMG-11c Daily upload limit.** (Optional, slow) After 50 uploads in 24 hours, add another.
       → Preview disappears with a "Daily upload limit reached" toast.
 - [ ] **IMG-11 More than 10.** Pick 11+ images. → "Only 10 images at a time" toast; the first 10
@@ -284,7 +315,14 @@ renamed to `.png` (or a `.bmp`).
 - [ ] **INV-04 Account already exists.** Open a `/signup?invite=…` link for an email that already
       has an account. → Redirected to log in.
 - [ ] **INV-05 Wrong account.** Signed in as A, open B's invite link. → A "You don't have access"
-      screen with **Switch account**.
+      screen with **Back to articles** and "Signed in as A". No Switch account button.
+- [ ] **INV-08 Invite signup copy.** Open C's invite signup link. → The notice shows who invited
+      you and the article; there is no "Create your account with the invited email…" line.
+- [ ] **INV-09 Opens by itself.** As B, open an article URL of A's before A shares it. → "You don't
+      have access", with "it opens here by itself" in the footnote. A shares it with B. → Within
+      about 10 seconds B's tab opens the article, with no reload.
+- [ ] **INV-10 Opens straight away.** A shares an article B has never opened; B opens it from the
+      list or the email at once. → The editor opens; B never sees "This article isn't available".
 - [ ] **INV-06 Revoked invite.** Revoke C's pending invite, then open its link. → Doesn't grant
       access.
 - [ ] **INV-07 Forwarded link.** B forwards the article URL to someone without access. → They see
@@ -333,10 +371,14 @@ renamed to `.png` (or a `.bmp`).
       read-only, and Insights. No editing anywhere.
 - [ ] **PUB-02 Downloads.** With downloads off: no Download. Turn it on while the page is open →
       the Download menu appears without a reload and works.
-- [ ] **PUB-03 Turned off.** The owner switches back to Restricted. → The public page shows the
-      "unavailable" status screen (after its refresh or a reload).
-- [ ] **PUB-04 Bad IDs.** Open `/view/not-a-uuid` and a random UUID. → Unavailable screen, no
-      error details.
+- [ ] **PUB-03 Turned off.** The owner switches back to Restricted. → The open public page
+      changes (on focus, or within 30 s) to "This link isn't available" with the large logo and
+      "Go to LiveDocs". Reloading shows exactly the same page.
+- [ ] **PUB-04 Bad IDs.** Open `/view/not-a-uuid` and a random UUID. → The same "This link isn't
+      available" page, no error details.
+- [ ] **PUB-06 Full content.** Write an article with links, images, a table and H3s, wait ~15 s,
+      then open its public link and download TXT/MD/HTML. → All text, images and the table are
+      there in the page and every file (links used to freeze the saved copy).
 - [ ] **PUB-05 No private data.** View the page source/network. → No owner email, share list or
       edit tokens.
 
@@ -345,8 +387,9 @@ renamed to `.png` (or a `.bmp`).
 - [ ] **NOT-01 New access.** After A shares with B, B's bell shows an unread badge. → The list
       item says who shared what and the role.
 - [ ] **NOT-02 Open from inbox.** Click the item. → Opens the article and marks it read.
-- [ ] **NOT-03 Mark read / all read.** → Badge count updates; "Mark all read" is disabled when
-      nothing is unread.
+- [ ] **NOT-03 Mark read / all read.** → The badge and the row update the moment you click, before
+      the server answers; "Mark all read" is disabled when nothing is unread. Offline, a mark-read
+      that fails puts the unread state back.
 - [ ] **NOT-04 Removed article.** Click an item for an article B lost access to. → Inline "no longer
       available" message in the inbox.
 - [ ] **NOT-05 Pagination.** With many notifications, page through them.
@@ -355,15 +398,39 @@ renamed to `.png` (or a `.bmp`).
 
 - [ ] **SET-01 Load.** Open Settings. → Your name, email and preferences show; the section nav
       highlights the section you're in as you scroll.
-- [ ] **SET-02 Save.** Change your name, spellcheck and editor width. → The save bar appears only
+- [ ] **SET-13 Section nav.** Click Writing, then Account, then Profile. → Each click highlights
+      that item straight away and keeps it while the page scrolls. Scroll to the very bottom →
+      Account is highlighted; back to the top → Profile.
+- [ ] **SET-02 Save.** Change your name and spellcheck. → The save bar appears only
       when something changed; Save shows a "Settings saved" toast; the header name updates;
       reloading keeps the changes.
 - [ ] **SET-03 Reset.** Change things, then Reset. → Back to saved values; the save bar disappears.
 - [ ] **SET-04 Validation.** Empty name, a very long name. → Inline error; nothing saved.
 - [ ] **SET-05 Save fails.** Go offline and save. → Inline error above the save bar; your changes
       stay in the form.
-- [ ] **SET-06 Unavailable items.** Profile photo, email change. → Clearly marked as not available;
-      clicking does nothing harmful.
+- [ ] **SET-06 Unavailable items.** Email change. → Clearly marked as not available; clicking does
+      nothing harmful.
+- [ ] **SET-14 Profile photo.** Settings → Profile → Upload photo, pick a PNG/JPEG. → The avatar
+      dims with a percentage, then shows the photo cropped square; a "Profile photo updated" toast;
+      the header avatar changes at once. A >5 MB file or a PDF shows an inline error before any
+      upload. Change photo replaces it (the old file is deleted from Cloudinary).
+- [ ] **SET-15 Photo everywhere.** With B's photo set: A sees it in the article list's People column,
+      in Share → People with access, and on B's live avatar in an article they're both in. People
+      without a photo show initials everywhere.
+- [ ] **SET-16 Remove photo.** Click Remove. → Initials come back everywhere; the file is gone
+      from Cloudinary. Deleting the account also removes every photo it uploaded.
+- [ ] **SET-18 Photo only from Settings.** In the browser console, call
+      `fetch("/api/auth/update-user", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ image: "https://example.com/p.png" }) })`.
+      → 400 `INVALID_PHOTO`; the photo is unchanged everywhere.
+- [ ] **SET-19 Photo upload cap.** Start more than 20 photo uploads in a day (for example 21
+      `POST /api/account/photo` calls). → The 21st says you've uploaded a lot of photos today. After
+      a change of photo, older unsaved uploads (over an hour old) are gone from the Cloudinary folder.
+- [ ] **SET-17 Change password.** Settings → Account → Change password. A wrong current password,
+      a new one under 12 characters, the same as the current one, and a mismatched confirmation
+      each show an inline error. A valid change closes the dialog with "Password changed". → The old
+      password no longer logs in; the new one does; this device stays signed in. With "Sign out
+      other devices" on (the default), a second browser signed in as the same account is signed
+      out.
 - [ ] **SET-07 Unsaved changes.** Change something and navigate away. → You're warned or the change
       is clearly dropped (note which).
 - [ ] **SET-08 Delete account dialog.** Settings → Account → Delete account. → A dialog says what
@@ -449,7 +516,8 @@ the editor, so they should carry over when you move between them.
 ## 19. Errors, status screens and edge cases
 
 - [ ] **ERR-01 Not found.** Open `/articles/<random uuid>` and `/articles/not-a-uuid`, and a random
-      URL like `/nope`. → A clean not-found screen with a way back.
+      URL like `/nope`. → A clean not-found screen with a way back. `/nope` shows "This page isn't
+      here" with the large centred logo and "Go to LiveDocs".
 - [ ] **ERR-02 No access.** Open someone else's private article. → "No access" screen, nothing
       leaked.
 - [ ] **ERR-03 Offline.** Go offline in the editor. → Offline notice after a moment (not for brief

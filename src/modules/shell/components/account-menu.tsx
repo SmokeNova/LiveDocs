@@ -20,6 +20,12 @@ import { cn } from "@/lib/utils";
 
 import { useWorkspaceChrome } from "../state/workspace-chrome";
 
+/** The person's photo when they have one, else their initials. */
+function AccountInitialsOrPhoto({ name, image }: { name: string; image: string | null }) {
+  // eslint-disable-next-line @next/next/no-img-element -- a small, already-sized Cloudinary avatar
+  return image ? <img src={image} alt="" className="size-full object-cover" /> : toInitials(name);
+}
+
 function AccountMenu() {
   const account = useAccount();
   const router = useRouter();
@@ -53,11 +59,11 @@ function AccountMenu() {
         <span
           className={cn(
             "bg-signal/8 text-signal-tint border-signal/24 grid size-8 place-items-center",
-            "rounded-full border",
+            "overflow-hidden rounded-full border",
             "text-meta font-medium",
           )}
         >
-          {toInitials(account.name)}
+          <AccountInitialsOrPhoto name={account.name} image={account.image} />
         </span>
       </DropdownMenuTrigger>
 
@@ -66,10 +72,10 @@ function AccountMenu() {
           <span
             className={cn(
               "bg-signal/8 text-signal-tint border-signal/24 grid size-10 shrink-0 place-items-center",
-              "text-caption rounded-full border font-medium",
+              "text-caption overflow-hidden rounded-full border font-medium",
             )}
           >
-            {toInitials(account.name)}
+            <AccountInitialsOrPhoto name={account.name} image={account.image} />
           </span>
           <span className="min-w-0">
             <span className="text-body-sm text-bone block truncate font-medium">

@@ -8,7 +8,7 @@ Run `pnpm db:migrate` and `pnpm db:check` against the intended approved target. 
 
 Existing article APIs now list owned and active grants, expose role/capabilities/owner display name, allow Owner/Editor saves, and keep deletion owner-only. All/Mine/Shared/search/counts/pagination preserve the existing URL contract and owner creation quota.
 
-Deleting an account removes every share row that names the person on other people's articles (active access, pending invitations to their address and access that already ended), advances those articles' sharing revision and narrows live rooms first, like a revoke. See section 5 of [AUTH_SETUP.md](AUTH_SETUP.md).
+Deleting an account removes every share row that names the person on other people's articles (active access, pending invitations to their address and access that already ended), advances those articles' sharing revision and narrows live rooms first, like a revoke. See section 6 of [AUTH_SETUP.md](AUTH_SETUP.md).
 
 | Path                                           | Methods and behavior                                                            |
 | ---------------------------------------------- | ------------------------------------------------------------------------------- |

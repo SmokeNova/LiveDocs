@@ -23,6 +23,7 @@ import {
 } from "@/modules/sharing/data/article-access";
 import { user } from "@/server/db/auth-schema";
 import { AppError } from "@/server/errors";
+import { shownPhoto } from "@/modules/account/data/shown-photo";
 
 /**
  * Liveblocks owns the live document; Postgres keeps the portable snapshot that lists, search,
@@ -70,7 +71,9 @@ export function collaborationService(
       } catch (error) {
         if (!(error instanceof AppError)) throw error;
         // Keep the last valid snapshot; the live document is unaffected.
-        console.error(`Collaboration snapshot skipped: ${error.code}.`);
+        console.error(
+          `Collaboration snapshot skipped: ${error.code}${error.detail ? ` (${error.detail})` : ""}.`,
+        );
         return false;
       }
       // ProseMirror builds prototype-less attrs; compare plain JSON like Postgres returns.
@@ -98,19 +101,27 @@ export function collaborationService(
       // Strangers are refused before anything is created.
       const { policy } = await resolveArticleAccess(db, id, actorId);
       if (policy.documentMode === "local") await seed(id);
-      const name = await db.transaction(async (tx) => {
+      const profile = await db.transaction(async (tx) => {
         // Sharing changes lock this row for update, so a revoke can't land between reading the
         // grant and copying it, and be undone by this request.
         const { access } = await resolveArticleAccess(tx, id, actorId, { lock: "share" });
         await rooms.setAccess(roomIdFor(id), actorId, access.canEdit ? "write" : "read");
-        const [profile] = await tx
-          .select({ name: user.name })
+        const [row] = await tx
+          .select({ name: user.name, image: user.image })
           .from(user)
           .where(eq(user.id, actorId));
-        return profile?.name ?? "Collaborator";
+        const avatar = shownPhoto(row?.image, actorId);
+        return {
+          name: row?.name ?? "Collaborator",
+          ...(avatar ? { avatar } : {}),
+        };
       });
       const colorIndex = presenceColorIndex(actorId);
-      return rooms.identify(actorId, { name, color: presenceColor(colorIndex), colorIndex });
+      return rooms.identify(actorId, {
+        ...profile,
+        color: presenceColor(colorIndex),
+        colorIndex,
+      });
     },
     async sync(actorId: string, input: unknown) {
       const id = articleIdSchema.parse(input);

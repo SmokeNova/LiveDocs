@@ -7,6 +7,7 @@ export function accountPerson(account: Account): Person {
     id: account.id,
     name: account.name,
     email: account.email,
+    image: account.image,
     colorIndex: presenceColorIndex(account.id),
   };
 }

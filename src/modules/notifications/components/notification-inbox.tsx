@@ -115,6 +115,8 @@ function When({ iso, unread }: { iso: string; unread: boolean }) {
   );
 }
 
+type Snapshot = [readonly unknown[], NotificationList | undefined][];
+
 export function NotificationInbox() {
   const [open, setOpen] = useState(false);
   const [page, setPage] = useState(1);
@@ -129,21 +131,48 @@ export function NotificationInbox() {
     refetchIntervalInBackground: false,
   });
   const refresh = () => void client.invalidateQueries({ queryKey: ["notifications"] });
+  // Reads show at once on every cached page; a failed request puts the pages back.
+  const markRead = async (ids: string[] | "all") => {
+    await client.cancelQueries({ queryKey: ["notifications"] });
+    const previous = client.getQueriesData<NotificationList>({ queryKey: ["notifications"] });
+    const readAt = new Date().toISOString();
+    client.setQueriesData<NotificationList>({ queryKey: ["notifications"] }, (list) => {
+      if (!list) return list;
+      const marked = list.items.filter(
+        (item) => !item.readAt && (ids === "all" || ids.includes(item.id)),
+      ).length;
+      return {
+        ...list,
+        unread: ids === "all" ? 0 : Math.max(0, list.unread - marked),
+        items: list.items.map((item) =>
+          !item.readAt && (ids === "all" || ids.includes(item.id)) ? { ...item, readAt } : item,
+        ),
+      };
+    });
+    return { previous };
+  };
+  const restore = (_error: Error, _input: unknown, context?: { previous: Snapshot }) =>
+    context?.previous.forEach(([key, data]) => client.setQueryData(key, data));
   const read = useMutation({
     mutationFn: (ids: string[]) =>
       Promise.all(ids.map((id) => articleRequest(`/api/notifications/${id}`, { method: "PATCH" }))),
+    onMutate: (ids) => markRead(ids),
+    onError: restore,
     onSettled: refresh,
   });
   const readAll = useMutation({
     mutationFn: () => articleRequest(`/api/notifications`, { method: "PATCH" }),
+    onMutate: () => markRead("all"),
+    onError: restore,
     onSettled: refresh,
   });
   async function openArticle(item: Item) {
     setError("");
+    // Opening reads it, whatever the access check finds.
+    if (!item.readAt) read.mutate([item.id]);
     try {
       await articleRequest<ArticleAccess>(`/api/articles/${item.articleId}/access`);
       if (!(await canLeave())) return;
-      if (!item.readAt) read.mutate([item.id]);
       setOpen(false);
       router.push(`/articles/${item.articleId}`);
     } catch {

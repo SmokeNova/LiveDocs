@@ -19,15 +19,13 @@ describe("account action authorization", () => {
   beforeEach(() => vi.resetAllMocks());
   it("rejects anonymous requests before reading the database", async () => {
     mocks.session.mockResolvedValue(null);
-    expect((await saveAccount({ name: "Writer", spellcheck: true, editorWidth: "wide" })).ok).toBe(
-      false,
-    );
+    expect((await saveAccount({ name: "Writer", spellcheck: true })).ok).toBe(false);
     expect(mocks.db).not.toHaveBeenCalled();
     expect(mocks.save).not.toHaveBeenCalled();
   });
   it("rejects a supplied user ID and saves valid data only for the session user", async () => {
     mocks.session.mockResolvedValue({ user: { id: "authenticated-user" } });
-    const values = { name: "Writer", spellcheck: true, editorWidth: "wide" };
+    const values = { name: "Writer", spellcheck: true };
     expect((await saveAccount({ ...values, userId: "someone-else" })).ok).toBe(false);
     expect(mocks.save).not.toHaveBeenCalled();
     expect(await saveAccount(values)).toEqual({ ok: true });

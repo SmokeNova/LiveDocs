@@ -35,8 +35,10 @@ skipped. Everything else (URL images, downloads, collaboration) keeps working.
 - **Limits:** 10 images per article, 50 uploads per person a day and 5 MB per image, plus the
   shared 60 requests a minute. They protect the Cloudinary Free credits.
   - An image holds one of the article's slots while the saved snapshot shows it, or for 5 minutes
-    after its upload was signed (it may still be landing). Removing an image frees its slot at the
-    next snapshot, not after the 7-day cleanup.
+    after its upload was signed if no snapshot has shown it yet (it may still be landing). The
+    first snapshot that shows an image sets `article_images.placed_at` (migration `0005`), after
+    which only the snapshot counts: removing it frees its slot at the next snapshot, even minutes
+    after upload, not after the 7-day cleanup.
   - The snapshot trails the live document by about ten seconds, so when an article looks full the
     route re-reads the live document once (`collaboration().refresh`) and checks again.
   - 5 MB is checked in the browser. A signed upload can't carry a size limit, so a client that
@@ -59,8 +61,8 @@ skipped. Everything else (URL images, downloads, collaboration) keeps working.
 - **Article deleted:** after the row is gone, every file under the article's prefix is deleted
   (`delete_resources_by_prefix`). Best effort and logged, like the Liveblocks room.
 - **Account deleted:** every article the account owns is deleted, and its prefix is removed the
-  same way. Images the person uploaded into other people's articles stay, because they're part of
-  those documents. See section 5 of [AUTH_SETUP.md](AUTH_SETUP.md).
+  same way, and so is the account's profile photo folder (`livedocs/avatars/<userId>/`). Images the person uploaded into other people's articles stay, because they're part of
+  those documents. See section 6 of [AUTH_SETUP.md](AUTH_SETUP.md).
 - **Image removed from a live article:** each time a changed snapshot is saved, uploads the
   document no longer shows are marked `detached_at` (uploads under an hour old are skipped, since
   they may still be in flight). An image that comes back, for example through undo, is unmarked.
