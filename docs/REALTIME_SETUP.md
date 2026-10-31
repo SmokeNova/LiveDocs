@@ -17,6 +17,14 @@ downloads read. Our sharing grants stay the only source of access.
 Without the key, the editor shows that live collaboration is not configured; lists, sharing and
 the public page keep working from the saved snapshot.
 
+**Keep the database and the key together.** An article's live document lives in the Liveblocks
+project that first opened it. Pointing a local server at the production database with a dev key
+makes every already-live article fail: `POST /api/liveblocks-auth` returns 503 and the server logs
+`Collaboration request failed (LiveblocksError 404). The room isn't in this Liveblocks project`.
+Use the production key with the production database (or a dev database with the dev key). Never
+fix it by creating the room in the dev project: edits there would overwrite the production
+snapshot and then be lost when production's room syncs again.
+
 ## How it works
 
 | Piece                           | Responsibility                                                                                                  |
