@@ -56,8 +56,13 @@ export function collaborationService(
     });
   }
 
-  /** Copies the live document into Postgres. Callers authorize first. */
-  async function refresh(id: string) {
+  /**
+   * Copies the live document into Postgres. Callers authorize first. `problem` is the code of a
+   * live document the saved copy can't take (too large, or invalid), so the editor can say why its
+   * public page and downloads aren't catching up.
+   */
+  async function update(id: string): Promise<{ changed: boolean; problem?: string }> {
+    let problem: string | undefined;
     const saved = await db.transaction(async (tx) => {
       const repo = articleRepository(tx);
       // The lock orders concurrent refreshes, so an older read never overwrites a newer one.
@@ -74,6 +79,7 @@ export function collaborationService(
         console.error(
           `Collaboration snapshot skipped: ${error.code}${error.detail ? ` (${error.detail})` : ""}.`,
         );
+        problem = error.code;
         return false;
       }
       // ProseMirror builds prototype-less attrs; compare plain JSON like Postgres returns.
@@ -83,12 +89,13 @@ export function collaborationService(
       await repo.touch(id);
       return content;
     });
-    if (!saved) return false;
+    if (!saved) return { changed: false, ...(problem ? { problem } : {}) };
     await hooks.afterSnapshot?.(id, saved).catch(() => {
       console.error("Image cleanup after a snapshot failed; it retries on the next one.");
     });
-    return true;
+    return { changed: true };
   }
+  const refresh = async (id: string) => (await update(id)).changed;
 
   return {
     refresh,
@@ -127,7 +134,8 @@ export function collaborationService(
       const id = articleIdSchema.parse(input);
       const { access } = await resolveArticleAccess(db, id, actorId);
       requireCapability(access, "canEdit");
-      return { updated: await refresh(id) };
+      const { changed, problem } = await update(id);
+      return { updated: changed, ...(problem ? { problem } : {}) };
     },
     async removeRoom(id: string) {
       try {

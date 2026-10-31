@@ -45,6 +45,9 @@ skipped. Everything else (URL images, downloads, collaboration) keeps working.
     skips the check is only stopped by Cloudinary Free's own 10 MB cap.
   - A refused upload removes its preview and shows one "Image limit reached" (or "Daily upload
     limit reached") toast for the batch.
+  - The toolbar's Insert image shows "N of 10 uploaded images" (counted from images in the
+    article's Cloudinary folder) and disables Upload at 10, before anyone tries. Linking an
+    image by URL isn't counted.
 - **Several files at once** upload in parallel but land in the order they were picked, including
   at the end of a paragraph, where the image is placed after it. Wrong types and sizes show one
   toast straight away; upload failures show one more when the batch finishes. Text typed while

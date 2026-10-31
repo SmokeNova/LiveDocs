@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   CheckIcon,
@@ -95,6 +95,8 @@ export function ShareDialog({
   const [role, setRole] = useState<ShareRole>("Viewer");
   const [feedback, setFeedback] = useState<{ text: string; tone: "ok" | "danger" } | null>(null);
   const [copied, setCopied] = useState(false);
+  const copiedTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(copiedTimer.current), []);
   const path = `/api/articles/${articleId}`;
   const query = useQuery({
     queryKey: ["sharing", articleId],
@@ -169,7 +171,8 @@ export function ShareDialog({
     try {
       await navigator.clipboard.writeText(`${window.location.origin}/view/${articleId}`);
       setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
+      clearTimeout(copiedTimer.current);
+      copiedTimer.current = setTimeout(() => setCopied(false), 2000);
     } catch {
       notify({
         title: "Couldn’t copy the link",

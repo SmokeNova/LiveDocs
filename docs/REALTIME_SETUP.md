@@ -64,7 +64,9 @@ snapshot and then be lost when production's room syncs again.
   content from the browser; it reads Liveblocks directly. Concurrent syncs are ordered by the
   article row lock. A document that fails validation (unsafe link, over 256 KiB) keeps the
   previous snapshot and logs the error code with the offending `node.attribute` name, never its
-  value.
+  value. The sync response then carries `problem` (for example `DOCUMENT_TOO_LARGE`), and the
+  editor shows a warning strip saying the public link, downloads and search still show the last
+  version that saved; the next sync without a problem clears it.
 - **Carets:** names and colours come from the auth endpoint, but awareness is client-writable,
   so carets accept only `var(--color-collab-N)` colours and render names as text.
 - **Undo:** the Yjs undo manager replaces Tiptap's history and only reverts your own edits.

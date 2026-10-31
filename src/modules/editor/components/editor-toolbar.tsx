@@ -39,7 +39,12 @@ import { Input } from "@/common-components/ui/input";
 import { Kbd } from "@/common-components/ui/kbd";
 import { Popover, PopoverContent, PopoverTrigger } from "@/common-components/ui/popover";
 import { Separator } from "@/common-components/ui/separator";
-import { IMAGE_MIME_TYPES, MAX_IMAGE_BYTES } from "@/modules/media/constants";
+import {
+  CLOUDINARY_FOLDER,
+  IMAGE_MIME_TYPES,
+  MAX_IMAGE_BYTES,
+  MAX_IMAGES_PER_ARTICLE,
+} from "@/modules/media/constants";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/common-components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { safeDocumentUrl } from "@/modules/editor/utils/document-url";
@@ -139,6 +144,7 @@ const EMPTY_TOOLBAR_STATE = {
   isCode: false,
   isImage: false,
   isItalic: false,
+  uploadedImages: 0,
   isLink: false,
   isOrderedList: false,
   isStrike: false,
@@ -244,6 +250,7 @@ function EditorToolbar({ editor, words }: { editor: Editor | null; words: number
           isCode: currentEditor.isActive("code"),
           isImage: currentEditor.isActive("image"),
           isItalic: currentEditor.isActive("italic"),
+          uploadedImages: uploadedImages(currentEditor),
           isLink: currentEditor.isActive("link"),
           isOrderedList: currentEditor.isActive("orderedList"),
           isStrike: currentEditor.isActive("strike"),
@@ -433,7 +440,11 @@ function EditorToolbar({ editor, words }: { editor: Editor | null; words: number
         <ToolbarDivider />
 
         <LinkControl editor={editor} active={toolbarState.isLink} />
-        <ImageControl editor={editor} active={toolbarState.isImage} />
+        <ImageControl
+          editor={editor}
+          active={toolbarState.isImage}
+          uploaded={toolbarState.uploadedImages}
+        />
         <ToolbarButton
           label="Insert table"
           pressed={toolbarState.isTable}
@@ -611,7 +622,26 @@ function LinkControl({ editor, active }: { editor: Editor | null; active: boolea
   );
 }
 
-function ImageControl({ editor, active }: { editor: Editor | null; active: boolean }) {
+/** Images uploaded to LiveDocs in this document: what the per-article limit counts once it's saved. */
+function uploadedImages(editor: Editor) {
+  let count = 0;
+  editor.state.doc.descendants((node) => {
+    if (node.type.name === "image" && String(node.attrs.src).includes(`/${CLOUDINARY_FOLDER}/`))
+      count++;
+  });
+  return count;
+}
+
+function ImageControl({
+  editor,
+  active,
+  uploaded,
+}: {
+  editor: Editor | null;
+  active: boolean;
+  uploaded: number;
+}) {
+  const full = uploaded >= MAX_IMAGES_PER_ARTICLE;
   const [open, setOpen] = React.useState(false);
   const [src, setSrc] = React.useState("");
   const [alt, setAlt] = React.useState("");
@@ -650,6 +680,8 @@ function ImageControl({ editor, active }: { editor: Editor | null; active: boole
             variant="outline"
             size="sm"
             className="w-full"
+            disabled={full}
+            aria-describedby="image-upload-count"
             onClick={() => fileInput.current?.click()}
           >
             <UploadIcon aria-hidden="true" />
@@ -669,8 +701,13 @@ function ImageControl({ editor, active }: { editor: Editor | null; active: boole
               editor.chain().focus().uploadImages(files).run();
             }}
           />
-          <p className="text-meta text-ash">
-            PNG, JPEG, WebP or GIF, up to {MAX_IMAGE_BYTES / 1024 / 1024} MB. Or use a link:
+          <p
+            id="image-upload-count"
+            className={cn("text-meta", full ? "text-warning" : "text-ash")}
+          >
+            {full
+              ? `This article has ${MAX_IMAGES_PER_ARTICLE} uploaded images, the most it can hold. Remove one to upload another, or use a link:`
+              : `${uploaded} of ${MAX_IMAGES_PER_ARTICLE} uploaded images. PNG, JPEG, WebP or GIF, up to ${MAX_IMAGE_BYTES / 1024 / 1024} MB. Or use a link:`}
           </p>
         </>
       )}

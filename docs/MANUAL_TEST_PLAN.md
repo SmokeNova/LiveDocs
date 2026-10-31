@@ -124,7 +124,9 @@ renamed to `.png` (or a `.bmp`).
 - [ ] **LIST-08 URL state.** Copy a URL with search, scope, sort and page set, open it in a new
       tab. → Same view.
 - [ ] **LIST-09 Delete.** Delete an owned article from its row. → Confirm dialog; after confirming,
-      an "Article deleted" toast names it; the row disappears. Cancel leaves it untouched.
+      the button says "Deleting…", then an "Article deleted" toast names it and the row and the
+      "N of 20" meter update at the same moment (no lingering row). Deleting takes about a second;
+      the live room and images are removed just after. Cancel leaves it untouched.
 - [ ] **LIST-10 Delete is owner-only.** As B, look at an article shared with you. → No delete
       action.
 - [ ] **LIST-11 Article limit.** Watch the "N of 20 articles" meter as you create articles. At 20,
@@ -194,8 +196,10 @@ renamed to `.png` (or a `.bmp`).
       last line, not a large empty band.
 - [ ] **ED-13 Leaving mid-save.** Type, then immediately click Back to the list. → Nothing is
       lost; reopening shows the last words.
-- [ ] **ED-14 Large document.** Paste a very long text (about 300 KB). → It's refused or kept
-      within the 256 KiB limit with a clear message; the existing content is not lost.
+- [ ] **ED-14 Large document.** Paste a very long text (about 300 KB) into a test article. → The
+      text stays in the editor, and within about 15 s a warning strip says the article is longer
+      than LiveDocs can keep a copy of, so the public link, downloads and search show the last
+      version that fit. Delete most of it. → The strip goes away after the next save (~10 s).
 - [ ] **ED-15 Paste from the web.** Paste formatted content from a web page or Google Docs. →
       Headings, lists and links come through sensibly; scripts and styles don't.
 - [ ] **ED-16 Responsive.** At 375 px: header folds Insights, Download, search and "Here now" into
@@ -223,6 +227,9 @@ renamed to `.png` (or a `.bmp`).
       middle of one. → They land in the order you picked them, not the order they finish.
 - [ ] **IMG-10 Mixed batch.** Pick 2 good images and 1 bad file together. → One error toast
       straight away for the bad file; the good ones still upload.
+- [ ] **IMG-11a Image count.** Open the toolbar's Insert image. → It shows "N of 10 uploaded
+      images". With 10, Upload from your device is disabled and the text explains why in amber;
+      inserting by link still works.
 - [ ] **IMG-11b Image limit.** Put 10 images in one article, then add another. → Its preview shows,
       then disappears with an "Image limit reached" toast. Delete one image, wait ~10 s, add again.
       → It uploads.

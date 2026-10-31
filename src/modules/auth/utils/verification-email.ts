@@ -57,3 +57,32 @@ export function clearVerification() {
     // Storage is only a convenience.
   }
 }
+
+const LOGIN_EMAIL_KEY = "livedocs:auth:login-email:v1";
+
+/** Carries the address from "An account with this email already exists" to the login form. */
+export function rememberLoginEmail(email: string) {
+  try {
+    sessionStorage.setItem(LOGIN_EMAIL_KEY, email);
+  } catch {
+    // Storage is only a convenience; the person types the address again.
+  }
+}
+
+/** Read during the first render, so it's never in the server's HTML; cleared once shown. */
+export function loginEmailHandoff() {
+  if (typeof window === "undefined") return "";
+  try {
+    return sessionStorage.getItem(LOGIN_EMAIL_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+export function clearLoginEmail() {
+  try {
+    sessionStorage.removeItem(LOGIN_EMAIL_KEY);
+  } catch {
+    // Storage is only a convenience.
+  }
+}

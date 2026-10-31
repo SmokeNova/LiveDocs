@@ -232,6 +232,22 @@ describe("Live collaboration through committed migrations", () => {
     expect(results.total).toBe(1);
   });
 
+  it("says why a live document too large for the saved copy isn't copied", async () => {
+    await service.authorize("editor", roomIdFor(id));
+    fake.type(roomIdFor(id), doc(paragraph("Fits.")));
+    expect(await service.sync("editor", id)).toEqual({ updated: true });
+    const long = Array.from({ length: 400 }, () => paragraph("x".repeat(800)));
+    fake.type(roomIdFor(id), doc(...long));
+    expect(await service.sync("editor", id)).toEqual({
+      updated: false,
+      problem: "DOCUMENT_TOO_LARGE",
+    });
+    expect((await snapshot()).text).toBe("Fits.");
+    // Shortening it clears the problem.
+    fake.type(roomIdFor(id), doc(paragraph("Short again.")));
+    expect(await service.sync("editor", id)).toEqual({ updated: true });
+  });
+
   it("hands only changed snapshots to image cleanup, and a cleanup failure never fails a sync", async () => {
     const seen: string[] = [];
     let fail = false;
