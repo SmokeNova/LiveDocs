@@ -69,7 +69,10 @@ export function rememberLoginEmail(email: string) {
   }
 }
 
-/** Read during the first render, so it's never in the server's HTML; cleared once shown. */
+/**
+ * Read in the login form's first render. "Log in instead" is a client-side navigation, so that
+ * render happens in the browser and never has to match server HTML; it's cleared once shown.
+ */
 export function loginEmailHandoff() {
   if (typeof window === "undefined") return "";
   try {

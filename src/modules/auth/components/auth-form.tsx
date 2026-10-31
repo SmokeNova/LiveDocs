@@ -258,7 +258,16 @@ export function AuthForm({
                     {" "}
                     <Link
                       href={alternate}
-                      onClick={() => rememberLoginEmail(email.trim().toLowerCase())}
+                      onClick={(event) => {
+                        // A new tab or window loads the page fresh; only this tab picks it up.
+                        if (
+                          event.button === 0 &&
+                          !event.metaKey &&
+                          !event.ctrlKey &&
+                          !event.shiftKey
+                        )
+                          rememberLoginEmail(email.trim().toLowerCase());
+                      }}
                       className={cn(linkClassName, "min-h-0")}
                     >
                       Log in instead

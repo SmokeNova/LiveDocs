@@ -228,8 +228,9 @@ renamed to `.png` (or a `.bmp`).
 - [ ] **IMG-10 Mixed batch.** Pick 2 good images and 1 bad file together. → One error toast
       straight away for the bad file; the good ones still upload.
 - [ ] **IMG-11a Image count.** Open the toolbar's Insert image. → It shows "N of 10 uploaded
-      images". With 10, Upload from your device is disabled and the text explains why in amber;
-      inserting by link still works.
+      images" (the same image shown twice counts once). With 10, Upload from your device is
+      disabled but still focusable, and the text explains why in amber; inserting by link still
+      works.
 - [ ] **IMG-11b Image limit.** Put 10 images in one article, then add another. → Its preview shows,
       then disappears with an "Image limit reached" toast. Delete one image, wait ~10 s, add again.
       → It uploads.

@@ -35,14 +35,16 @@ export function validateDocument(input: unknown): JSONContent {
   };
   let nodes = 0;
   function inspect(value: unknown, depth: number): void {
-    if (
-      depth > 30 ||
-      ++nodes > 10000 ||
-      !value ||
-      typeof value !== "object" ||
-      Array.isArray(value)
-    )
-      invalid();
+    // Past this many nodes the per-node overhead alone exceeds the byte limit, so it's the same
+    // "too large" for the person writing it, not unsupported content.
+    if (++nodes > 10000)
+      throw new AppError(
+        413,
+        "DOCUMENT_TOO_LARGE",
+        "This article is too large. Shorten it before saving.",
+        "nodes",
+      );
+    if (depth > 30 || !value || typeof value !== "object" || Array.isArray(value)) invalid();
     const node = value as JSONContent;
     if (!node.type || typeof node.type !== "string") invalid();
     if (

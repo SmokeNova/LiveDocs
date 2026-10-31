@@ -40,13 +40,13 @@ import { Kbd } from "@/common-components/ui/kbd";
 import { Popover, PopoverContent, PopoverTrigger } from "@/common-components/ui/popover";
 import { Separator } from "@/common-components/ui/separator";
 import {
-  CLOUDINARY_FOLDER,
   IMAGE_MIME_TYPES,
   MAX_IMAGE_BYTES,
   MAX_IMAGES_PER_ARTICLE,
 } from "@/modules/media/constants";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/common-components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { parseUploadedImage } from "@/modules/media/utils/image-paths";
 import { safeDocumentUrl } from "@/modules/editor/utils/document-url";
 
 type BlockType = "Text" | "Heading 1" | "Heading 2" | "Heading 3" | "Quote" | "Code block";
@@ -622,14 +622,20 @@ function LinkControl({ editor, active }: { editor: Editor | null; active: boolea
   );
 }
 
-/** Images uploaded to LiveDocs in this document: what the per-article limit counts once it's saved. */
+/**
+ * Distinct LiveDocs uploads in this document, as the per-article limit counts them once it's saved:
+ * the same image shown twice holds one slot, and a pasted image from another article becomes one
+ * copy here.
+ */
 function uploadedImages(editor: Editor) {
-  let count = 0;
+  const seen = new Set<string>();
   editor.state.doc.descendants((node) => {
-    if (node.type.name === "image" && String(node.attrs.src).includes(`/${CLOUDINARY_FOLDER}/`))
-      count++;
+    if (node.type.name !== "image") return !node.isTextblock;
+    const image = parseUploadedImage(String(node.attrs.src));
+    if (image) seen.add(`${image.articleId}/${image.imageId}`);
+    return false;
   });
-  return count;
+  return seen.size;
 }
 
 function ImageControl({
@@ -642,6 +648,7 @@ function ImageControl({
   uploaded: number;
 }) {
   const full = uploaded >= MAX_IMAGES_PER_ARTICLE;
+  const countId = React.useId();
   const [open, setOpen] = React.useState(false);
   const [src, setSrc] = React.useState("");
   const [alt, setAlt] = React.useState("");
@@ -681,7 +688,8 @@ function ImageControl({
             size="sm"
             className="w-full"
             disabled={full}
-            aria-describedby="image-upload-count"
+            focusableWhenDisabled={full}
+            aria-describedby={countId}
             onClick={() => fileInput.current?.click()}
           >
             <UploadIcon aria-hidden="true" />
@@ -701,10 +709,7 @@ function ImageControl({
               editor.chain().focus().uploadImages(files).run();
             }}
           />
-          <p
-            id="image-upload-count"
-            className={cn("text-meta", full ? "text-warning" : "text-ash")}
-          >
+          <p id={countId} className={cn("text-meta", full ? "text-warning" : "text-ash")}>
             {full
               ? `This article has ${MAX_IMAGES_PER_ARTICLE} uploaded images, the most it can hold. Remove one to upload another, or use a link:`
               : `${uploaded} of ${MAX_IMAGES_PER_ARTICLE} uploaded images. PNG, JPEG, WebP or GIF, up to ${MAX_IMAGE_BYTES / 1024 / 1024} MB. Or use a link:`}

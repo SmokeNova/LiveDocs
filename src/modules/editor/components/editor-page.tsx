@@ -482,7 +482,8 @@ function ArticleWorkspace({ article, access }: { article: ArticleDetail; access:
           editable={editable}
           onContentChange={(next, local) => {
             setContent(next);
-            if (local) schedule();
+            // While the saved copy is stuck, someone else's edit may fix it, so check again too.
+            if (local || snapshotProblem) schedule();
           }}
           onContentProblem={() => setContentProblem(true)}
           words={insights.words}
