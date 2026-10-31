@@ -107,6 +107,13 @@ pnpm test
 Review and commit generated SQL and snapshots, then apply with `pnpm db:migrate`. Avoid schema
 push commands against production. Existing migration files are append-only once applied.
 
+**Sign-up with an email that already has an account** returns 422 `USER_ALREADY_EXISTS`, and the
+form says so on the email field with a link to log in. Better Auth on its own answers with a fake
+success when verification is required (to hide which emails have accounts), which sent people to
+wait for a code that never came. Clarity won over hiding it here; sign-up's 3-a-minute limit per
+IP keeps probing slow. Password reset still answers the same way for every address. Someone who
+signed up but never verified logs in instead, which sends a fresh code.
+
 `pnpm test` applies the committed SQL to embedded PostgreSQL and exercises registration,
 Argon2id, sessions, invalid credentials, CSRF, rate limits, account isolation and action guards.
 It requires no Neon account. A local browser test can optionally use the development-only

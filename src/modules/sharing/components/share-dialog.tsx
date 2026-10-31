@@ -163,20 +163,17 @@ export function ShareDialog({
   }
 
   async function copyLink() {
+    // The link never changes, so it's copied straight away. Link visitors read the saved copy, so
+    // it's brought up to date alongside; that can take a few seconds and never holds up the copy.
+    void beforeShare?.().catch(() => false);
     try {
-      if (beforeShare && !(await beforeShare()))
-        throw new Error("Save your draft before copying the public link.");
       await navigator.clipboard.writeText(`${window.location.origin}/view/${articleId}`);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
-    } catch (error) {
+    } catch {
       notify({
         title: "Couldn’t copy the link",
-        // The browser's own clipboard errors aren't written for people; ours are.
-        description:
-          error instanceof Error && !(error instanceof DOMException)
-            ? error.message
-            : "Your browser blocked copying. Allow clipboard access, then try again.",
+        description: "Your browser blocked copying. Allow clipboard access, then try again.",
         tone: "danger",
       });
     }

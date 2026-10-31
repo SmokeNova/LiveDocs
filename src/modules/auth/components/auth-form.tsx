@@ -24,17 +24,15 @@ import { AuthSubmit } from "./auth-submit";
 
 type AuthField = "name" | "email" | "password";
 
+const accountExists = (error: { code?: string }) =>
+  error.code === "USER_ALREADY_EXISTS" || error.code === "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL";
+
 function errorMessage(error: { code?: string; status?: number }, signup: boolean) {
   if (error.code === "AUTH_EMAIL_NOT_CONFIGURED")
     return "Account emails are not configured yet. Please try again later.";
   if (error.status === 429) return "Too many attempts. Wait a minute, then try again.";
   if (error.code === "INVALID_EMAIL_OR_PASSWORD")
     return "The email or password is incorrect. Check your details and try again.";
-  if (
-    error.code === "USER_ALREADY_EXISTS" ||
-    error.code === "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL"
-  )
-    return "An account with this email already exists. Log in instead.";
   if (error.code === "PASSWORD_TOO_SHORT")
     return `Use at least ${PASSWORD_MIN_LENGTH} characters for your password.`;
   if (error.code === "PASSWORD_TOO_LONG")
@@ -80,6 +78,8 @@ export function AuthForm({
   const [email, setEmail] = useState(initialEmail);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<AuthField, string>>>({});
+  // Sign-up only: the email already has an account, so the field offers logging in instead.
+  const [existingEmail, setExistingEmail] = useState(false);
   const query = alternateQuery ?? `next=${encodeURIComponent(destination)}`;
   const alternate = `${signup ? "/login" : "/signup"}?${query}`;
   const verifyPath = `/verify-email?next=${encodeURIComponent(destination)}`;
@@ -142,6 +142,15 @@ export function AuthForm({
       if (result.error) {
         if (!signup && result.error.code === "EMAIL_NOT_VERIFIED") {
           succeeded = await continueVerification(address);
+          return;
+        }
+        if (signup && accountExists(result.error)) {
+          setExistingEmail(true);
+          setFieldErrors({ email: "An account with this email already exists." });
+          requestAnimationFrame(() => {
+            const input = formRef.current?.elements.namedItem("email");
+            if (input instanceof HTMLElement) input.focus();
+          });
           return;
         }
         setError(errorMessage(result.error, signup));
@@ -224,12 +233,21 @@ export function AuthForm({
               onChange={(event) => {
                 setEmail(event.target.value);
                 clearFieldError("email");
+                setExistingEmail(false);
               }}
               className={fieldClassName}
             />
             {fieldErrors.email ? (
               <p id="email-error" className="text-caption text-danger">
                 {fieldErrors.email}
+                {existingEmail ? (
+                  <>
+                    {" "}
+                    <Link href={alternate} className={cn(linkClassName, "min-h-0")}>
+                      Log in instead
+                    </Link>
+                  </>
+                ) : null}
               </p>
             ) : null}
           </div>

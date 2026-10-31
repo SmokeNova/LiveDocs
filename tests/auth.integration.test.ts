@@ -148,15 +148,20 @@ describe("PostgreSQL authentication and accounts", () => {
     expect((await wrong.json()).code).toBe((await missing.json()).code);
   });
 
-  it("conceals duplicate registration and rejects short passwords", async () => {
-    const duplicate = await request(
-      "/sign-up/email",
-      { name: "Another", email: "writer@example.com", password },
-      "",
-      "192.0.2.2",
+  it("says an email already has an account, in any case, and rejects short passwords", async () => {
+    for (const email of ["writer@example.com", "Writer@Example.com"]) {
+      const duplicate = await request(
+        "/sign-up/email",
+        { name: "Another", email, password },
+        "",
+        "192.0.2.2",
+      );
+      expect(duplicate.status).toBe(422);
+      expect((await duplicate.json()).code).toBe("USER_ALREADY_EXISTS");
+    }
+    expect(await db.select().from(user).where(eq(user.email, "writer@example.com"))).toHaveLength(
+      1,
     );
-    expect(duplicate.status).toBe(200);
-    expect((await duplicate.json()).token).toBeNull();
     const short = await request(
       "/sign-up/email",
       { name: "Short", email: "short@example.com", password: "short" },

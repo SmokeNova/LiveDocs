@@ -39,6 +39,9 @@ renamed to `.png` (or a `.bmp`).
       password, submit. → Button shows "Creating your account…", then you land on
       `/verify-email`. A "Verify your LiveDocs email" message with a 6-digit code arrives from
       `no-reply@livedocs.maazimran.dev`.
+- [ ] **AUTH-01b Email already has an account.** Sign up again with account A's email (try it in
+      capitals too). → Stays on `/signup`; the email field turns red with "An account with this
+      email already exists. Log in instead", and the link goes to `/login`. No email is sent.
 - [ ] **AUTH-02 Enter the code.** Type the 6 digits. → It submits by itself on the 6th digit,
       signs you in and opens `/articles` (or the page you were heading to).
 - [ ] **AUTH-03 Wrong code.** Enter a wrong code. → Inline error; the field stays usable.
@@ -293,8 +296,9 @@ renamed to `.png` (or a `.bmp`).
       expired invite (older than 7 days), the button says Renew and works.
 - [ ] **SH-09 Email failure.** (If you can make Resend fail, e.g. a bad API key on a test
       deployment) → "Email didn't send" toast; access is still saved.
-- [ ] **SH-10 Public link.** Switch General access to "Anyone with the link". → Copy link works
-      ("Copied"); the link opens `/view/<id>` signed out. Switch back to Restricted → the link
+- [ ] **SH-10 Public link.** Switch General access to "Anyone with the link". → Copy link shows
+      "Copied" the moment you click, with no wait (the public copy refreshes in the background); the
+      link opens `/view/<id>` signed out. Switch back to Restricted → the link
       shows "unavailable".
 - [ ] **SH-11 Downloads switch.** Toggle "Allow viewers to download". → Switch updates; Viewers and
       link visitors gain or lose Download.
@@ -599,11 +603,10 @@ the editor, so they should carry over when you move between them.
       1024 px: a vertical timeline. No Create account block after the steps.
 - [ ] **LAND-07 Reduced motion.** Turn on "reduce motion" in the OS and reload. → The steps are
       already lit, with no running line.
-- [ ] **LAND-08 Footer.** → Logo, "Write it together. Share it when it’s ready.", How it
-      works / Log in / Create account, then "LiveDocs is a portfolio showcase project." with GitHub,
-      LinkedIn, Portfolio and Email icons. No author name. The three web icons open a new tab
-      (placeholder addresses until real ones are set in `modules/landing/constants.ts`); Email opens
-      a mail draft.
+- [ ] **LAND-08 Footer.** → One row under the steps: "LiveDocs is a portfolio showcase project."
+      with GitHub, LinkedIn and Portfolio (briefcase) icons; no logo row, no Log in / Create account
+      links and no email. Each icon opens a new tab: github.com/SmokeNova, the LinkedIn profile, and
+      maazimran.dev.
 - [ ] **LAND-09 Phone (320 and 375 px).** → No sideways scroll; the header shows the logo without
       the wordmark, Log in and Create account; the headline, buttons and screenshot fit.
 - [ ] **LAND-10 Actions.** Each Create account goes to `/signup`, each Log in to `/login`.

@@ -3,7 +3,7 @@ export type LandingStep = {
   body: string;
 };
 
-export type SocialNetwork = "github" | "linkedin" | "website" | "email";
+export type SocialNetwork = "github" | "linkedin" | "portfolio";
 
 export type SocialLink = {
   network: SocialNetwork;

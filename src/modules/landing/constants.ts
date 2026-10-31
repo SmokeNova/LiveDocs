@@ -22,10 +22,13 @@ export const LANDING_STEPS: LandingStep[] = [
   },
 ];
 
-/** Placeholders until the real profiles are set; swap the hrefs here and nowhere else. */
+/** The author's profiles in the footer; change the hrefs here and nowhere else. */
 export const SOCIAL_LINKS: SocialLink[] = [
-  { network: "github", label: "GitHub", href: "https://github.com/" },
-  { network: "linkedin", label: "LinkedIn", href: "https://www.linkedin.com/" },
-  { network: "website", label: "Portfolio", href: "https://example.com/" },
-  { network: "email", label: "Email", href: "mailto:hello@example.com" },
+  { network: "github", label: "GitHub", href: "https://github.com/SmokeNova/" },
+  {
+    network: "linkedin",
+    label: "LinkedIn",
+    href: "https://www.linkedin.com/in/maaz-imran-b15897323/",
+  },
+  { network: "portfolio", label: "Portfolio", href: "https://maazimran.dev" },
 ];
