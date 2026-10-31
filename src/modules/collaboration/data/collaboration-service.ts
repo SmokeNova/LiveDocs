@@ -23,6 +23,7 @@ import {
 } from "@/modules/sharing/data/article-access";
 import { user } from "@/server/db/auth-schema";
 import { AppError } from "@/server/errors";
+import { shownPhoto } from "@/modules/account/data/shown-photo";
 
 /**
  * Liveblocks owns the live document; Postgres keeps the portable snapshot that lists, search,
@@ -109,9 +110,10 @@ export function collaborationService(
           .select({ name: user.name, image: user.image })
           .from(user)
           .where(eq(user.id, actorId));
+        const avatar = shownPhoto(row?.image, actorId);
         return {
           name: row?.name ?? "Collaborator",
-          ...(row?.image ? { avatar: row.image } : {}),
+          ...(avatar ? { avatar } : {}),
         };
       });
       const colorIndex = presenceColorIndex(actorId);

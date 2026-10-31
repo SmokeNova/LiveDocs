@@ -21,6 +21,7 @@ import { reserveAuthEmailRequest } from "@/modules/auth/data/auth-email-budget";
 import type { AuthEmailTemplate } from "@/modules/auth/data/auth-email-template";
 import type { RoomAccessControl } from "@/modules/collaboration/data/room-access";
 import { AppError } from "@/server/errors";
+import { shownPhoto } from "@/modules/account/data/shown-photo";
 import type { InvitationContext, SharingState } from "@/modules/sharing/types";
 
 /** `origin` throws when mail is not configured, so invitations fail before committing access. */
@@ -320,12 +321,12 @@ export function sharingService(
             allowViewerDownloads: policy.allowViewerDownloads,
             ownerName: person.name,
             ownerEmail: person.email,
-            ownerImage: person.image,
+            ownerImage: shownPhoto(person.image, policy.ownerId),
             shares: rows.map(({ share, name, image }) => ({
               id: share.id,
               email: share.email,
               name,
-              image,
+              image: share.recipientId ? shownPhoto(image, share.recipientId) : null,
               role: share.role,
               state: expired(share, now) ? "expired" : (share.state as "pending" | "active"),
               emailStatus: share.emailStatus,

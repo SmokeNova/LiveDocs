@@ -70,6 +70,19 @@ export const cloudinaryGateway: MediaGateway = {
       if (!cursor) return;
     }
   },
+  async listByPrefix(prefix) {
+    credentials();
+    const result = await cloudinary.api.resources({
+      type: "upload",
+      prefix,
+      max_results: 100,
+      timeout: TIMEOUT_MS,
+    });
+    return (result.resources as { public_id: string; created_at: string }[]).map((file) => ({
+      publicId: file.public_id,
+      createdAt: new Date(file.created_at),
+    }));
+  },
   async deleteImages(publicIds) {
     credentials();
     await cloudinary.api.delete_resources(publicIds, { timeout: TIMEOUT_MS });

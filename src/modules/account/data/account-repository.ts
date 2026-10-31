@@ -5,6 +5,7 @@ import type { Account } from "@/modules/account/types";
 import { accountSchema } from "@/modules/account/schemas";
 import { user } from "@/server/db/auth-schema";
 import { userProfile } from "@/server/db/schema";
+import { shownPhoto } from "@/modules/account/data/shown-photo";
 
 /** The caller supplies the authenticated session ID, never a form-supplied ID. */
 export function accountRepository<TSchema extends Record<string, unknown>>(
@@ -26,7 +27,7 @@ export function accountRepository<TSchema extends Record<string, unknown>>(
         .innerJoin(userProfile, eq(user.id, userProfile.userId))
         .where(eq(user.id, userId));
       if (!account) throw new Error("Account does not exist");
-      return account;
+      return { ...account, image: shownPhoto(account.image, account.id) };
     },
     async save(userId: string, input: unknown) {
       const values = accountSchema.parse(input);

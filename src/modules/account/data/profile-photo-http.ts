@@ -7,7 +7,7 @@ type Dependencies = {
   origin: () => string;
   session: () => Promise<{ user: { id: string } } | null>;
   service: () => ReturnType<typeof profilePhotoService>;
-  limit?: (actorId: string) => Promise<void>;
+  limit?: (actorId: string, method: string) => Promise<void>;
 };
 const headers = { "Cache-Control": "private, no-store", Vary: "Cookie" };
 const failure = (status: number, code: string, message: string) =>
@@ -30,7 +30,7 @@ export function profilePhotoHttp(deps: Dependencies) {
       const session = await deps.session();
       if (!session)
         throw new AppError(401, "UNAUTHENTICATED", "Sign in with a verified account to continue.");
-      await deps.limit?.(session.user.id);
+      await deps.limit?.(session.user.id, request.method);
       const service = deps.service();
       if (request.method === "POST")
         return Response.json(service.createUpload(session.user.id), { status: 201, headers });

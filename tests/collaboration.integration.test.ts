@@ -3,7 +3,7 @@ import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { eq } from "drizzle-orm";
 import * as Y from "yjs";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { JSONContent } from "@tiptap/core";
 import { articleService } from "@/modules/articles/data/article-service";
 import { articleReaderService } from "@/modules/articles/data/article-reader-service";
@@ -19,6 +19,7 @@ import { sharingService } from "@/modules/sharing/data/sharing-service";
 import { AppError } from "@/server/errors";
 import { articleDocuments, articles, articleShares } from "@/server/db/schema";
 import { user } from "@/server/db/auth-schema";
+import { avatarDeliveryUrl } from "@/modules/account/utils/avatar-url";
 
 const paragraph = (text: string): JSONContent => ({
   type: "paragraph",
@@ -164,11 +165,27 @@ describe("Live collaboration through committed migrations", () => {
     expect(row.documentMode).toBe("collaborative");
     expect(fake.tokens.at(-1)).toEqual({ userId: "owner", name: "Olive Owner" });
     expect(fake.accessOf(roomIdFor(id), "owner")).toBe("write");
-    // A profile photo travels with the identity, so other people's avatars show it.
-    const photo = "https://res.cloudinary.com/demo/image/upload/x/v1/livedocs/avatars/owner/a";
-    await db.update(user).set({ image: photo }).where(eq(user.id, "owner"));
-    await service.authorize("owner", roomIdFor(id));
-    expect(fake.tokens.at(-1)).toEqual({ userId: "owner", name: "Olive Owner", avatar: photo });
+    // A profile photo travels with the identity, so other people's avatars show it, but only an
+    // upload in the person's own folder; any other address stays out of other people's browsers.
+    vi.stubEnv("CLOUDINARY_URL", "cloudinary://key:secret@demo");
+    try {
+      const photo = avatarDeliveryUrl(
+        "demo",
+        "livedocs/avatars/owner/0f8fad5b-d9cb-469f-a165-70867728950e",
+        1,
+      );
+      await db.update(user).set({ image: photo }).where(eq(user.id, "owner"));
+      await service.authorize("owner", roomIdFor(id));
+      expect(fake.tokens.at(-1)).toEqual({ userId: "owner", name: "Olive Owner", avatar: photo });
+      await db
+        .update(user)
+        .set({ image: "https://tracker.example/p.png" })
+        .where(eq(user.id, "owner"));
+      await service.authorize("owner", roomIdFor(id));
+      expect(fake.tokens.at(-1)).toEqual({ userId: "owner", name: "Olive Owner" });
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("seeds once when two people open a saved article at the same moment", async () => {

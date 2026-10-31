@@ -125,6 +125,16 @@ export function createAuth(
           callback.searchParams.set("next", destination);
           ctx.body.redirectTo = callback.href;
         }
+        // Photos are shown to other people, so they're set only through /api/account/photo, which
+        // accepts nothing but an upload in the person's own folder.
+        if (
+          (ctx.path === "/sign-up/email" || ctx.path === "/update-user") &&
+          ctx.body?.image !== undefined
+        )
+          throw new APIError("BAD_REQUEST", {
+            code: "INVALID_PHOTO",
+            message: "Change your photo from LiveDocs settings.",
+          });
         if (
           [
             "/sign-up/email",

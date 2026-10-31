@@ -2,13 +2,16 @@ import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { eq } from "drizzle-orm";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   avatarPrefix,
   avatarPublicId,
   profilePhotoService,
 } from "@/modules/account/data/profile-photo";
 import { profilePhotoHttp } from "@/modules/account/data/profile-photo-http";
+import { shownPhoto } from "@/modules/account/data/shown-photo";
+import { PHOTO_UPLOADS_PER_DAY } from "@/modules/account/constants";
+import { reserveSharingRequest } from "@/modules/sharing/data/sharing-rate-limit";
 import { avatarDeliveryUrl } from "@/modules/account/utils/avatar-url";
 import type { MediaGateway } from "@/modules/media/types";
 import { user } from "@/server/db/auth-schema";
@@ -17,6 +20,8 @@ import { AppError } from "@/server/errors";
 function fakeCloudinary() {
   const deleted: string[] = [];
   const prefixes: string[] = [];
+  // What's stored in the cloud, as Cloudinary would list it.
+  const files: { publicId: string; createdAt: Date }[] = [];
   let configured = true;
   const notConfigured = () =>
     new AppError(503, "MEDIA_NOT_CONFIGURED", "Image uploads are not configured.");
@@ -30,14 +35,28 @@ function fakeCloudinary() {
       if (!configured) throw notConfigured();
       return { cloudName: "demo", apiKey: "key", signature: "signed" };
     },
+    async listByPrefix(prefix) {
+      return files.filter((file) => file.publicId.startsWith(prefix));
+    },
     async deleteByPrefix(prefix) {
       prefixes.push(prefix);
     },
     async deleteImages(ids) {
       deleted.push(...ids);
+      for (const id of ids)
+        files.splice(
+          files.findIndex((file) => file.publicId === id),
+          1,
+        );
     },
   };
-  return { gateway, deleted, prefixes, configure: (value: boolean) => (configured = value) };
+  return {
+    gateway,
+    deleted,
+    prefixes,
+    files,
+    configure: (value: boolean) => (configured = value),
+  };
 }
 
 describe("Profile photos", () => {
@@ -48,8 +67,9 @@ describe("Profile photos", () => {
     profilePhotoService(db, fake.gateway, () => new Date("2026-10-31T12:00:00Z"));
   const imageOf = async (id: string) =>
     (await db.select({ image: user.image }).from(user).where(eq(user.id, id)))[0].image;
-  const uploaded = (userId: string, version = 1793000000) => {
+  const uploaded = (userId: string, version = 1793000000, at = "2026-10-31T11:59:00Z") => {
     const ticket = photos().createUpload(userId);
+    fake.files.push({ publicId: ticket.publicId, createdAt: new Date(at) });
     return { ticket, src: avatarDeliveryUrl("demo", ticket.publicId, version) };
   };
 
@@ -117,6 +137,62 @@ describe("Profile photos", () => {
     fake.configure(false);
     await photos().removeAll("writer");
     expect(fake.prefixes).toHaveLength(1);
+  });
+
+  it("deletes unsaved uploads once their ticket expires, never one that may still be saved", async () => {
+    const stale = uploaded("writer", 1, "2026-10-31T10:30:00Z");
+    const recent = uploaded("writer", 1, "2026-10-31T11:30:00Z");
+    const others = uploaded("other", 1, "2026-10-31T09:00:00Z");
+    const photo = uploaded("writer");
+    await photos().save("writer", { src: photo.src });
+    expect(fake.deleted).toEqual([stale.ticket.publicId]);
+    // The other tab saves its upload later; it's still there.
+    await photos().save("writer", { src: recent.src });
+    expect(fake.deleted).toEqual([stale.ticket.publicId, photo.ticket.publicId]);
+    expect(fake.files.map((file) => file.publicId)).toEqual([
+      recent.ticket.publicId,
+      others.ticket.publicId,
+    ]);
+    // A listing failure never fails the save.
+    fake.gateway.listByPrefix = async () => {
+      throw new Error("offline");
+    };
+    const next = uploaded("writer");
+    await expect(photos().save("writer", { src: next.src })).resolves.toEqual({ image: next.src });
+  });
+
+  it("caps new uploads per person per day", async () => {
+    const day = 86_400_000;
+    const reserve = (actor: string, at: number) =>
+      reserveSharingRequest(db, actor, "profile-photo-upload", at, {
+        limit: PHOTO_UPLOADS_PER_DAY,
+        windowMs: day,
+        message: "Try again tomorrow.",
+      });
+    for (let n = 0; n < PHOTO_UPLOADS_PER_DAY; n++) await reserve("writer", 1_000_000 + n);
+    await expect(reserve("writer", 1_000_000 + day - 1)).rejects.toMatchObject({
+      status: 429,
+      message: "Try again tomorrow.",
+    });
+    await reserve("other", 1_000_000);
+    await reserve("writer", 1_000_000 + day);
+  });
+
+  describe("shown to other people", () => {
+    afterEach(() => vi.unstubAllEnvs());
+
+    it("only when it's the person's own upload in our cloud", () => {
+      vi.stubEnv("CLOUDINARY_URL", "cloudinary://key:secret@demo");
+      const { src } = uploaded("writer");
+      expect(shownPhoto(src, "writer")).toBe(src);
+      expect(shownPhoto(src, "other")).toBeNull();
+      expect(shownPhoto("https://tracker.example/p.png", "writer")).toBeNull();
+      expect(shownPhoto(src.replace("/demo/", "/elsewhere/"), "writer")).toBeNull();
+      expect(shownPhoto(src.toUpperCase(), "writer")).toBeNull();
+      expect(shownPhoto(null, "writer")).toBeNull();
+      vi.stubEnv("CLOUDINARY_URL", "");
+      expect(shownPhoto(src, "writer")).toBeNull();
+    });
   });
 
   it("guards the route by method, origin and session, for the signed-in person only", async () => {

@@ -249,6 +249,22 @@ describe("PostgreSQL authentication and accounts", () => {
     ).toBe(400);
   });
 
+  it("sets photos only through the photo route, never sign-up or profile updates", async () => {
+    const image = "https://tracker.example/p.png";
+    const update = await request("/update-user", { image }, cookie, "192.0.2.11");
+    expect(update.status).toBe(400);
+    expect((await update.json()).code).toBe("INVALID_PHOTO");
+    const signUp = await request(
+      "/sign-up/email",
+      { name: "Photo Writer", email: "photo@example.com", password, image },
+      "",
+      "192.0.2.12",
+    );
+    expect((await signUp.json()).code).toBe("INVALID_PHOTO");
+    const rows = await db.select({ image: user.image }).from(user);
+    expect(rows.some((row) => row.image === image)).toBe(false);
+  });
+
   it("enforces the shared database login rate limit across auth instances", async () => {
     for (let i = 0; i < 5; i++) {
       const result = await request(

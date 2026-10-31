@@ -45,6 +45,9 @@ function fakeCloudinary() {
       signed.push(params);
       return { cloudName: "demo", apiKey: "key", signature: "signed" };
     },
+    async listByPrefix() {
+      return [];
+    },
     async deleteByPrefix(prefix) {
       calls.push(`prefix:${prefix}`);
     },

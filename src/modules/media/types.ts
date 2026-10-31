@@ -21,6 +21,8 @@ export type MediaGateway = {
   };
   /** Deletes every image whose public ID starts with `prefix`. */
   deleteByPrefix(prefix: string): Promise<void>;
+  /** Up to 100 images whose public ID starts with `prefix`, with when each was uploaded. */
+  listByPrefix(prefix: string): Promise<{ publicId: string; createdAt: Date }[]>;
   /** Deletes up to 100 images by public ID. */
   deleteImages(publicIds: string[]): Promise<void>;
 };

@@ -128,9 +128,17 @@ dialog checks the 12–128 character policy, a different new password and the co
 one-file upload into `livedocs/avatars/<userId>/`; the browser sends the file straight to
 Cloudinary, then `PUT` saves the delivery URL. The server accepts only that person's folder in the
 configured cloud with the avatar transformation (`c_fill,g_face,w_256,h_256`), so a photo can never
-point elsewhere. Replacing or removing (`DELETE`) deletes the old file; deleting the account
-deletes the whole folder. The photo travels in the Liveblocks identity (`avatar`), the article
-list's People column and the share dialog.
+point elsewhere. Better Auth's own `/update-user` and `/sign-up/email` refuse an `image` field
+(`INVALID_PHOTO`), so that route is the only way to set one. Reading checks it again: the account,
+the Liveblocks identity (`avatar`), the article list's People column and the share dialog show a
+stored photo only if it's an upload in that person's folder in our cloud (`shownPhoto`); anything
+else shows initials, so another person's browser never loads an address someone typed in.
+
+Uploads are limited to 20 tickets per person per day (`PHOTO_UPLOADS_PER_DAY`, on top of the
+shared 60 requests a minute). Replacing or removing (`DELETE`) deletes the old file at once, and
+also any upload in the folder that was never saved and is over an hour old (Cloudinary accepts a
+signed upload for an hour, so a younger one may still be saved from another tab). Deleting the
+account deletes the whole folder.
 
 ## 6. Account deletion
 

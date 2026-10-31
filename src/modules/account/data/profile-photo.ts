@@ -15,6 +15,9 @@ import { AppError } from "@/server/errors";
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const photoInput = z.object({ src: z.string().max(2048) }).strict();
+// Cloudinary accepts a signed upload for an hour, so a younger unsaved file may still be on its way
+// to being saved from another tab.
+const UPLOAD_TICKET_MS = 60 * 60 * 1000;
 
 /** The folder holding one person's photos. */
 export const avatarPrefix = (userId: string) => `${AVATAR_FOLDER}/${userId}/`;
@@ -23,7 +26,6 @@ export const avatarPrefix = (userId: string) => `${AVATAR_FOLDER}/${userId}/`;
 export function avatarPublicId(src: string, cloudName: string, userId: string) {
   const match = new RegExp(
     `^https://res\\.cloudinary\\.com/${escape(cloudName)}/image/upload/${escape(AVATAR_DELIVERY_TRANSFORMATION)}/v\\d{1,12}/(${escape(avatarPrefix(userId))}${UUID})$`,
-    "i",
   ).exec(src);
   return match ? match[1] : null;
 }
@@ -42,14 +44,25 @@ export function profilePhotoService<TSchema extends Record<string, unknown>>(
     const [row] = await db.select({ image: user.image }).from(user).where(eq(user.id, userId));
     return row?.image ?? null;
   }
-  async function forget(src: string | null, userId: string) {
-    const publicId = src ? avatarPublicId(src, media.cloudName(), userId) : null;
-    if (!publicId) return;
+  /**
+   * Deletes the photo that was just replaced, and uploads that were never saved once their ticket
+   * has expired. The photo in use is always kept.
+   */
+  async function tidy(userId: string, keep: string | null, previous: string | null) {
+    if (!media.isConfigured()) return;
     try {
-      await media.deleteImages([publicId]);
+      const id = (src: string | null) =>
+        src ? avatarPublicId(src, media.cloudName(), userId) : null;
+      const [kept, replaced] = [id(keep), id(previous)];
+      const expired = now().getTime() - UPLOAD_TICKET_MS;
+      const unused = (await media.listByPrefix(avatarPrefix(userId)))
+        .filter((file) => file.publicId !== kept)
+        .filter((file) => file.publicId === replaced || file.createdAt.getTime() < expired)
+        .map((file) => file.publicId);
+      if (unused.length) await media.deleteImages(unused);
     } catch {
-      // The new photo is saved; an unused file in the person's folder goes with their account.
-      console.error("Could not delete a replaced profile photo. It's removed with the account.");
+      // The new photo is saved; unused files in the person's folder go with their account.
+      console.error("Could not delete unused profile photos. They're removed with the account.");
     }
   }
   return {
@@ -75,13 +88,13 @@ export function profilePhotoService<TSchema extends Record<string, unknown>>(
         throw new AppError(400, "INVALID_PHOTO", "Upload the photo from LiveDocs settings.");
       const previous = await current(userId);
       await db.update(user).set({ image: src, updatedAt: now() }).where(eq(user.id, userId));
-      if (previous !== src) await forget(previous, userId);
+      await tidy(userId, src, previous);
       return { image: src };
     },
     async remove(userId: string) {
       const previous = await current(userId);
       await db.update(user).set({ image: null, updatedAt: now() }).where(eq(user.id, userId));
-      await forget(previous, userId);
+      await tidy(userId, null, previous);
       return { image: null };
     },
     /** After the account is gone: every photo it ever uploaded, in one call. */

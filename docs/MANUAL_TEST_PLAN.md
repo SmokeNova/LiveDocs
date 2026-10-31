@@ -419,6 +419,12 @@ renamed to `.png` (or a `.bmp`).
       without a photo show initials everywhere.
 - [ ] **SET-16 Remove photo.** Click Remove. → Initials come back everywhere; the file is gone
       from Cloudinary. Deleting the account also removes every photo it uploaded.
+- [ ] **SET-18 Photo only from Settings.** In the browser console, call
+      `fetch("/api/auth/update-user", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ image: "https://example.com/p.png" }) })`.
+      → 400 `INVALID_PHOTO`; the photo is unchanged everywhere.
+- [ ] **SET-19 Photo upload cap.** Start more than 20 photo uploads in a day (for example 21
+      `POST /api/account/photo` calls). → The 21st says you've uploaded a lot of photos today. After
+      a change of photo, older unsaved uploads (over an hour old) are gone from the Cloudinary folder.
 - [ ] **SET-17 Change password.** Settings → Account → Change password. A wrong current password,
       a new one under 12 characters, the same as the current one, and a mismatched confirmation
       each show an inline error. A valid change closes the dialog with "Password changed". → The old

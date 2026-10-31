@@ -7,6 +7,7 @@ import type { JSONContent } from "@tiptap/core";
 import type { ArticleAccess } from "@/modules/sharing/types";
 import type { AvatarPerson } from "@/modules/collaboration/types";
 import { presenceColorIndex } from "@/modules/collaboration/utils/presence";
+import { shownPhoto } from "@/modules/account/data/shown-photo";
 
 export type ArticleDatabase = PgDatabase<PgQueryResultHKT, Record<string, unknown>>;
 export type ArticleTransaction = Parameters<Parameters<ArticleDatabase["transaction"]>[0]>[0];
@@ -140,7 +141,7 @@ export function articleRepository(db: Handle) {
           list.push({
             id: row.id,
             name: row.name,
-            image: row.image,
+            image: shownPhoto(row.image, row.id),
             colorIndex: presenceColorIndex(row.id),
           });
           people.set(row.articleId, list);
