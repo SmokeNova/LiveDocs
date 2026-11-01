@@ -135,6 +135,18 @@ export function createAuth(
             code: "INVALID_PHOTO",
             message: "Change your photo from LiveDocs settings.",
           });
+        // Better Auth answers a duplicate sign-up with a fake success when verification is required,
+        // which sent people to a code that never arrives. Saying so plainly is worth revealing that
+        // the email has an account; sign-up's 3-a-minute limit keeps probing slow. An unverified
+        // owner logs in instead, which continues verification.
+        if (
+          ctx.path === "/sign-up/email" &&
+          (await ctx.context.internalAdapter.findUserByEmail(ctx.body.email))
+        )
+          throw new APIError("UNPROCESSABLE_ENTITY", {
+            code: "USER_ALREADY_EXISTS",
+            message: "An account with this email already exists. Log in instead.",
+          });
         if (
           [
             "/sign-up/email",

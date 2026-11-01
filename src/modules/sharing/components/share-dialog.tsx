@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   CheckIcon,
@@ -95,6 +95,8 @@ export function ShareDialog({
   const [role, setRole] = useState<ShareRole>("Viewer");
   const [feedback, setFeedback] = useState<{ text: string; tone: "ok" | "danger" } | null>(null);
   const [copied, setCopied] = useState(false);
+  const copiedTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(copiedTimer.current), []);
   const path = `/api/articles/${articleId}`;
   const query = useQuery({
     queryKey: ["sharing", articleId],
@@ -163,20 +165,18 @@ export function ShareDialog({
   }
 
   async function copyLink() {
+    // The link never changes, so it's copied straight away. Link visitors read the saved copy, so
+    // it's brought up to date alongside; that can take a few seconds and never holds up the copy.
+    void beforeShare?.().catch(() => false);
     try {
-      if (beforeShare && !(await beforeShare()))
-        throw new Error("Save your draft before copying the public link.");
       await navigator.clipboard.writeText(`${window.location.origin}/view/${articleId}`);
       setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
-    } catch (error) {
+      clearTimeout(copiedTimer.current);
+      copiedTimer.current = setTimeout(() => setCopied(false), 2000);
+    } catch {
       notify({
         title: "Couldn’t copy the link",
-        // The browser's own clipboard errors aren't written for people; ours are.
-        description:
-          error instanceof Error && !(error instanceof DOMException)
-            ? error.message
-            : "Your browser blocked copying. Allow clipboard access, then try again.",
+        description: "Your browser blocked copying. Allow clipboard access, then try again.",
         tone: "danger",
       });
     }

@@ -1,4 +1,4 @@
-import { GlobeIcon, MailIcon } from "lucide-react";
+import { BriefcaseBusinessIcon } from "lucide-react";
 
 import type { SocialNetwork } from "@/modules/landing/types";
 
@@ -11,8 +11,8 @@ const BRAND_PATHS: Partial<Record<SocialNetwork, string>> = {
 };
 
 export function SocialIcon({ network, className }: { network: SocialNetwork; className?: string }) {
-  if (network === "website") return <GlobeIcon aria-hidden="true" className={className} />;
-  if (network === "email") return <MailIcon aria-hidden="true" className={className} />;
+  if (network === "portfolio")
+    return <BriefcaseBusinessIcon aria-hidden="true" className={className} />;
   return (
     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={className}>
       <path d={BRAND_PATHS[network]} />

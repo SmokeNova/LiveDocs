@@ -1,4 +1,5 @@
 import "server-only";
+import { after } from "next/server";
 import { articleService } from "@/modules/articles/data/article-service";
 import {
   collaboration,
@@ -17,7 +18,16 @@ export async function removeArticleResources(id: string) {
 
 export function articlesFor(actorId: string) {
   return articleService(getDb(), actorId, {
-    afterDelete: removeArticleResources,
+    // The delete response doesn't wait for Liveblocks and Cloudinary; nobody can reach either once
+    // the row is gone.
+    afterDelete: async (id) => {
+      try {
+        after(() => removeArticleResources(id));
+      } catch {
+        // Outside a request (scripts), there's no response to send first.
+        await removeArticleResources(id);
+      }
+    },
     // Sent by the server, so clients never have to trust a title from another client.
     afterRename: async ({ id, title, documentMode }) => {
       if (documentMode === "collaborative")

@@ -95,6 +95,19 @@ export function ArticlesPage({
       articleRequest<void>(`/api/articles/${item.id}`, { method: "DELETE" }),
     onSuccess: async (_result, item) => {
       client.removeQueries({ queryKey: ["article", item.id], exact: true });
+      // Take the row and its count out now, so the list and the limit don't trail the toast while
+      // the list reloads.
+      // Only an owner can delete, so their owned count drops in every cached list.
+      client.setQueriesData<ArticleList>({ queryKey: ["articles"] }, (list) => {
+        if (!list) return list;
+        const listed = list.items.some((entry) => entry.id === item.id);
+        return {
+          ...list,
+          items: listed ? list.items.filter((entry) => entry.id !== item.id) : list.items,
+          total: listed ? Math.max(0, list.total - 1) : list.total,
+          ownedTotal: Math.max(0, list.ownedTotal - 1),
+        };
+      });
       setTarget(null);
       notify({
         title: "Article deleted",

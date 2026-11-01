@@ -29,7 +29,10 @@ import { CollaborationRoom } from "@/modules/collaboration/components/collaborat
 import { RoomHeadcount } from "@/modules/collaboration/components/room-people";
 import { useAccessEvents } from "@/modules/collaboration/state/use-access-events";
 import { useDocumentSynced } from "@/modules/collaboration/state/use-document-synced";
-import { useSnapshotSync } from "@/modules/collaboration/state/use-snapshot-sync";
+import {
+  type SnapshotResult,
+  useSnapshotSync,
+} from "@/modules/collaboration/state/use-snapshot-sync";
 import { HeaderSlot } from "@/modules/shell/components/header-slot";
 import { useWorkspaceChrome } from "@/modules/shell/state/workspace-chrome";
 import { useActiveHeading } from "@/modules/editor/state/use-active-heading";
@@ -268,11 +271,16 @@ function ArticleWorkspace({ article, access }: { article: ArticleDetail; access:
   const [content, setContent] = React.useState(article.content);
   const insights = React.useMemo(() => documentInsights(content), [content]);
   const title = useTitleSave(article.id, article.title);
-  const refreshLists = React.useCallback(
-    () => void client.invalidateQueries({ queryKey: ["articles"] }),
+  // Set when the saved copy (public page, downloads, search) can't take the live document.
+  const [snapshotProblem, setSnapshotProblem] = React.useState<string | null>(null);
+  const afterSnapshot = React.useCallback(
+    (result: SnapshotResult) => {
+      setSnapshotProblem(result.problem ?? null);
+      void client.invalidateQueries({ queryKey: ["articles"] });
+    },
     [client],
   );
-  const { schedule, flush } = useSnapshotSync(article.id, editable, refreshLists);
+  const { schedule, flush } = useSnapshotSync(article.id, editable, afterSnapshot);
   const synced = useDocumentSynced();
   const connection = useStatus();
   // Sharing changes reconnect the room for a moment; only a lasting loss counts as offline.
@@ -447,6 +455,13 @@ function ArticleWorkspace({ article, access }: { article: ArticleDetail; access:
             : "Reconnecting to the live article…"}
         </EditorNotice>
       ) : null}
+      {snapshotProblem && !contentProblem ? (
+        <EditorNotice icon={FileWarningIcon} tone="warning">
+          {snapshotProblem === "DOCUMENT_TOO_LARGE"
+            ? "This article is longer than LiveDocs can keep a copy of. Your writing is safe here, but the public link, downloads and search still show the last version that fit. Shorten it to bring them up to date."
+            : "Part of this article can’t be saved as a copy. Your writing is safe here, but the public link, downloads and search still show the last version that saved."}
+        </EditorNotice>
+      ) : null}
       {contentProblem ? (
         <EditorNotice
           icon={FileWarningIcon}
@@ -467,7 +482,8 @@ function ArticleWorkspace({ article, access }: { article: ArticleDetail; access:
           editable={editable}
           onContentChange={(next, local) => {
             setContent(next);
-            if (local) schedule();
+            // While the saved copy is stuck, someone else's edit may fix it, so check again too.
+            if (local || snapshotProblem) schedule();
           }}
           onContentProblem={() => setContentProblem(true)}
           words={insights.words}

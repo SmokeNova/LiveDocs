@@ -10,7 +10,13 @@ const SETTLE_MS = 2_000;
  * Asks the server to copy the live document into Postgres a few seconds after this person stops
  * typing, and once more on leaving. The server reads Liveblocks itself; nothing is uploaded here.
  */
-export function useSnapshotSync(articleId: string, enabled: boolean, onSynced: () => void) {
+export type SnapshotResult = { updated: boolean; problem?: string };
+
+export function useSnapshotSync(
+  articleId: string,
+  enabled: boolean,
+  onSynced: (result: SnapshotResult) => void,
+) {
   const client = useClient();
   const pending = React.useRef(false);
   const idle = React.useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -42,7 +48,7 @@ export function useSnapshotSync(articleId: string, enabled: boolean, onSynced: (
           headers: { "Content-Type": "application/json" },
           body: "{}",
         });
-        if (response.ok && !leaving) synced.current();
+        if (response.ok && !leaving) synced.current((await response.json()) as SnapshotResult);
       } catch {
         // The live document is unaffected; the next sync catches the snapshot up.
       }
