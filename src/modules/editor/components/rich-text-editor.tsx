@@ -100,7 +100,7 @@ export function RichTextEditor({
       },
     },
     // The room can be replaced after the first render (React re-runs the RoomProvider's effect in
-    // development, and gaining write access remounts it); an editor left on the old room's
+    // development, and a promotion re-authorizes it); an editor left on the old room's
     // destroyed document would show nothing and send nothing. Losing write access keeps the room
     // but changes the editor's extensions, so it rebuilds too. Rebuilding is safe: content lives
     // in Yjs.

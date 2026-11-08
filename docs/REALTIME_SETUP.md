@@ -87,9 +87,12 @@ back into Liveblocks, then redeploy the previous LiveDocs version.
 
 The browser refreshes grants on server access events. Losing write access keeps the same room
 and socket, because the server already made the connection read-only; the editor rebuilds as
-read-only. Gaining write access remounts the room, so the new token request copies the wider
-grant under the article lock. The server closes only the revoked member's sockets. A deleted
-article (code 4004) leaves the editor immediately.
+read-only. The editor is only editable when both our grants and the room allow writing. When
+the grants allow editing but the room stays read-only for a second (a promotion, even one that
+lands before the page noticed a downgrade), the page re-reads its grants and, if they still allow
+editing, remounts the room so the new token request copies the wider grant under the article
+lock. The server closes only the revoked member's sockets. A deleted article (code 4004) leaves
+the editor immediately.
 
 The snapshot is normally refreshed 10 seconds after the last local edit, up to 30 seconds while
 typing, and on leaving. Signed-in downloads request a fresh snapshot. Public downloads use the
