@@ -1,7 +1,7 @@
 "use client";
 import * as React from "react";
-import { useRoom } from "@liveblocks/react";
-import { getYjsProviderForRoom } from "@liveblocks/yjs";
+import { useRoom } from "@realtime/react";
+import { getYjsProviderForRoom } from "@realtime/client";
 
 /** True once the room's document has loaded, so an empty editor never flashes before content. */
 export function useDocumentSynced() {

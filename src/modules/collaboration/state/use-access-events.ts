@@ -1,10 +1,10 @@
 "use client";
 import * as React from "react";
-import { useEventListener, useSelf } from "@liveblocks/react";
+import { useEventListener, useSelf } from "@realtime/react";
 
 /**
  * Re-checks this person's grant as soon as the room says something changed, instead of waiting
- * for the next poll: the server announces sharing changes, and Liveblocks reports read-only
+ * for the next poll: the server announces sharing changes, and the realtime client reports read-only
  * access after a downgrade reconnects the room.
  */
 export function useAccessEvents(editable: boolean, recheck: () => void) {

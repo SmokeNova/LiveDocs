@@ -8,3 +8,7 @@ minimumReleaseAgeExclude:
   - "@vercel/oidc@4.0.0"
 patchedDependencies:
   y-prosemirror@1.3.7: patches/y-prosemirror@1.3.7.patch
+overrides:
+  "@realtime/protocol": "file:.realtime-tarballs/realtime-protocol-0.1.0.tgz"
+  "@realtime/client": "file:.realtime-tarballs/realtime-client-0.1.0.tgz"
+  "@realtime/react": "file:.realtime-tarballs/realtime-react-0.1.0.tgz"

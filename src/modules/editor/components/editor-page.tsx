@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useLostConnectionListener, useStatus, useSyncStatus } from "@liveblocks/react";
+import { useLostConnectionListener, useSelf, useStatus, useSyncStatus } from "@realtime/react";
 import {
   CloudAlertIcon,
   CloudOffIcon,
@@ -121,7 +121,16 @@ function ArticleUnavailable({ error, retry }: { error: Error; retry: () => unkno
 /** Waits between reconnects after a refusal our grants don't explain: about two minutes in all. */
 const ROOM_RETRY_DELAYS_MS = [1_000, 2_000, 4_000, 8_000, 15_000, 30_000, 30_000, 30_000];
 
-/** Polls our grants for every role; a role change remounts the room with a fresh token. */
+/** How long the room may stay read-only after our grants say the person can edit. */
+const STALE_WRITE_ACCESS_MS = 1_000;
+
+/**
+ * Polls our grants for every role. Losing write access keeps the same room: the realtime server
+ * already made the connection read-only. When our grants allow editing but the room is still
+ * read-only (a promotion, possibly landing before this page noticed the downgrade), the grants are
+ * re-checked and the room remounts, so the new token request copies the wider grant under the
+ * article lock.
+ */
 function AccessWorkspace({ article }: { article: ArticleDetail }) {
   const client = useQueryClient();
   const [refused, setRefused] = React.useState<string | null>(null);
@@ -147,7 +156,7 @@ function AccessWorkspace({ article }: { article: ArticleDetail }) {
   React.useEffect(() => {
     if (lost) clearContent();
   }, [clearContent, lost]);
-  // The room remounts quietly on a role change; say why the editor just changed under them.
+  // The editor changes under them on a role change; say why.
   const role = (access.data ?? article.access).role;
   const shownRole = React.useRef(role);
   React.useEffect(() => {
@@ -165,7 +174,14 @@ function AccessWorkspace({ article }: { article: ArticleDetail }) {
       key: "access-change",
     });
   }, [notify, role]);
-  // Liveblocks can refuse a grant made moments ago; our own grants decide whether access ended.
+  // Remounts the room when it is read-only although a fresh read of our grants allows editing.
+  const [authorizations, setAuthorizations] = React.useState(0);
+  const { refetch } = access;
+  const reauthorize = React.useCallback(async () => {
+    const fresh = await refetch();
+    if (fresh.data?.canEdit) setAuthorizations((count) => count + 1);
+  }, [refetch]);
+  // The realtime server can refuse a connection; our own grants decide whether access ended.
   const [connectAttempt, setConnectAttempt] = React.useState(0);
   const attempts = React.useRef(0);
   const onRefused = React.useCallback(
@@ -196,13 +212,27 @@ function AccessWorkspace({ article }: { article: ArticleDetail }) {
   const current = access.data ?? article.access;
   return (
     <CollaborationRoom
-      key={`${current.role}:${connectAttempt}`}
+      key={`${authorizations}:${connectAttempt}`}
       articleId={article.id}
       onRefused={onRefused}
     >
+      <StaleWriteAccess canEdit={current.canEdit} onStale={reauthorize} />
       <ArticleWorkspace article={article} access={current} />
     </CollaborationRoom>
   );
+}
+
+/** Reports a room that stays read-only while our grants say this person can edit. */
+function StaleWriteAccess({ canEdit, onStale }: { canEdit: boolean; onStale: () => void }) {
+  const canWrite = useSelf((self) => self.canWrite);
+  const stale = canEdit && canWrite === false;
+  React.useEffect(() => {
+    if (!stale) return;
+    // A grant change may still be arriving from the server; give it a moment.
+    const timer = setTimeout(onStale, STALE_WRITE_ACCESS_MS);
+    return () => clearTimeout(timer);
+  }, [stale, onStale]);
+  return null;
 }
 
 function AccessEnded({ message }: { message: string }) {
@@ -263,7 +293,10 @@ function ArticleWorkspace({ article, access }: { article: ArticleDetail; access:
   const client = useQueryClient();
   const router = useRouter();
   const { setNavigationGuard, notify } = useWorkspaceChrome();
-  const editable = access.canEdit;
+  // Editing also waits for the room: right after a promotion it may still be read-only until the
+  // room remounts, and anything typed there would be dropped with the old room's document.
+  const roomWritable = useSelf((self) => self.canWrite) !== false;
+  const editable = access.canEdit && roomWritable;
   const [railOpen, setRailOpen] = React.useState(
     () => typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches,
   );

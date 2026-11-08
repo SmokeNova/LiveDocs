@@ -46,17 +46,11 @@ export function collaborationHttp(deps: Dependencies) {
       if (error instanceof ZodError)
         return failure(400, "INVALID_INPUT", "Check the request values.");
       if (error instanceof AppError) return failure(error.status, error.code, error.message);
-      // The type name and status help diagnosis without echoing messages that could hold request
-      // details. A 404 means the room isn't in this Liveblocks project: the database and
-      // LIVEBLOCKS_SECRET_KEY belong to different environments (see docs/REALTIME_SETUP.md).
+      // Keep diagnostics free of credentials and request details.
       const status = (error as { status?: unknown }).status;
       const name = error instanceof Error ? error.name : "unknown";
-      const hint =
-        status === 404
-          ? "The room isn't in this Liveblocks project; use the key that matches DATABASE_URL."
-          : "Check Liveblocks and database connectivity.";
       console.error(
-        `Collaboration request failed (${name}${typeof status === "number" ? ` ${status}` : ""}). ${hint}`,
+        `Collaboration request failed (${name}${typeof status === "number" ? ` ${status}` : ""}). Check the realtime server and database connectivity.`,
       );
       return failure(
         503,

@@ -1,95 +1,104 @@
 # Realtime collaboration
 
-Owners and Editors type in the same article at the same time; Viewers watch it change live.
-Everyone in the room sees named carets, selections and an avatar stack. Liveblocks hosts the
-live Yjs document; Postgres keeps the portable snapshot that the list, search, public page and
-downloads read. Our sharing grants stay the only source of access.
+Owners and Editors share a Yjs document served by `@realtime/server`. Viewers receive the same
+live content in read-only mode. Postgres stores sharing grants and the validated snapshot used by
+the article list, search, public reader, and exports.
 
-## Setup
+## Local setup for the migration draft
 
-1. Create a free project at [liveblocks.io](https://liveblocks.io) and copy its **secret** key
-   (`sk_dev_…` for development, `sk_prod_…` for production).
-2. Set `LIVEBLOCKS_SECRET_KEY` in `.env.local` (and in the Vercel project for deployments). It is
-   server-only. No public key is used.
-3. No migration is needed. `articles.document_mode` already exists and moves from `local` to
-   `collaborative` the first time someone opens an article.
+1. The `@realtime/*` packages are committed as tarballs in `.realtime-tarballs/`, so
+   `pnpm install --frozen-lockfile` works locally, in CI and on Vercel without registry access.
+   The lockfile pins each tarball's checksum. To update them, run `pnpm pack:tarballs` in the
+   realtime repository, copy the `realtime-*-0.1.0.tgz` files you need here (not the server),
+   run `pnpm install`, and commit the tarballs with the lockfile. Before rollout, replace them
+   with versioned packages from a registry.
+2. Run local PostgreSQL for LiveDocs. Use a new database and run `pnpm db:migrate` with
+   `DATABASE_MIGRATION_URL` explicitly pointed at that database.
+3. Run one instance of `@realtime/server` on loopback with SQLite and a generated
+   `REALTIME_SECRET_KEY`. Set `REALTIME_HOST=127.0.0.1` and choose a dedicated
+   `REALTIME_SQLITE_PATH` for the trial.
+4. In a fresh checkout with no `.env.local`, create an ignored `.env.development.local` for
+   the local database and auth configuration. Set the following collaboration variables.
 
-Without the key, the editor shows that live collaboration is not configured; lists, sharing and
-the public page keep working from the saved snapshot.
+| Variable                   | Local value                                  |
+| -------------------------- | -------------------------------------------- |
+| `REALTIME_SERVER_URL`      | `http://127.0.0.1:4000`                      |
+| `REALTIME_SECRET_KEY`      | Same server-only key as the realtime process |
+| `NEXT_PUBLIC_REALTIME_URL` | `ws://127.0.0.1:4000`                        |
 
-**Keep the database and the key together.** An article's live document lives in the Liveblocks
-project that first opened it. Pointing a local server at the production database with a dev key
-makes every already-live article fail: `POST /api/liveblocks-auth` returns 503 and the server logs
-`Collaboration request failed (LiveblocksError 404). The room isn't in this Liveblocks project`.
-Use the production key with the production database (or a dev database with the dev key). Never
-fix it by creating the room in the dev project: edits there would overwrite the production
-snapshot and then be lost when production's room syncs again.
+Run `pnpm exec next dev --hostname 127.0.0.1 --port 3001` with `BETTER_AUTH_URL` set to
+`http://localhost:3001`. For a production build on loopback, export the same local values into
+the build and start processes. Use the dedicated local database for test accounts and grants.
 
-## How it works
+## Moving existing articles
 
-| Piece                           | Responsibility                                                                                                  |
-| ------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `POST /api/liveblocks-auth`     | Verified session, exact origin, rate limit, central grant check, copies the grant into the room, then ID token  |
-| Room seeding                    | Under the article row lock: create the private room, write the saved JSON only if the room is empty, flip mode  |
-| `POST /api/articles/:uuid/sync` | Owner/Editor only. The server reads the room, validates the document and updates `article_documents` if changed |
-| `PATCH /api/articles/:uuid`     | Title only (`{title}`); last rename wins and the server broadcasts it to the room                               |
-| Downloads                       | Signed-in downloads refresh the snapshot first; public downloads serve the snapshot as-is                       |
-| Delete                          | Deletes the article, then its room (best effort, logged)                                                        |
-| Account deletion                | Removes the person from live rooms they could open (reconnecting, before commit), then deletes their own rooms  |
+Seeding only runs for articles marked `local`. An article already marked `collaborative` has its
+live document in Liveblocks. The realtime server never creates a room implicitly, so until that
+document is moved the article is refused with `ROOM_NOT_READY`. People see "still being moved",
+the saved copy is never overwritten, and downloads keep serving it.
 
-- **Access:** the auth endpoint returns a Liveblocks **ID token** (who you are). What you may do
-  lives in the room's permissions, which Liveblocks checks on every connect: Owners and Editors
-  get `*:write`; Viewers get `*:read` plus `room:presence:write`, so Liveblocks rejects their
-  document writes even from a modified client. Rooms have no default access.
-- **Grants stay the source of truth.** The auth endpoint copies your current grant into the room
-  each time you connect (under a shared lock on the article row, so it can't undo a concurrent
-  revoke). A new grant on an article that already has a room is also copied in when it's made,
-  inside the sharing transaction (best effort), so the recipient's first connect is admitted.
-  Otherwise sharing only ever narrows the room: a revoke or downgrade removes or lowers the member
-  in Liveblocks and reconnects the room **before** the change commits. Liveblocks keeps open
-  connections as they are when permissions change, so the reconnect is what makes every client
-  re-check (we drop the room's empty Storage document, which disconnects everyone and leaves the
-  Yjs document alone). If Liveblocks can't be updated the change rolls back and the Owner retries.
-  Everyone else in the room sees a reconnect of about a quarter of a second.
-- **Server events:** after a sharing change the server broadcasts `{type: "access"}` and after a
-  rename `{type: "title"}`. Clients trust only server events (`connectionId === -1`), because any
-  member, Viewers included, can broadcast. `access` (or the room reporting read-only while the UI
-  is editable) re-checks the grant at once. A refused connection (4001, or a refused token) is checked against
-  our own access API first: while the grant still exists the room reconnects with backoff for about
-  two minutes, and only a missing grant shows the unavailable screen. An article that returned
-  404 re-checks every 5 s for about ten minutes, so a link opened just before it was shared opens
-  by itself.
-- **Snapshots:** clients request a sync 10 s after the last local change (at most every 30 s),
-  on leaving, before sharing, and once on open to catch up. The server never trusts document
-  content from the browser; it reads Liveblocks directly. Concurrent syncs are ordered by the
-  article row lock. A document that fails validation (unsafe link, over 256 KiB) keeps the
-  previous snapshot and logs the error code with the offending `node.attribute` name, never its
-  value. The sync response then carries `problem` (for example `DOCUMENT_TOO_LARGE`), and the
-  editor shows a warning strip saying the public link, downloads and search still show the last
-  version that saved; the next sync without a problem clears it.
-- **Carets:** names and colours come from the auth endpoint, but awareness is client-writable,
-  so carets accept only `var(--color-collab-N)` colours and render names as text.
-- **Undo:** the Yjs undo manager replaces Tiptap's history and only reverts your own edits.
-  `y-prosemirror` 1.3.7 (the latest release) is patched through pnpm
-  (`patches/y-prosemirror@1.3.7.patch`): when undo removes the node that was selected, for
-  example an image pasted at the end of the document, it used to throw while restoring the
-  selection, and the editor and the shared document stopped matching. The patch falls back to a
-  text cursor next to it. Drop it once upstream guards `restoreRelativeSelection`.
+`pnpm rooms:move` copies the raw Yjs document of every collaborative article. It is a dry run
+unless `--apply` is passed. It reads back each write, and it exits non-zero when a room needs a
+person. Yjs updates merge, so running it again adds late edits without losing any.
 
-## Limits
+| Status                | Meaning                                                                                      |
+| --------------------- | -------------------------------------------------------------------------------------------- |
+| `would-move`          | Dry run: will be copied.                                                                     |
+| `moved`               | Copied and verified.                                                                         |
+| `up-to-date`          | The target already has everything the source has.                                            |
+| `missing-source`      | Liveblocks has no such room. Decide whether to recover it from the saved copy.               |
+| `empty-source`        | The Liveblocks room has no document. Check before recovering from the saved copy.            |
+| `undecodable`         | The bytes aren't a document this schema can read.                                            |
+| `too-large`           | Over the realtime server's 16 MiB limit.                                                     |
+| `mismatch` / `failed` | The write didn't read back intact, or a request failed. Re-run.                              |
+| `target-has-document` | `--from-snapshot` only: the room already has a document, so the saved copy is not merged in. |
 
-- The snapshot can lag the live document by about 10 s, longer if every tab closes abruptly; the
-  next open catches it up.
-- Revoking or downgrading takes effect for open connections within about a second, including a
-  modified client (verified live on 17 October 2026). Upgrades apply on the person's next connect,
-  which the `access` event triggers at once.
-- Signing out or resetting a password does not end an ID token already issued (up to 60 minutes)
-  while the person still holds a grant; Liveblocks has no per-user disconnect. Removing their
-  access does.
-- Free plan: up to 10 simultaneous connections per room, 3,000 multi-person minutes per month
-  (solo editing is free), and the Liveblocks badge stays visible. Sharing allows the owner plus 9
-  people, so ten people fit a room (one tab each; extra tabs count as extra connections).
-- The badge: Liveblocks adds it when a room connects and never removes it. `CollaborationRoom`
-  places it bottom-left (clear of the toasts) and removes it on unmount, so it doesn't stay over
-  the list or Settings; the next room adds it back. Liveblocks' own badge has a hide button.
-- Comments, mentions, offline editing, version history and the `ydocUpdated` webhook are not used.
+Each run needs `DATABASE_URL`, `REALTIME_SERVER_URL` and `REALTIME_SECRET_KEY`, plus
+`LIVEBLOCKS_SECRET_KEY` unless only the saved copy is used. Run it from a trusted machine and
+never paste the keys into logs.
+
+Cutover:
+
+1. Back up the Postgres database and keep the Liveblocks project.
+2. Run `pnpm rooms:move` (dry run) against production and resolve every flagged room.
+3. Deploy the realtime server, then deploy LiveDocs with the realtime variables. From now on,
+   collaborative articles that haven't been moved show "still being moved".
+4. Run `pnpm rooms:move --apply`. Moved articles open immediately.
+5. Tabs still open on the old version can keep editing in Liveblocks until they reload. The
+   report counts people still connected there. Run `pnpm rooms:move --apply` again once that
+   count is zero, so their last edits merge in.
+6. Recover individual rooms only when the saved copy is acceptable, since it can lag the live
+   document: `pnpm rooms:move --apply --from-snapshot --only <article id>`. It only fills an
+   empty room.
+
+Rollback: `pnpm rooms:move --apply --to liveblocks` merges edits made on the realtime server
+back into Liveblocks, then redeploy the previous LiveDocs version.
+
+## Room lifecycle
+
+| Operation                       | Behavior                                                                                                                                                                      |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/liveblocks-auth`     | Checks the verified session, request origin and Postgres grant, then signs a realtime ID token. The route name stays for compatibility.                                       |
+| First open of a local article   | Seeds the room from its Postgres snapshot under the article lock and marks it collaborative.                                                                                  |
+| `POST /api/articles/:uuid/sync` | Owner or Editor pulls the room state into Postgres after schema and size validation.                                                                                          |
+| Change or revoke a grant        | Updates the targeted member's room permissions before the SQL transaction commits. The realtime server enforces read-only in place and closes revoked sockets with code 4001. |
+| Rename an article               | Broadcasts the new title from the server with connection ID `-1`.                                                                                                             |
+| Delete an article               | Removes the room after deleting the article. The realtime server closes room sockets with code 4004.                                                                          |
+
+The browser refreshes grants on server access events. Losing write access keeps the same room
+and socket, because the server already made the connection read-only; the editor rebuilds as
+read-only. The editor is only editable when both our grants and the room allow writing. When
+the grants allow editing but the room stays read-only for a second (a promotion, even one that
+lands before the page noticed a downgrade), the page re-reads its grants and, if they still allow
+editing, remounts the room so the new token request copies the wider grant under the article
+lock. The server closes only the revoked member's sockets. A deleted article (code 4004) leaves
+the editor immediately.
+
+The snapshot is normally refreshed 10 seconds after the last local edit, up to 30 seconds while
+typing, and on leaving. Signed-in downloads request a fresh snapshot. Public downloads use the
+saved snapshot. A document that exceeds the snapshot size limit or fails validation preserves
+the last valid snapshot and displays a warning.
+
+Realtime authenticates awareness identities. LiveDocs renders caret names as text and accepts
+colors from the collaboration palette. Keep a single copy of Yjs and the pinned, patched
+`y-prosemirror` package. Undo uses the Yjs undo manager for the current user's edits.

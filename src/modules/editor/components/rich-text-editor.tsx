@@ -3,8 +3,8 @@ import * as React from "react";
 import type { JSONContent } from "@tiptap/core";
 import { Placeholder } from "@tiptap/extensions";
 import { EditorContent, useEditor } from "@tiptap/react";
-import { useRoom } from "@liveblocks/react";
-import { useLiveblocksExtension } from "@liveblocks/react-tiptap";
+import { useRoom } from "@realtime/react";
+import { useLiveblocksExtension } from "@realtime/react-tiptap";
 import { ySyncPluginKey } from "y-prosemirror";
 import { LoadingSpinner } from "@/common-components/feedback/loading-spinner";
 import { useAccount } from "@/modules/account/components/account-provider";
@@ -100,9 +100,11 @@ export function RichTextEditor({
       },
     },
     // The room can be replaced after the first render (React re-runs the RoomProvider's effect in
-    // development, and a role change remounts it); an editor left on the old room's destroyed
-    // document would show nothing and send nothing. Rebuilding is safe: content lives in Yjs.
-    [room, account.spellcheck],
+    // development, and a promotion re-authorizes it); an editor left on the old room's
+    // destroyed document would show nothing and send nothing. Losing write access keeps the room
+    // but changes the editor's extensions, so it rebuilds too. Rebuilding is safe: content lives
+    // in Yjs.
+    [room, account.spellcheck, editable],
   );
   // The bars follow the document as it scrolls inside this element, not the window.
   const [scroller, setScroller] = React.useState<HTMLDivElement | null>(null);

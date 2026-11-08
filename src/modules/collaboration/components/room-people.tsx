@@ -1,5 +1,5 @@
 "use client";
-import { useOthers } from "@liveblocks/react";
+import { useOthers } from "@realtime/react";
 import {
   DropdownMenuGroup,
   DropdownMenuItem,

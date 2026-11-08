@@ -263,9 +263,9 @@ export function sharingService(
       );
   }
   /**
-   * Narrows the live room before the transaction commits. Liveblocks keeps open connections as
-   * they are, so the room is reconnected and Liveblocks re-checks everyone against the narrower
-   * permissions. If that fails, the change rolls back rather than leaving write access live.
+   * Narrows the member’s live room access before the transaction commits. The realtime
+   * server enforces the new access on that member’s open connections. If the update fails,
+   * the sharing transaction rolls back.
    */
   async function restrictRoom(policy: Policy, share: Share, access: "read" | null) {
     if (policy.documentMode !== "collaborative" || share.state !== "active" || !share.recipientId)

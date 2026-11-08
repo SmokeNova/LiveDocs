@@ -27,7 +27,13 @@ const paragraph = (text: string): JSONContent => ({
 });
 const doc = (...content: JSONContent[]): JSONContent => ({ type: "doc", content });
 
-/** In-memory stand-in for Liveblocks: one Yjs document and one permission list per room. */
+/** What both realtime servers answer for a room that was never created (or was deleted). */
+const missingRoom = () => Object.assign(new Error("Room not found"), { status: 404 });
+
+/**
+ * In-memory stand-in for realtime: one Yjs document and one permission list per room. Like the
+ * real server, it never creates a room implicitly: only `ensureRoom` does.
+ */
 function fakeRooms() {
   const rooms = new Map<string, Y.Doc>();
   const writes: string[] = [];
@@ -36,7 +42,7 @@ function fakeRooms() {
   /** Every permission change, reconnect and broadcast, in order. */
   const calls: string[] = [];
   const events: { roomId: string; event: RoomEvent }[] = [];
-  const failures: Partial<Record<"setAccess" | "disconnectAll" | "broadcast", Error>> = {};
+  const failures: Partial<Record<"setAccess" | "broadcast", Error>> = {};
   const fail = (name: keyof typeof failures) => {
     if (failures[name]) throw failures[name];
   };
@@ -45,14 +51,19 @@ function fakeRooms() {
       if (!rooms.has(roomId)) rooms.set(roomId, new Y.Doc());
     },
     async readDocument(roomId) {
-      return Y.encodeStateAsUpdate(rooms.get(roomId) ?? new Y.Doc());
+      const room = rooms.get(roomId);
+      if (!room) throw missingRoom();
+      return Y.encodeStateAsUpdate(room);
     },
     async writeDocument(roomId, update) {
+      const room = rooms.get(roomId);
+      if (!room) throw missingRoom();
       writes.push(roomId);
-      Y.applyUpdate(rooms.get(roomId)!, update);
+      Y.applyUpdate(room, update);
     },
     async setAccess(roomId, userId, access) {
       fail("setAccess");
+      if (!rooms.has(roomId)) throw missingRoom();
       calls.push(`access:${userId}:${access}`);
       const room = accesses.get(roomId) ?? new Map<string, RoomAccess>();
       if (access) room.set(userId, access);
@@ -64,7 +75,6 @@ function fakeRooms() {
       return { status: 200, body: JSON.stringify({ token: `id:${userId}` }) };
     },
     async disconnectAll() {
-      fail("disconnectAll");
       calls.push("disconnect");
     },
     async broadcast(roomId, event) {
@@ -74,6 +84,7 @@ function fakeRooms() {
     },
     async deleteRoom(roomId) {
       rooms.delete(roomId);
+      accesses.delete(roomId);
     },
   };
   /** What a collaborator typing in the editor would leave in the room. */
@@ -82,7 +93,7 @@ function fakeRooms() {
     Y.applyUpdate(next, encodeDocument(content));
     rooms.set(roomId, next);
   };
-  /** What Liveblocks would let this user do on their next connect. */
+  /** What realtime would let this user do on their next connect. */
   const accessOf = (roomId: string, userId: string) => accesses.get(roomId)?.get(userId) ?? null;
   return { rooms, writes, tokens, calls, events, failures, gateway, type, accessOf };
 }
@@ -203,6 +214,60 @@ describe("Live collaboration through committed migrations", () => {
     expect(decodeDocument(await fake.gateway.readDocument(roomIdFor(id)))).toEqual(
       validateDocument(doc(paragraph("Already live."))),
     );
+  });
+
+  describe("Articles already live before the realtime server changed", () => {
+    // Postgres says the article is live, but its room was never moved to this server.
+    beforeEach(async () => {
+      await db.update(articles).set({ documentMode: "collaborative" }).where(eq(articles.id, id));
+    });
+
+    it("refuses to open a blank room and keeps the saved copy", async () => {
+      for (const member of ["owner", "editor", "viewer"])
+        await expect(service.authorize(member, roomIdFor(id))).rejects.toMatchObject({
+          status: 503,
+          code: "ROOM_NOT_READY",
+        });
+      // Nothing was created, seeded or granted, so nobody can type over the saved copy.
+      expect(fake.rooms.size).toBe(0);
+      expect(fake.writes).toHaveLength(0);
+      expect(fake.tokens).toHaveLength(0);
+      expect(fake.accessOf(roomIdFor(id), "owner")).toBeNull();
+      await expect(service.sync("owner", id)).rejects.toMatchObject({ code: "ROOM_NOT_READY" });
+      expect((await snapshot()).text).toBe("Saved heading\n\nSaved before realtime.");
+      // Downloads still serve the saved copy.
+      const download = await articleReaderService(db, "editor", false, service.refresh).download(
+        id,
+      );
+      expect(await download.text()).toContain("Saved before realtime.");
+    });
+
+    it("opens normally once the room has been moved", async () => {
+      await fake.gateway.ensureRoom(roomIdFor(id));
+      await fake.gateway.writeDocument(roomIdFor(id), encodeDocument(doc(paragraph("Moved."))));
+      await service.authorize("owner", roomIdFor(id));
+      expect(fake.accessOf(roomIdFor(id), "owner")).toBe("write");
+      expect(await service.sync("owner", id)).toEqual({ updated: true });
+      expect((await snapshot()).text).toBe("Moved.");
+    });
+
+    it("explains the wait over HTTP instead of a generic failure", async () => {
+      const handle = collaborationHttp({
+        origin: () => "https://livedocs.test",
+        session: async () => ({ user: { id: "owner" } }),
+        service: () => service,
+      });
+      const response = await handle(
+        new Request("https://livedocs.test/api/liveblocks-auth", {
+          method: "POST",
+          headers: { origin: "https://livedocs.test", "content-type": "application/json" },
+          body: JSON.stringify({ room: roomIdFor(id) }),
+        }),
+        "room-auth",
+      );
+      expect(response.status).toBe(503);
+      expect((await response.json()).error.code).toBe("ROOM_NOT_READY");
+    });
   });
 
   it("gives Editors write, Viewers read-only, and refuses everyone else", async () => {
@@ -341,11 +406,11 @@ describe("Live collaboration through committed migrations", () => {
       fake.calls.length = 0;
     });
 
-    it("removes a revoked member from the room and reconnects it, then announces the change", async () => {
+    it("removes a revoked member and announces the change without disconnecting the room", async () => {
       const editor = await shareOf("editor");
       await sharing().revoke(id, editor.id, { revision: await revision() });
       expect(fake.accessOf(room(), "editor")).toBeNull();
-      expect(fake.calls).toEqual(["access:editor:null", "disconnect", "event:access"]);
+      expect(fake.calls).toEqual(["access:editor:null", "event:access"]);
       expect((await shareOf("editor")).state).toBe("revoked");
       await expect(service.authorize("editor", room())).rejects.toMatchObject({ status: 404 });
       expect(fake.accessOf(room(), "owner")).toBe("write");
@@ -355,7 +420,7 @@ describe("Live collaboration through committed migrations", () => {
       const editor = await shareOf("editor");
       await sharing().changeRole(id, editor.id, { revision: await revision(), role: "Viewer" });
       expect(fake.accessOf(room(), "editor")).toBe("read");
-      expect(fake.calls).toEqual(["access:editor:read", "disconnect", "event:access"]);
+      expect(fake.calls).toEqual(["access:editor:read", "event:access"]);
 
       fake.calls.length = 0;
       const viewer = await shareOf("viewer");
@@ -384,17 +449,17 @@ describe("Live collaboration through committed migrations", () => {
         role: "Viewer",
       });
       expect(fake.accessOf(room(), "editor")).toBe("read");
-      expect(fake.calls.slice(0, 2)).toEqual(["access:editor:read", "disconnect"]);
+      expect(fake.calls.slice(0, 2)).toEqual(["access:editor:read", "event:access"]);
     });
 
-    it("keeps the grant when Liveblocks can't be narrowed, so write access never outlives it", async () => {
+    it("keeps the grant when realtime can't be narrowed, so write access never outlives it", async () => {
       const editor = await shareOf("editor");
       const before = await revision();
-      fake.failures.disconnectAll = new Error("Liveblocks unavailable");
+      fake.failures.setAccess = new Error("Realtime unavailable");
       await expect(sharing().revoke(id, editor.id, { revision: before })).rejects.toThrow();
       expect((await shareOf("editor")).state).toBe("active");
       expect(await revision()).toBe(before);
-      fake.failures.setAccess = new Error("Liveblocks unavailable");
+      fake.failures.setAccess = new Error("realtime unavailable");
       await expect(
         sharing().changeRole(id, editor.id, { revision: before, role: "Viewer" }),
       ).rejects.toThrow();
@@ -403,13 +468,13 @@ describe("Live collaboration through committed migrations", () => {
 
     it("still revokes when realtime is not configured, and a failed announcement is not fatal", async () => {
       fake.failures.setAccess = new AppError(503, "REALTIME_NOT_CONFIGURED", "Not configured.");
-      fake.failures.broadcast = new Error("Liveblocks unavailable");
+      fake.failures.broadcast = new Error("realtime unavailable");
       const editor = await shareOf("editor");
       await sharing().revoke(id, editor.id, { revision: await revision() });
       expect((await shareOf("editor")).state).toBe("revoked");
     });
 
-    it("leaves Liveblocks alone for pending invitations and articles that never went live", async () => {
+    it("leaves realtime alone for pending invitations and articles that never went live", async () => {
       const pending = await sharing().invite(id, {
         revision: await revision(),
         email: "unknown@example.com",
@@ -465,7 +530,7 @@ describe("Live collaboration through committed migrations", () => {
         body,
       });
 
-    it("returns the Liveblocks token only to verified, same-origin members", async () => {
+    it("returns the realtime token only to verified, same-origin members", async () => {
       const ok = await handler()(post(JSON.stringify({ room: roomIdFor(id) })), "room-auth");
       expect(ok.status).toBe(200);
       expect(await ok.json()).toEqual({ token: "id:owner" });

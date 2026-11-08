@@ -3,9 +3,9 @@
 A collaborative article editor in development, with private and shared writing, public reading and durable documents.
 
 > **Current phase: realtime collaboration.** Accounts, preferences and UUID articles persist in
-> Postgres. Owners and Editors write together live through Liveblocks (Yjs) with named carets and
-> presence; the server keeps a validated Postgres snapshot for lists, search, public reading and
-> downloads. Email Viewer/Editor grants, invitations and notifications are implemented.
+> Postgres. Owners and Editors write together through the realtime server (Yjs) with named carets
+> and presence. Lists, search, public reading and downloads use a validated Postgres snapshot.
+> Sharing supports email invitations, Viewer and Editor grants, and notifications.
 
 - **Technical plan:** `../IMPLEMENTATION_PLAN.md`
 - **Visual system:** `../DESIGN.md`
@@ -40,6 +40,7 @@ A collaborative article editor in development, with private and shared writing, 
 ## Getting started
 
 ```bash
+# Migration draft: build and copy the tarballs listed in docs/REALTIME_SETUP.md first.
 pnpm install     # also installs the Husky hooks via `prepare`
 pnpm dev         # http://localhost:3000
 ```
@@ -64,7 +65,7 @@ and authenticated pages do.
 | Common components | shadcn/Base UI primitives restyled onto LiveDocs tokens, plus LiveDocs-native primitives                                       |
 | App shell         | Top bar, primary nav, account menu, real article search/create palette and toasts                                              |
 | Articles list     | Owned and shared UUID articles, People avatars, URL filters/search/sorting, server pagination and confirmed delete             |
-| Editor            | Live Liveblocks/Yjs document, named carets and avatars, title saves and server-pulled Postgres snapshots                       |
+| Editor            | Live Yjs document on the realtime server, named carets and avatars, title saves and server-pulled Postgres snapshots           |
 | Insights          | Length, structure, outline with current-section tracking and details; desktop rail, tablet/phone sheet                         |
 | Sharing           | Owner-managed Viewer/Editor grants, invitations that activate on email verification, email status and a notification inbox     |
 | Public reading    | Anonymous UUID link, read-only prose/Insights and owner-controlled TXT, Markdown and HTML downloads                            |
@@ -92,8 +93,8 @@ The editor has one page width; the old Comfortable/Wide preference was removed.
   `state/workspace-chrome.tsx`, the queue in `utils/toast-queue.ts` (tested), and the yellow-seal
   card in `components/toast-viewport.tsx`. Where they're used, and where they deliberately aren't, is
   in `../TOAST_PLAN.md`. The public `/view` reader has no workspace chrome and keeps its banner.
-- **Snapshots lag the live document slightly.** The Postgres copy trails Liveblocks by about ten
-  seconds while someone types. See the realtime setup for revocation and free-plan limits.
+- **Snapshots lag the live document slightly.** The Postgres copy can trail live edits by about ten seconds.
+  See the realtime setup for revocation and snapshot behavior.
 
 ---
 
@@ -107,7 +108,7 @@ The editor has one page width; the old Comfortable/Wide preference was removed.
 | Icons         | `lucide-react`                              | Import icons directly, never a barrel re-export       |
 | Class merging | `clsx` + `tailwind-merge` (`cn()`)          | `src/lib/utils.ts`                                    |
 | Variants      | `class-variance-authority`                  | One `cva()` per component, colocated                  |
-| Editor        | Tiptap 3 + Liveblocks (Yjs)                 | Live CRDT document, validated Postgres snapshots      |
+| Editor        | Tiptap 3 + @realtime (Yjs)                  | Live CRDT document, validated Postgres snapshots      |
 | Client data   | TanStack Query 5                            | Account-scoped article query cache                    |
 | Auth          | Better Auth 1.7.7 + Argon2id                | Email/password, database sessions                     |
 | Database      | Neon Postgres + Drizzle + node-postgres     | Transaction-capable pool, explicit migrations         |
