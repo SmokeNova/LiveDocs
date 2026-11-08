@@ -6,10 +6,12 @@ the article list, search, public reader, and exports.
 
 ## Local setup for the migration draft
 
-1. Build the tarballs from Realtime PR #2 with `pnpm pack:tarballs`. Copy the
-   `realtime-*-0.1.0.tgz` files into `.realtime-tarballs/` in this checkout. Run
-   `pnpm install --frozen-lockfile`. The lockfile expects these exact tarballs. CI and deploys
-   need a distributable package source before this branch is ready to merge.
+1. The `@realtime/*` packages are committed as tarballs in `.realtime-tarballs/`, so
+   `pnpm install --frozen-lockfile` works locally, in CI and on Vercel without registry access.
+   The lockfile pins each tarball's checksum. To update them, run `pnpm pack:tarballs` in the
+   realtime repository, copy the `realtime-*-0.1.0.tgz` files you need here (not the server),
+   run `pnpm install`, and commit the tarballs with the lockfile. Before rollout, replace them
+   with versioned packages from a registry.
 2. Run local PostgreSQL for LiveDocs. Use a new database and run `pnpm db:migrate` with
    `DATABASE_MIGRATION_URL` explicitly pointed at that database.
 3. Run one instance of `@realtime/server` on loopback with SQLite and a generated
@@ -28,9 +30,49 @@ Run `pnpm exec next dev --hostname 127.0.0.1 --port 3001` with `BETTER_AUTH_URL`
 `http://localhost:3001`. For a production build on loopback, export the same local values into
 the build and start processes. Use the dedicated local database for test accounts and grants.
 
-This draft switches the provider for local testing. An existing article marked `collaborative`
-needs its Liveblocks room state transferred before a cutover. The normal seeding path only runs
-for articles marked `local`.
+## Moving existing articles
+
+Seeding only runs for articles marked `local`. An article already marked `collaborative` has its
+live document in Liveblocks. The realtime server never creates a room implicitly, so until that
+document is moved the article is refused with `ROOM_NOT_READY`. People see "still being moved",
+the saved copy is never overwritten, and downloads keep serving it.
+
+`pnpm rooms:move` copies the raw Yjs document of every collaborative article. It is a dry run
+unless `--apply` is passed. It reads back each write, and it exits non-zero when a room needs a
+person. Yjs updates merge, so running it again adds late edits without losing any.
+
+| Status                | Meaning                                                                                      |
+| --------------------- | -------------------------------------------------------------------------------------------- |
+| `would-move`          | Dry run: will be copied.                                                                     |
+| `moved`               | Copied and verified.                                                                         |
+| `up-to-date`          | The target already has everything the source has.                                            |
+| `missing-source`      | Liveblocks has no such room. Decide whether to recover it from the saved copy.               |
+| `empty-source`        | The Liveblocks room has no document. Check before recovering from the saved copy.            |
+| `undecodable`         | The bytes aren't a document this schema can read.                                            |
+| `too-large`           | Over the realtime server's 16 MiB limit.                                                     |
+| `mismatch` / `failed` | The write didn't read back intact, or a request failed. Re-run.                              |
+| `target-has-document` | `--from-snapshot` only: the room already has a document, so the saved copy is not merged in. |
+
+Each run needs `DATABASE_URL`, `REALTIME_SERVER_URL` and `REALTIME_SECRET_KEY`, plus
+`LIVEBLOCKS_SECRET_KEY` unless only the saved copy is used. Run it from a trusted machine and
+never paste the keys into logs.
+
+Cutover:
+
+1. Back up the Postgres database and keep the Liveblocks project.
+2. Run `pnpm rooms:move` (dry run) against production and resolve every flagged room.
+3. Deploy the realtime server, then deploy LiveDocs with the realtime variables. From now on,
+   collaborative articles that haven't been moved show "still being moved".
+4. Run `pnpm rooms:move --apply`. Moved articles open immediately.
+5. Tabs still open on the old version can keep editing in Liveblocks until they reload. The
+   report counts people still connected there. Run `pnpm rooms:move --apply` again once that
+   count is zero, so their last edits merge in.
+6. Recover individual rooms only when the saved copy is acceptable, since it can lag the live
+   document: `pnpm rooms:move --apply --from-snapshot --only <article id>`. It only fills an
+   empty room.
+
+Rollback: `pnpm rooms:move --apply --to liveblocks` merges edits made on the realtime server
+back into Liveblocks, then redeploy the previous LiveDocs version.
 
 ## Room lifecycle
 
@@ -43,8 +85,11 @@ for articles marked `local`.
 | Rename an article               | Broadcasts the new title from the server with connection ID `-1`.                                                                                                             |
 | Delete an article               | Removes the room after deleting the article. The realtime server closes room sockets with code 4004.                                                                          |
 
-The browser refreshes grants on server access events. LiveDocs currently remounts its room when
-the active user's role changes. The server closes only the revoked member's sockets.
+The browser refreshes grants on server access events. Losing write access keeps the same room
+and socket, because the server already made the connection read-only; the editor rebuilds as
+read-only. Gaining write access remounts the room, so the new token request copies the wider
+grant under the article lock. The server closes only the revoked member's sockets. A deleted
+article (code 4004) leaves the editor immediately.
 
 The snapshot is normally refreshed 10 seconds after the last local edit, up to 30 seconds while
 typing, and on leaving. Signed-in downloads request a fresh snapshot. Public downloads use the
