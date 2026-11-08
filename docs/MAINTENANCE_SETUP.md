@@ -35,7 +35,7 @@ Only `true`, `1` or `on` (any case) turn it on; anything else, or a missing key,
 
 - **Pages** (`GET`/`HEAD`): `src/proxy.ts` redirects to `/maintenance`, which needs no database
   or session. When the flag is off, `/maintenance` redirects back to `/`.
-- **Everything else**: APIs, auth, the Liveblocks token route, form posts and server actions get
+- **Everything else**: APIs, auth, the room token route, form posts and server actions get
   `503` with `Retry-After: 60` and `{ code: "MAINTENANCE", message, error: { code, message } }`
   (both shapes, so our API clients and Better Auth's client each show the message).
 - **Still answering**: `GET /api/maintenance` (`{ maintenance: true | false | null }`) and
@@ -44,7 +44,7 @@ Only `true`, `1` or `on` (any case) turn it on; anything else, or a missing key,
   the tab is visible, and again when it returns to the foreground or comes back online. When the
   tab is on the wrong side, it reloads and the proxy routes it. Expect a tab to move within about
   30 seconds (20 s poll plus the 10 s server cache).
-- Live editing sessions: Liveblocks connections already open keep their room until the tab
+- Live editing sessions: existing realtime connections stay open until the tab
   reloads into maintenance; no new room tokens are issued meanwhile, and nothing typed is lost.
 
 ## Reads, caching and failures

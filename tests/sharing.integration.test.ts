@@ -39,7 +39,6 @@ describe("Sharing permissions through committed migrations", () => {
   // These articles never go live, so rooms are untouched; collaboration tests cover the mirror.
   const rooms = roomAccess({
     setAccess: async () => {},
-    disconnectAll: async () => {},
     broadcast: async () => {},
   });
   const sharing = (id = "owner") => sharingService(db, id, mail, rooms);

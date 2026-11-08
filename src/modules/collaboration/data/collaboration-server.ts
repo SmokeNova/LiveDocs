@@ -4,13 +4,13 @@ import { collaborationService } from "@/modules/collaboration/data/collaboration
 import { roomAccess } from "@/modules/collaboration/data/room-access";
 import { media } from "@/modules/media/data/media-server";
 import { getDb } from "@/server/db/client";
-import { liveblocksGateway } from "@/server/liveblocks";
+import { realtimeGateway } from "@/server/realtime";
 
 const sweepFailed = () =>
   console.error("Image cleanup after a snapshot failed; it retries on the next one.");
 
 export function collaboration() {
-  return collaborationService(getDb(), liveblocksGateway, {
+  return collaborationService(getDb(), realtimeGateway, {
     // The sync and download responses don't wait for image cleanup (which may call Cloudinary).
     afterSnapshot: async (id, content) => {
       const sweep = () => media().sweep(id, content).catch(sweepFailed);
@@ -24,4 +24,4 @@ export function collaboration() {
   });
 }
 
-export const collaborationRooms = roomAccess(liveblocksGateway);
+export const collaborationRooms = roomAccess(realtimeGateway);

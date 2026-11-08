@@ -25,8 +25,8 @@ be signed in at the same time. A phone, or devtools device mode at 375 px, for t
 375 px (phone), 320 px (narrow phone).
 
 **Before you start:** the environment has `DATABASE_URL`, `BETTER_AUTH_SECRET`,
-`BETTER_AUTH_URL`, `RESEND_API_KEY`, `AUTH_EMAIL_FROM`, `LIVEBLOCKS_SECRET_KEY` and
-`CLOUDINARY_URL` set, and `pnpm db:check` passes.
+`BETTER_AUTH_URL`, `RESEND_API_KEY`, `AUTH_EMAIL_FROM`, `REALTIME_SERVER_URL`,
+`REALTIME_SECRET_KEY`, `NEXT_PUBLIC_REALTIME_URL` and `CLOUDINARY_URL` set, and `pnpm db:check` passes.
 
 **Test images:** a small PNG, a JPEG, a WebP, a GIF, one image over 5 MB, and a non-image file
 renamed to `.png` (or a `.bmp`).
@@ -347,7 +347,8 @@ renamed to `.png` (or a `.bmp`).
 - [ ] **ROLE-02 Viewer.** As a Viewer, B sees the live document read-only: no toolbar, title as a
       heading, status "Live", Insights available, Download only if allowed.
 - [ ] **ROLE-03 Live downgrade.** B is editing; A changes B to Viewer. → Within about a second, B's
-      editor becomes read-only with an "Your access changed" toast. B's text so far is kept.
+      editor becomes read-only with a "Your access changed" toast. B’s text so far is kept,
+      and a third connected writer can continue without reconnecting.
 - [ ] **ROLE-04 Live upgrade.** A changes B back to Editor. → B can edit again within a second or
       two, with a toast.
 - [ ] **ROLE-05 Live revoke.** A removes B while B has the article open. → B sees "This article
@@ -517,8 +518,6 @@ the editor, so they should carry over when you move between them.
       asked or it saves first.
 - [ ] **NAV-13 Skip link.** On each page press Tab once, then Enter on "Skip to content". → Focus
       lands in that page's main content.
-- [ ] **NAV-14 Liveblocks badge.** Open an article. → The "Powered by Liveblocks" badge is
-      bottom-left. Go to the list, then Settings. → The badge is gone; "Save changes" is clickable.
 - [ ] **NAV-14b Header switches with the title.** From the list, open an article (and use Back).
       → The header never shows the article title next to the full nav/search bar; it changes to
       the editor layout in the same moment the title appears.

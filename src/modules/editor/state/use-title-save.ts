@@ -1,7 +1,7 @@
 "use client";
 import * as React from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEventListener } from "@liveblocks/react";
+import { useEventListener } from "@realtime/react";
 import { articleRequest } from "@/modules/articles/data/articles-client";
 import type { ArticleDetail } from "@/modules/articles/types";
 
@@ -26,8 +26,15 @@ export function useTitleSave(articleId: string, initial: string) {
   useEventListener(({ event, connectionId }) => {
     // Any member can broadcast, Viewers included, so only the server's announcements count.
     // A local edit in progress wins, and our own rename (with its spaces as typed) is kept.
-    if (connectionId !== -1 || event.type !== "title" || pending.current !== null) return;
-    setTitle((current) => (stored(current) === event.title ? current : event.title));
+    if (
+      connectionId !== -1 ||
+      event.type !== "title" ||
+      typeof event.title !== "string" ||
+      pending.current !== null
+    )
+      return;
+    const remoteTitle = event.title;
+    setTitle((current) => (stored(current) === remoteTitle ? current : remoteTitle));
   });
 
   const save = React.useCallback(() => {

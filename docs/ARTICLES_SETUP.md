@@ -49,12 +49,12 @@ a structurally dense document before the DB byte limit.
 
 ## Editing
 
-Article bodies are edited live through Liveblocks; see [realtime setup](REALTIME_SETUP.md).
+Article bodies are edited live through the realtime server; see [realtime setup](REALTIME_SETUP.md).
 The HTTP API never accepts a document body. The server copies the live document into
 `article_documents` (content, plaintext and excerpt), which powers lists, search, the public
 page and downloads. The title is metadata saved over HTTP after a 600 ms pause, one request at
 a time, and announced to everyone in the room. Back, internal links and command navigation wait
-for a pending title save and request a final snapshot; Liveblocks warns before closing a tab
+for a pending title save and request a final snapshot; the realtime server warns before closing a tab
 with edits it has not yet sent.
 
 See [the implementation plan](ARTICLES_IMPLEMENTATION_PLAN.md) for rationale and

@@ -26,8 +26,7 @@ In Neon's connection dialog, copy both connection strings, retaining `sslmode=re
 | `BETTER_AUTH_URL`        | Exact app origin: local `http://localhost:3000`, deployment `https://your-domain` | Local app and Vercel runtime           |
 
 These are server variables. None should have a `NEXT_PUBLIC_` prefix. Account emails also require
-`RESEND_API_KEY` and `AUTH_EMAIL_FROM`, documented in the email setup. OAuth,
-Liveblocks, Redis and a separate backend URL remain unnecessary.
+`RESEND_API_KEY` and `AUTH_EMAIL_FROM`, documented in the email setup. Account authentication runs independently of the realtime server and Redis.
 
 ## 2. Configure locally
 
@@ -137,7 +136,7 @@ Cloudinary, then `PUT` saves the delivery URL. The server accepts only that pers
 configured cloud with the avatar transformation (`c_fill,g_face,w_256,h_256`), so a photo can never
 point elsewhere. Better Auth's own `/update-user` and `/sign-up/email` refuse an `image` field
 (`INVALID_PHOTO`), so that route is the only way to set one. Reading checks it again: the account,
-the Liveblocks identity (`avatar`), the article list's People column and the share dialog show a
+the realtime room identity (`avatar`), the article list's People column and the share dialog show a
 stored photo only if it's an upload in that person's folder in our cloud (`shownPhoto`); anything
 else shows initials, so another person's browser never loads an address someone typed in.
 
@@ -160,7 +159,7 @@ restrictions:
 - **Five attempts a minute** per IP.
 
 `beforeDelete` runs `modules/account/data/account-deletion.ts`, loaded lazily from
-`src/server/auth/auth.ts` so ordinary session checks don't load the Liveblocks and Cloudinary
+`src/server/auth/auth.ts` so ordinary session checks don't load the realtime and Cloudinary
 clients. In one transaction that holds the user row:
 
 - **Owned articles are deleted.** Their documents, shares, invitations, notifications and image
@@ -168,15 +167,15 @@ clients. In one transaction that holds the user row:
 - **Share rows naming the person on other people's articles are deleted:** active access, pending
   invitations to their address (claimed or not) and access that already ended. Those articles'
   `sharing_revision` advances.
-  - For a live article they could open, the person is removed from the room and the room is
-    reconnected first, as a revoke does.
-  - If Liveblocks fails, the transaction rolls back. The dialog says nothing was removed (503
+  - For a live article they could open, the realtime server closes their sockets during the
+    transaction, as it does for a revoke.
+  - If the realtime server fails, the transaction rolls back. The dialog says nothing was removed (503
     `ACCOUNT_DELETION_FAILED`).
 - **Their verification rows and account-keyed rate-limit rows are deleted** (`sharing-http:<hash>`,
   `auth-mail:invitation-owner:<id>`). Per-address mail cooldowns stay: they protect the mailbox,
   not the account, and expire within the hour.
 
-After commit, each owned article's Liveblocks room and Cloudinary prefix are deleted, five at a
+After commit, each owned article's realtime room and Cloudinary prefix are deleted, five at a
 time. This is best effort and logged, like deleting one article. Shared live rooms also get an
 `access` event. Better Auth then deletes the user row, which cascades to sessions, credentials, the
 profile and notifications. It also deletes every session and clears the cookie. The browser then

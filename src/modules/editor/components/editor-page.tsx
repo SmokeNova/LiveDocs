@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useLostConnectionListener, useStatus, useSyncStatus } from "@liveblocks/react";
+import { useLostConnectionListener, useStatus, useSyncStatus } from "@realtime/react";
 import {
   CloudAlertIcon,
   CloudOffIcon,
@@ -165,7 +165,7 @@ function AccessWorkspace({ article }: { article: ArticleDetail }) {
       key: "access-change",
     });
   }, [notify, role]);
-  // Liveblocks can refuse a grant made moments ago; our own grants decide whether access ended.
+  // The realtime server can refuse a connection; our own grants decide whether access ended.
   const [connectAttempt, setConnectAttempt] = React.useState(0);
   const attempts = React.useRef(0);
   const onRefused = React.useCallback(

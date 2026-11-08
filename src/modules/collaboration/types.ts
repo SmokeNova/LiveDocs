@@ -25,7 +25,7 @@ export type CollaboratorInfo = {
   /** `var(--color-collab-N)`; the Tiptap caret applies it as a custom property value. */
   color: string;
   colorIndex: PresenceColorIndex;
-  /** Profile photo URL; Liveblocks reserves this key as an optional string, so no photo omits it. */
+  /** Profile photo URL, omitted when the user has no photo. */
   avatar?: string;
 };
 
@@ -38,7 +38,7 @@ export type RoomEvent = { type: "title"; title: string } | { type: "access" };
 
 export type RoomAccess = "write" | "read";
 
-/** The only Liveblocks operations the server needs; tests substitute an in-memory fake. */
+/** The realtime operations the server needs; tests substitute an in-memory fake. */
 export type RoomGateway = {
   ensureRoom(roomId: string): Promise<void>;
   readDocument(roomId: string): Promise<Uint8Array>;
@@ -52,10 +52,3 @@ export type RoomGateway = {
   broadcast(roomId: string, event: RoomEvent): Promise<void>;
   deleteRoom(roomId: string): Promise<void>;
 };
-
-declare global {
-  interface Liveblocks {
-    UserMeta: { id: string; info: CollaboratorInfo };
-    RoomEvent: RoomEvent;
-  }
-}

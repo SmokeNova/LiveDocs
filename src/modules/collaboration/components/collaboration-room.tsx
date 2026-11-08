@@ -1,16 +1,11 @@
 "use client";
 import * as React from "react";
-import { LiveblocksProvider, RoomProvider, useErrorListener } from "@liveblocks/react";
+import { LiveblocksProvider, RoomProvider, useErrorListener } from "@realtime/react";
 import { roomIdFor } from "@/modules/collaboration/utils/presence";
 
-const LIVEBLOCKS_BADGE = "liveblocks-badge";
 const ACCESS_ENDED = "Your access to this article ended, or the article was removed.";
 
-/**
- * One Liveblocks client per article and role, so a role change starts a fresh connection. The
- * room's permissions are enforced by Liveblocks on every connect; sharing changes reconnect the
- * room, and a removed member is refused with 4001.
- */
+/** Connects an article to the realtime server using a token from the workspace. */
 export function CollaborationRoom({
   articleId,
   onRefused,
@@ -18,7 +13,7 @@ export function CollaborationRoom({
 }: {
   articleId: string;
   /**
-   * Our auth endpoint or Liveblocks refused the room. `retryable` is false when realtime isn't
+   * Our auth endpoint or the realtime server refused the room. `retryable` is false when realtime isn't
    * configured; otherwise the caller checks our grants, since a new grant can be refused briefly.
    */
   onRefused: (message: string, retryable: boolean) => void;
@@ -48,14 +43,10 @@ export function CollaborationRoom({
     }
     throw new Error(message);
   }, []);
-  // Liveblocks Free shows its badge once a room connects and never takes it down, so it would
-  // stay over every page after leaving the article (on Settings it covered the save button).
-  // Leaving removes it; the next room puts it back. Bottom-left keeps it clear of the toasts.
-  React.useEffect(() => () => document.getElementById(LIVEBLOCKS_BADGE)?.remove(), []);
   return (
     <LiveblocksProvider
       authEndpoint={authenticate}
-      badgeLocation="bottom-left"
+      url={process.env.NEXT_PUBLIC_REALTIME_URL}
       preventUnsavedChanges
     >
       <RoomProvider id={roomIdFor(articleId)} initialPresence={{}}>

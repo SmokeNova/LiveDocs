@@ -1,6 +1,6 @@
 "use client";
 import * as React from "react";
-import { useClient } from "@liveblocks/react";
+import { useClient } from "@realtime/react";
 
 const IDLE_MS = 10_000;
 const MAX_WAIT_MS = 30_000;
@@ -8,7 +8,7 @@ const SETTLE_MS = 2_000;
 
 /**
  * Asks the server to copy the live document into Postgres a few seconds after this person stops
- * typing, and once more on leaving. The server reads Liveblocks itself; nothing is uploaded here.
+ * typing, and once more on leaving. The server pulls the snapshot from the realtime room.
  */
 export type SnapshotResult = { updated: boolean; problem?: string };
 
@@ -33,7 +33,7 @@ export function useSnapshotSync(
       deadline.current = undefined;
       if (!enabled || (!pending.current && !force)) return;
       pending.current = false;
-      // In-app navigation can wait briefly for the last keystrokes to reach Liveblocks.
+      // In-app navigation can wait briefly for the last keystrokes to reach the realtime server.
       const started = Date.now();
       while (
         !leaving &&
