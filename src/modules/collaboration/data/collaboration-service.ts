@@ -26,9 +26,27 @@ import { AppError } from "@/server/errors";
 import { shownPhoto } from "@/modules/account/data/shown-photo";
 
 /**
- * Liveblocks owns the live document; Postgres keeps the portable snapshot that lists, search,
- * public reading and downloads use. Access always comes from our grants; a room's permissions are
- * only a copy, widened here from Postgres and narrowed by sharing changes.
+ * The realtime server has no room for an article Postgres says is live: its live copy hasn't been
+ * moved to this server yet (see `pnpm rooms:move`). Editing waits rather than starting from a
+ * blank room that would overwrite the saved copy.
+ */
+export const roomNotReady = () =>
+  new AppError(
+    503,
+    "ROOM_NOT_READY",
+    "This article’s live copy is still being moved. Your saved version is safe; try again in a few minutes.",
+  );
+/** Both realtime gateways report a room that doesn't exist as HTTP 404. */
+const isMissingRoom = (error: unknown) =>
+  typeof error === "object" && error !== null && (error as { status?: unknown }).status === 404;
+const orNotReady = (error: unknown): never => {
+  throw isMissingRoom(error) ? roomNotReady() : error;
+};
+
+/**
+ * The realtime server owns the live document; Postgres keeps the portable snapshot that lists,
+ * search, public reading and downloads use. Access always comes from our grants; a room's
+ * permissions are only a copy, widened here from Postgres and narrowed by sharing changes.
  */
 export function collaborationService(
   db: ArticleDatabase,
@@ -68,7 +86,7 @@ export function collaborationService(
       // The lock orders concurrent refreshes, so an older read never overwrites a newer one.
       const row = await repo.lockArticle(id);
       if (!row || row.documentMode !== "collaborative") return false;
-      const live = decodeDocument(await rooms.readDocument(roomIdFor(id)));
+      const live = decodeDocument(await rooms.readDocument(roomIdFor(id)).catch(orNotReady));
       if (!live) return false;
       let content;
       try {
@@ -101,7 +119,8 @@ export function collaborationService(
     refresh,
     /**
      * Copies the actor's current grant into the room's permissions and returns an ID token.
-     * Liveblocks checks those permissions on every connect, so sharing can narrow them later.
+     * The realtime server checks those permissions on every connect, so sharing can narrow them
+     * later. A live article whose room is missing is refused with `ROOM_NOT_READY`.
      */
     async authorize(actorId: string, room: unknown) {
       const id = articleIdFromRoom(room);
@@ -112,7 +131,9 @@ export function collaborationService(
         // Sharing changes lock this row for update, so a revoke can't land between reading the
         // grant and copying it, and be undone by this request.
         const { access } = await resolveArticleAccess(tx, id, actorId, { lock: "share" });
-        await rooms.setAccess(roomIdFor(id), actorId, access.canEdit ? "write" : "read");
+        await rooms
+          .setAccess(roomIdFor(id), actorId, access.canEdit ? "write" : "read")
+          .catch(orNotReady);
         const [row] = await tx
           .select({ name: user.name, image: user.image })
           .from(user)

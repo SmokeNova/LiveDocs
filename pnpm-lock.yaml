@@ -1561,13 +1561,13 @@ packages:
     resolution: {integrity: sha512-oM/5rLBm2tPkg0iBgkH/FOeR3PCDpY19GTgAZjMFM8h9WI9VW7cLgzp6nwtarYKmovavIQZ+Fe/RKX/8C8O/Rw==}
 
   '@realtime/client@file:.realtime-tarballs/realtime-client-0.1.0.tgz':
-    resolution: {integrity: sha512-lTIpD3ivnzKXeHNtv/UfvtrHlo/wkzWu75Vyoqf83evHuHjpsei2tlzYju2q0KYzYdDqeRkL5IZSpDZTeZT4AA==, tarball: file:.realtime-tarballs/realtime-client-0.1.0.tgz}
+    resolution: {integrity: sha512-2ZOfELhsghkuKmcFSc8fwiOWcewSkGFN74s34aSUiNl4qF0gF/HQp8PED/vMfa5ttBGSDmX0Krw5Ft/Nbbo6Kg==, tarball: file:.realtime-tarballs/realtime-client-0.1.0.tgz}
     version: 0.1.0
     peerDependencies:
       yjs: ^13.6.33
 
   '@realtime/node@file:.realtime-tarballs/realtime-node-0.1.0.tgz':
-    resolution: {integrity: sha512-Tf8gclA5DYnKTCYrbjhh2EYBUtTU+UElkYqWjAu/L4oIutLS8QwHrDpQJ8pai7PFh1H/C/TjDATU9MtrnEATOA==, tarball: file:.realtime-tarballs/realtime-node-0.1.0.tgz}
+    resolution: {integrity: sha512-4ImGlpWir9yV5xyc4Xt9BwES0eBXCXC75rQBCtKacfKorQek1BuU2jd1hGr+/7RIp8ZmhhIJV5PeeyVCyN74AQ==, tarball: file:.realtime-tarballs/realtime-node-0.1.0.tgz}
     version: 0.1.0
 
   '@realtime/protocol@file:.realtime-tarballs/realtime-protocol-0.1.0.tgz':
@@ -1577,7 +1577,7 @@ packages:
       yjs: ^13.6.33
 
   '@realtime/react-tiptap@file:.realtime-tarballs/realtime-react-tiptap-0.1.0.tgz':
-    resolution: {integrity: sha512-+2hTKPBzFANumiYQnFBzq8Yz5Mn+Po9d+HLDx+PBqWjAwNRRlFUt4miwamYpwrPvuhP158FnSMsWtQpCNojCZA==, tarball: file:.realtime-tarballs/realtime-react-tiptap-0.1.0.tgz}
+    resolution: {integrity: sha512-Hq5dp45+EjDT4kfSnsg9aG1IQYZoNzqSh5ANJldFoGX9SZKsQJW0QZEG5eYsi7c7I89gSZoAc+eO+HaZcYWdlQ==, tarball: file:.realtime-tarballs/realtime-react-tiptap-0.1.0.tgz}
     version: 0.1.0
     peerDependencies:
       '@tiptap/core': ^3.0.0
@@ -1587,7 +1587,7 @@ packages:
       yjs: ^13.6.33
 
   '@realtime/react@file:.realtime-tarballs/realtime-react-0.1.0.tgz':
-    resolution: {integrity: sha512-NvFhLUjghgRbGqtSPKDr9ME4QDmJiBHmYtOREY9jez0vdzydHb5kdfrcUGrjJhknf6JDUFvbOVBxnxTEEavRrw==, tarball: file:.realtime-tarballs/realtime-react-0.1.0.tgz}
+    resolution: {integrity: sha512-9u8yXRzE70XQ3qwAlsWNFSpqT7ugsm2OnLBz/Tpwi7yz7a/HFHEBk9llSA7czceLOuvnwFDlAGmG8poY9aSNOg==, tarball: file:.realtime-tarballs/realtime-react-0.1.0.tgz}
     version: 0.1.0
     peerDependencies:
       react: ^18.0.0 || ^19.0.0

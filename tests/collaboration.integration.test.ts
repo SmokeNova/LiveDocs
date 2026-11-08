@@ -27,7 +27,13 @@ const paragraph = (text: string): JSONContent => ({
 });
 const doc = (...content: JSONContent[]): JSONContent => ({ type: "doc", content });
 
-/** In-memory stand-in for realtime: one Yjs document and one permission list per room. */
+/** What both realtime servers answer for a room that was never created (or was deleted). */
+const missingRoom = () => Object.assign(new Error("Room not found"), { status: 404 });
+
+/**
+ * In-memory stand-in for realtime: one Yjs document and one permission list per room. Like the
+ * real server, it never creates a room implicitly: only `ensureRoom` does.
+ */
 function fakeRooms() {
   const rooms = new Map<string, Y.Doc>();
   const writes: string[] = [];
@@ -45,14 +51,19 @@ function fakeRooms() {
       if (!rooms.has(roomId)) rooms.set(roomId, new Y.Doc());
     },
     async readDocument(roomId) {
-      return Y.encodeStateAsUpdate(rooms.get(roomId) ?? new Y.Doc());
+      const room = rooms.get(roomId);
+      if (!room) throw missingRoom();
+      return Y.encodeStateAsUpdate(room);
     },
     async writeDocument(roomId, update) {
+      const room = rooms.get(roomId);
+      if (!room) throw missingRoom();
       writes.push(roomId);
-      Y.applyUpdate(rooms.get(roomId)!, update);
+      Y.applyUpdate(room, update);
     },
     async setAccess(roomId, userId, access) {
       fail("setAccess");
+      if (!rooms.has(roomId)) throw missingRoom();
       calls.push(`access:${userId}:${access}`);
       const room = accesses.get(roomId) ?? new Map<string, RoomAccess>();
       if (access) room.set(userId, access);
@@ -73,6 +84,7 @@ function fakeRooms() {
     },
     async deleteRoom(roomId) {
       rooms.delete(roomId);
+      accesses.delete(roomId);
     },
   };
   /** What a collaborator typing in the editor would leave in the room. */
@@ -202,6 +214,60 @@ describe("Live collaboration through committed migrations", () => {
     expect(decodeDocument(await fake.gateway.readDocument(roomIdFor(id)))).toEqual(
       validateDocument(doc(paragraph("Already live."))),
     );
+  });
+
+  describe("Articles already live before the realtime server changed", () => {
+    // Postgres says the article is live, but its room was never moved to this server.
+    beforeEach(async () => {
+      await db.update(articles).set({ documentMode: "collaborative" }).where(eq(articles.id, id));
+    });
+
+    it("refuses to open a blank room and keeps the saved copy", async () => {
+      for (const member of ["owner", "editor", "viewer"])
+        await expect(service.authorize(member, roomIdFor(id))).rejects.toMatchObject({
+          status: 503,
+          code: "ROOM_NOT_READY",
+        });
+      // Nothing was created, seeded or granted, so nobody can type over the saved copy.
+      expect(fake.rooms.size).toBe(0);
+      expect(fake.writes).toHaveLength(0);
+      expect(fake.tokens).toHaveLength(0);
+      expect(fake.accessOf(roomIdFor(id), "owner")).toBeNull();
+      await expect(service.sync("owner", id)).rejects.toMatchObject({ code: "ROOM_NOT_READY" });
+      expect((await snapshot()).text).toBe("Saved heading\n\nSaved before realtime.");
+      // Downloads still serve the saved copy.
+      const download = await articleReaderService(db, "editor", false, service.refresh).download(
+        id,
+      );
+      expect(await download.text()).toContain("Saved before realtime.");
+    });
+
+    it("opens normally once the room has been moved", async () => {
+      await fake.gateway.ensureRoom(roomIdFor(id));
+      await fake.gateway.writeDocument(roomIdFor(id), encodeDocument(doc(paragraph("Moved."))));
+      await service.authorize("owner", roomIdFor(id));
+      expect(fake.accessOf(roomIdFor(id), "owner")).toBe("write");
+      expect(await service.sync("owner", id)).toEqual({ updated: true });
+      expect((await snapshot()).text).toBe("Moved.");
+    });
+
+    it("explains the wait over HTTP instead of a generic failure", async () => {
+      const handle = collaborationHttp({
+        origin: () => "https://livedocs.test",
+        session: async () => ({ user: { id: "owner" } }),
+        service: () => service,
+      });
+      const response = await handle(
+        new Request("https://livedocs.test/api/liveblocks-auth", {
+          method: "POST",
+          headers: { origin: "https://livedocs.test", "content-type": "application/json" },
+          body: JSON.stringify({ room: roomIdFor(id) }),
+        }),
+        "room-auth",
+      );
+      expect(response.status).toBe(503);
+      expect((await response.json()).error.code).toBe("ROOM_NOT_READY");
+    });
   });
 
   it("gives Editors write, Viewers read-only, and refuses everyone else", async () => {

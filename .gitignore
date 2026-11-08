@@ -47,5 +47,3 @@ next-env.d.ts
 # Impeccable run artifacts (decision rolls)
 .impeccable/questions/
 
-# Locally built @realtime packages for the migration trial
-/.realtime-tarballs/

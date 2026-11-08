@@ -4,6 +4,8 @@ import { LiveblocksProvider, RoomProvider, useErrorListener } from "@realtime/re
 import { roomIdFor } from "@/modules/collaboration/utils/presence";
 
 const ACCESS_ENDED = "Your access to this article ended, or the article was removed.";
+/** The realtime server closes with these when access ends (4001) or the room is deleted (4004). */
+const REFUSED_CODES = [4001, 4004];
 
 /** Connects an article to the realtime server using a token from the workspace. */
 export function CollaborationRoom({
@@ -34,11 +36,15 @@ export function CollaborationRoom({
     const result = await response.json().catch(() => null);
     const message: string = result?.error?.message ?? "Live collaboration is unavailable.";
     // Permanent refusals stop the client from retrying; anything else is retried with backoff.
+    // A live copy still being moved is shown at once rather than behind a spinner: moving rooms
+    // is a one-off operation, so the person is asked to come back instead of waiting.
+    const code = result?.error?.code;
     if (
       [401, 403, 404].includes(response.status) ||
-      result?.error?.code === "REALTIME_NOT_CONFIGURED"
+      code === "REALTIME_NOT_CONFIGURED" ||
+      code === "ROOM_NOT_READY"
     ) {
-      refused.current(message, result?.error?.code !== "REALTIME_NOT_CONFIGURED");
+      refused.current(message, code !== "REALTIME_NOT_CONFIGURED" && code !== "ROOM_NOT_READY");
       return { error: "forbidden", reason: message };
     }
     throw new Error(message);
@@ -63,7 +69,12 @@ function RefusalListener({
   onRefused: React.RefObject<(message: string, retryable: boolean) => void>;
 }) {
   useErrorListener((error) => {
-    if (error.context.type === "ROOM_CONNECTION_ERROR" && error.context.code === 4001)
+    // Our grants decide what a refusal means: the caller checks them at once, so a deleted
+    // article leaves the editor immediately rather than at the next access poll.
+    if (
+      error.context.type === "ROOM_CONNECTION_ERROR" &&
+      REFUSED_CODES.includes(error.context.code)
+    )
       onRefused.current(ACCESS_ENDED, true);
   });
   return null;

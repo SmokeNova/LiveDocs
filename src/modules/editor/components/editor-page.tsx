@@ -121,7 +121,11 @@ function ArticleUnavailable({ error, retry }: { error: Error; retry: () => unkno
 /** Waits between reconnects after a refusal our grants don't explain: about two minutes in all. */
 const ROOM_RETRY_DELAYS_MS = [1_000, 2_000, 4_000, 8_000, 15_000, 30_000, 30_000, 30_000];
 
-/** Polls our grants for every role; a role change remounts the room with a fresh token. */
+/**
+ * Polls our grants for every role. Losing write access keeps the same room: the realtime server
+ * already made the connection read-only. Gaining it remounts the room, so the new token request
+ * copies the wider grant under the article lock.
+ */
 function AccessWorkspace({ article }: { article: ArticleDetail }) {
   const client = useQueryClient();
   const [refused, setRefused] = React.useState<string | null>(null);
@@ -147,7 +151,7 @@ function AccessWorkspace({ article }: { article: ArticleDetail }) {
   React.useEffect(() => {
     if (lost) clearContent();
   }, [clearContent, lost]);
-  // The room remounts quietly on a role change; say why the editor just changed under them.
+  // The editor changes under them on a role change; say why.
   const role = (access.data ?? article.access).role;
   const shownRole = React.useRef(role);
   React.useEffect(() => {
@@ -165,6 +169,11 @@ function AccessWorkspace({ article }: { article: ArticleDetail }) {
       key: "access-change",
     });
   }, [notify, role]);
+  // Counts how often write access was gained; only that remounts the room (see above).
+  const canEdit = (access.data ?? article.access).canEdit;
+  const [grant, setGrant] = React.useState({ canEdit, gained: 0 });
+  if (grant.canEdit !== canEdit) setGrant({ canEdit, gained: grant.gained + (canEdit ? 1 : 0) });
+  const writeGrants = grant.gained;
   // The realtime server can refuse a connection; our own grants decide whether access ended.
   const [connectAttempt, setConnectAttempt] = React.useState(0);
   const attempts = React.useRef(0);
@@ -196,7 +205,7 @@ function AccessWorkspace({ article }: { article: ArticleDetail }) {
   const current = access.data ?? article.access;
   return (
     <CollaborationRoom
-      key={`${current.role}:${connectAttempt}`}
+      key={`${writeGrants}:${connectAttempt}`}
       articleId={article.id}
       onRefused={onRefused}
     >
