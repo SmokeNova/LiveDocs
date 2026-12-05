@@ -40,7 +40,7 @@ Prefer project-specific skills and conventions over generic assumptions.
 
 ## Project Conventions
 
-`README.md` is the source of truth for architecture, styling and git rules. Read it before writing
+`docs/CONVENTIONS.md` is the source of truth for architecture, styling and git rules. Read it before writing
 code.
 
 - Feature-module architecture: `src/modules/<feature>/{components,state,data,utils,types.ts}`.
@@ -54,7 +54,7 @@ code.
 
 ## Keep Docs Current
 
-After any change, update the docs it affects in the same PR: `README.md`, the relevant
+After any change, update the docs it affects in the same PR: `README.md`, `docs/CONVENTIONS.md`, the relevant
 `docs/*_SETUP.md`, and `docs/MANUAL_TEST_PLAN.md` (add or change test cases for new or changed
 behaviour). Also update the parent `../SESSION_HANDOFF.md` with what changed, what was verified
 and what's next.

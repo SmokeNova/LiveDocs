@@ -31,7 +31,7 @@ Do not ignore available project-specific guidance when working with the technolo
 
 ## Project Conventions (non-negotiable)
 
-`README.md` is the source of truth for this repo's architecture and styling rules. Read it before
+`docs/CONVENTIONS.md` is the source of truth for this repo's architecture and styling rules. Read it before
 writing code. In particular:
 
 - **Folder architecture** — routes in `src/app` stay thin; features live in `src/modules/<feature>/`
@@ -50,7 +50,7 @@ writing code. In particular:
 
 ## Keep Docs Current
 
-After any change, update the docs it affects in the same PR: `README.md`, the relevant
+After any change, update the docs it affects in the same PR: `README.md`, `docs/CONVENTIONS.md`, the relevant
 `docs/*_SETUP.md`, and `docs/MANUAL_TEST_PLAN.md` (add or change test cases for new or changed
 behaviour). Also update the parent `../SESSION_HANDOFF.md` with what changed, what was verified
 and what's next.

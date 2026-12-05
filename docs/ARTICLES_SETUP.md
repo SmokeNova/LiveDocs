@@ -2,8 +2,7 @@
 
 Use the existing environment and Postgres pool. Run `pnpm db:migrate` followed by
 `pnpm db:check`; runtime requests and builds never migrate automatically. Migration
-`0001_loud_random.sql` adds UUID metadata and cascading JSON document rows. It has
-been applied to the configured Neon database with the user's approval.
+`0001_loud_random.sql` adds UUID metadata and cascading JSON document rows.
 
 ## API contract
 
@@ -56,6 +55,3 @@ page and downloads. The title is metadata saved over HTTP after a 600 ms pause, 
 a time, and announced to everyone in the room. Back, internal links and command navigation wait
 for a pending title save and request a final snapshot; Liveblocks warns before closing a tab
 with edits it has not yet sent.
-
-See [the implementation plan](ARTICLES_IMPLEMENTATION_PLAN.md) for rationale and
-[verification](ARTICLES_REVIEW.md) for the completed checks.

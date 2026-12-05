@@ -1,12 +1,11 @@
 # Maintenance mode
 
 One Redis key takes the whole app down: every page redirects to `/maintenance` and every API
-refuses with a 503 until the key is turned off. It works like Noom's emergency flag, in the same
-Upstash store, under its own key.
+refuses with a 503 until the key is turned off. The flag lives in Upstash Redis under its own key.
 
 ## Setup
 
-1. In Upstash, open the Redis database you already use for Noom and copy its REST URL and a
+1. In Upstash, open (or create) a Redis database and copy its REST URL and a
    **read-only** REST token (the app never writes the flag).
 2. Set these server-only variables locally in `.env.local` and in Vercel (Production and Preview):
 
