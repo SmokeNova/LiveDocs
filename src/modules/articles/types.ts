@@ -1,6 +1,6 @@
 import type { AvatarPerson, PresenceColorIndex } from "@/modules/collaboration/types";
 
-/** Mirrors the sharing model in the implementation plan. */
+/** Mirrors the sharing model described in docs/SHARING_SETUP.md. */
 export type ArticleRole = "Owner" | "Editor" | "Viewer";
 
 export type ArticleScope = "all" | "mine" | "shared";

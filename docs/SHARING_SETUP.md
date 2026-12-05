@@ -2,7 +2,7 @@
 
 Use Node 24, pnpm, the existing Neon database URLs, Better Auth secret/origin, and validated Resend setup in [EMAIL_SETUP.md](EMAIL_SETUP.md). Sharing reuses `RESEND_API_KEY` and `AUTH_EMAIL_FROM`; no new secrets, public environment variables, worker, Redis or webhook are required. Use the application origin for `BETTER_AUTH_URL`, and disable link/open tracking for account/invitation emails in Resend.
 
-Run `pnpm db:migrate` and `pnpm db:check` against the intended approved target. Migrations `0002_vengeful_rogue.sql` and `0003_simplify_invitation_email.sql` were applied to the configured private Neon database with the user’s explicit confirmation (12 and 15 October 2026). Other environments must apply them before running this source. Writing/public reading remain available if invitation email configuration is missing; invite/resend operations fail clearly before committing new access.
+Run `pnpm db:migrate` and `pnpm db:check` against the target database. Migrations `0002_vengeful_rogue.sql` and `0003_simplify_invitation_email.sql` add sharing and must be applied before running this source. Writing/public reading remain available if invitation email configuration is missing; invite/resend operations fail clearly before committing new access.
 
 ## Routes
 
@@ -28,7 +28,7 @@ Mutations require the exact configured Origin, reject cross-site fetches and use
 
 ## Invitation email and limits
 
-Verified accounts are emailed a direct article link; everyone else is emailed `/signup?invite=…`. Pending invitations activate during email verification (Better Auth `afterEmailVerification`), and verification signs the recipient in, so they land on the article without another login. See the [implementation contract](SHARING_IMPLEMENTATION_PLAN.md) for the full journey.
+Verified accounts are emailed a direct article link; everyone else is emailed `/signup?invite=…`. Pending invitations activate during email verification (Better Auth `afterEmailVerification`), and verification signs the recipient in, so they land on the article without another login.
 
 Each share stores `email_status` (`sent` means Resend accepted it, not inbox delivery; `failed`) and `emailed_at`. Email is sent after the access change commits, so a provider outage never removes access; the share dialog shows a failed email with a Resend action (one-minute cooldown per share). There is no retry scheduler or delivery webhook.
 
@@ -36,15 +36,15 @@ Nine active or unexpired pending recipients/article (`MAX_RECIPIENTS`), so ten p
 
 ## One-time legacy verification
 
-This is operational compatibility, not a signup bypass and not a blanket schema backfill. The approved configured target’s two legacy accounts have already been updated. Do not generate a fresh cutoff from execution time or repeat the backfill against another target without reviewing that target’s manifest.
+Accounts created before email verification existed can be marked verified once. This is operational compatibility, not a signup bypass and not a blanket schema backfill. Do not generate a fresh cutoff from execution time or run it against a target without reviewing that target’s manifest.
 
-For an independently approved target, keep a private JSON manifest containing `target` (SHA-256 of the migration URL hostname + pathname), frozen UTC `cutoff`, and reviewed `ids`. Preview before apply:
+For each target, keep a private JSON manifest containing `target` (SHA-256 of the migration URL hostname + pathname), frozen UTC `cutoff`, and reviewed `ids`. Preview before apply:
 
-```powershell
+```bash
 pnpm exec tsx scripts/legacy-verification.ts preview <private-manifest.json>
 pnpm exec tsx scripts/legacy-verification.ts apply <private-manifest.json>
 ```
 
-The script refuses a different target fingerprint. The update affects only unverified listed IDs created before the frozen cutoff, in one transaction. It preserves passwords, sessions, profile preferences and documents. Keep the manifest/credentials out of Git; the configured target’s record is local in the ignored sharing review directory.
+The script refuses a different target fingerprint. The update affects only unverified listed IDs created before the frozen cutoff, in one transaction. It preserves passwords, sessions, profile preferences and documents. Keep the manifest and credentials out of Git.
 
-See the [implementation contract](SHARING_IMPLEMENTATION_PLAN.md). Shared editing is realtime; room permissions are copied from these grants and narrowed immediately on revoke or downgrade. See [realtime setup](REALTIME_SETUP.md).
+Shared editing is realtime; room permissions are copied from these grants and narrowed immediately on revoke or downgrade. See [realtime setup](REALTIME_SETUP.md).

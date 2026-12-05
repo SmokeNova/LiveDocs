@@ -34,9 +34,6 @@ yarn-error.log*
 .env*
 !.env.example
 
-# local UI review artifacts
-.impeccable/review/
-
 # vercel
 .vercel
 
@@ -44,5 +41,9 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# Impeccable run artifacts (decision rolls)
-.impeccable/questions/
+# Local AI-assistant tooling (installed per machine, not part of the project)
+.impeccable/
+.agents/
+.claude/skills/
+.claude/settings.local.json
+skills-lock.json
