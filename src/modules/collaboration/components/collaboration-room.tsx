@@ -1,11 +1,12 @@
 "use client";
 import * as React from "react";
-import { LiveblocksProvider, RoomProvider, useErrorListener } from "@realtime/react";
+import { RealtimeProvider, useErrorListener } from "@realtime/react";
+import { RoomProvider } from "@/modules/collaboration/state/room-context";
 import { roomIdFor } from "@/modules/collaboration/utils/presence";
 
 const ACCESS_ENDED = "Your access to this article ended, or the article was removed.";
-/** The realtime server closes with these when access ends (4001) or the room is deleted (4004). */
-const REFUSED_CODES = [4001, 4004];
+/** The realtime server ended access (4001) or the room was deleted (4004). */
+const REFUSED_REASONS = ["access-denied", "room-not-found"];
 
 /** Connects an article to the realtime server using a token from the workspace. */
 export function CollaborationRoom({
@@ -25,7 +26,7 @@ export function CollaborationRoom({
   React.useEffect(() => {
     refused.current = onRefused;
   }, [onRefused]);
-  const authenticate = React.useCallback(async (room?: string) => {
+  const authenticate = React.useCallback(async (room: string) => {
     const response = await fetch("/api/liveblocks-auth", {
       method: "POST",
       cache: "no-store",
@@ -50,7 +51,7 @@ export function CollaborationRoom({
     throw new Error(message);
   }, []);
   return (
-    <LiveblocksProvider
+    <RealtimeProvider
       authEndpoint={authenticate}
       url={process.env.NEXT_PUBLIC_REALTIME_URL}
       preventUnsavedChanges
@@ -59,7 +60,7 @@ export function CollaborationRoom({
         <RefusalListener onRefused={refused} />
         {children}
       </RoomProvider>
-    </LiveblocksProvider>
+    </RealtimeProvider>
   );
 }
 
@@ -71,11 +72,8 @@ function RefusalListener({
   useErrorListener((error) => {
     // Our grants decide what a refusal means: the caller checks them at once, so a deleted
     // article leaves the editor immediately rather than at the next access poll.
-    if (
-      error.context.type === "ROOM_CONNECTION_ERROR" &&
-      REFUSED_CODES.includes(error.context.code)
-    )
-      onRefused.current(ACCESS_ENDED, true);
+    // A refusal by our own auth endpoint ("auth-refused") was already reported by `authenticate`.
+    if (REFUSED_REASONS.includes(error.reason)) onRefused.current(ACCESS_ENDED, true);
   });
   return null;
 }

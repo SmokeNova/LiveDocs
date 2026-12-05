@@ -4,7 +4,7 @@ import type { JSONContent } from "@tiptap/core";
 import { Placeholder } from "@tiptap/extensions";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { useRoom } from "@realtime/react";
-import { useLiveblocksExtension } from "@realtime/react-tiptap";
+import { useRealtimeExtension } from "@realtime/react-tiptap";
 import { ySyncPluginKey } from "y-prosemirror";
 import { LoadingSpinner } from "@/common-components/feedback/loading-spinner";
 import { useAccount } from "@/modules/account/components/account-provider";
@@ -50,14 +50,7 @@ export function RichTextEditor({
   }, [onContentChange, onContentProblem]);
   const { notify } = useWorkspaceChrome();
   const room = useRoom();
-  const liveblocks = useLiveblocksExtension({ comments: false, mentions: false });
-  const collaboration = liveblocks.extend({
-    addExtensions() {
-      return (this.parent?.() ?? []).map((extension) =>
-        extension.name === "collaborationCaret" ? extension.configure(caretOptions) : extension,
-      );
-    },
-  });
+  const collaboration = useRealtimeExtension({ caret: caretOptions });
   const editor = useEditor(
     {
       extensions: [

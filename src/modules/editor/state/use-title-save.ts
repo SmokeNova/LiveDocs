@@ -1,7 +1,7 @@
 "use client";
 import * as React from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEventListener } from "@realtime/react";
+import { useEventListener } from "@/modules/collaboration/state/room-context";
 import { articleRequest } from "@/modules/articles/data/articles-client";
 import type { ArticleDetail } from "@/modules/articles/types";
 
