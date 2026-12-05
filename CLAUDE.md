@@ -45,12 +45,13 @@ writing code. In particular:
   raw hex in markup; add a token first.
 - **Git** — branches are `<type>/<description>`, commits are Conventional Commits (both enforced by
   Husky). Never commit to `main`; open a PR.
-- **Scope** — the project is currently in its design phase. Do not add backend, auth, database or
-  realtime code unless the task explicitly asks for it.
+- **Server code** — LiveDocs is a deployed full-stack app: Better Auth, Neon + Drizzle, Liveblocks,
+  Resend, Cloudinary and Upstash. Server-only code lives in `src/server/`; each service's setup is
+  in its `docs/*_SETUP.md`.
 
 ## Keep Docs Current
 
 After any change, update the docs it affects in the same PR: `README.md`, `docs/CONVENTIONS.md`, the relevant
 `docs/*_SETUP.md`, and `docs/MANUAL_TEST_PLAN.md` (add or change test cases for new or changed
-behaviour). Also update the parent `../SESSION_HANDOFF.md` with what changed, what was verified
-and what's next.
+behaviour). If a local `../SESSION_HANDOFF.md` exists next to the repository, also record there
+what changed, what was verified and what's next.
