@@ -1,6 +1,6 @@
 "use client";
 import * as React from "react";
-import { useEventListener, useSelf } from "@realtime/react";
+import { useEventListener, useSelf } from "@/modules/collaboration/state/room-context";
 
 /**
  * Re-checks this person's grant as soon as the room says something changed, instead of waiting

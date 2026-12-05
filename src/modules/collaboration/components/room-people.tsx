@@ -1,5 +1,5 @@
 "use client";
-import { useOthers } from "@realtime/react";
+import { useOthers } from "@/modules/collaboration/state/room-context";
 import {
   DropdownMenuGroup,
   DropdownMenuItem,

@@ -13,7 +13,7 @@
  * unless only the saved copy is used. See docs/REALTIME_SETUP.md, "Moving existing articles".
  */
 import { loadEnvConfig } from "@next/env";
-import { RealtimeClient } from "@realtime/node";
+import { RealtimeAdmin } from "@realtime/node";
 import type { JSONContent } from "@tiptap/core";
 import { Pool } from "pg";
 import {
@@ -92,13 +92,13 @@ function liveblocksStore(secret: string): RoomStore {
 }
 
 function realtimeStore(url: string, secret: string): RoomStore {
-  const client = new RealtimeClient({ url, secret });
+  const client = new RealtimeAdmin({ url, secret });
   const options = () => ({ signal: AbortSignal.timeout(TIMEOUT_MS) });
   return {
     name: "realtime",
     async read(roomId) {
       try {
-        return await client.readDocument(roomId, options());
+        return await client.getDocument(roomId, options());
       } catch (error) {
         if (isStatus(error, 404)) return null;
         throw error;
@@ -106,7 +106,7 @@ function realtimeStore(url: string, secret: string): RoomStore {
     },
     async write(roomId, update) {
       await client.ensureRoom(roomId, options());
-      await client.writeDocument(roomId, update, options());
+      await client.updateDocument(roomId, update, options());
     },
   };
 }

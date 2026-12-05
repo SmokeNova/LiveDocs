@@ -4,12 +4,27 @@ Owners and Editors share a Yjs document served by `@realtime/server`. Viewers re
 live content in read-only mode. Postgres stores sharing grants and the validated snapshot used by
 the article list, search, public reader, and exports.
 
+## How the app uses `@realtime` (0.2 API)
+
+LiveDocs uses the library's general-purpose API; nothing in the library is specific to this app.
+
+| Concern           | Where                                              | Library API                                                                                                                                      |
+| ----------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Server operations | `src/server/realtime.ts` (the app's `RoomGateway`) | `RealtimeAdmin`: `ensureRoom`, `getDocument`, `updateDocument`, `setUserAccess`, `createToken`, `disconnect`, `broadcastEvent`, `deleteRoom`     |
+| Who a person is   | `collaboration-service.ts`                         | `createToken(userId, { info })`. `info` is this app's `CollaboratorInfo` (name, color, colorIndex, avatar); the library treats it as opaque JSON |
+| Who may do what   | sharing service                                    | Rooms are private (`ensureRoom` with no default access); each member gets a stored grant with `setUserAccess`. Token grants are not used         |
+| Connection        | `collaboration-room.tsx`                           | `<RealtimeProvider url authEndpoint preventUnsavedChanges>`, `useErrorListener` (`reason`: `access-denied`, `room-not-found`)                    |
+| Typed room hooks  | `state/room-context.ts`                            | `createRoomContext<{}, CollaboratorInfo, RoomEvent>()` gives typed `RoomProvider`, `useOthers`, `useSelf`, `useEventListener`                    |
+| Editor            | `rich-text-editor.tsx`                             | `useRealtimeExtension({ caret })` from `@realtime/react-tiptap`                                                                                  |
+| First paint       | `state/use-document-synced.ts`                     | `useIsDocumentSynced()`                                                                                                                          |
+| Moving rooms      | `scripts/move-rooms.ts`                            | `RealtimeAdmin#getDocument` / `updateDocument`                                                                                                   |
+
 ## Local setup for the migration draft
 
 1. The `@realtime/*` packages are committed as tarballs in `.realtime-tarballs/`, so
    `pnpm install --frozen-lockfile` works locally, in CI and on Vercel without registry access.
    The lockfile pins each tarball's checksum. To update them, run `pnpm pack:tarballs` in the
-   realtime repository, copy the `realtime-*-0.1.0.tgz` files you need here (not the server),
+   realtime repository, copy the `realtime-*-0.2.0.tgz` files you need here (not the server),
    run `pnpm install`, and commit the tarballs with the lockfile. Before rollout, replace them
    with versioned packages from a registry.
 2. Run local PostgreSQL for LiveDocs. Use a new database and run `pnpm db:migrate` with

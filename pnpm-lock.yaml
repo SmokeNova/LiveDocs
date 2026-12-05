@@ -5,9 +5,9 @@ settings:
   excludeLinksFromLockfile: false
 
 overrides:
-  '@realtime/protocol': file:.realtime-tarballs/realtime-protocol-0.1.0.tgz
-  '@realtime/client': file:.realtime-tarballs/realtime-client-0.1.0.tgz
-  '@realtime/react': file:.realtime-tarballs/realtime-react-0.1.0.tgz
+  '@realtime/protocol': file:.realtime-tarballs/realtime-protocol-0.2.0.tgz
+  '@realtime/client': file:.realtime-tarballs/realtime-client-0.2.0.tgz
+  '@realtime/react': file:.realtime-tarballs/realtime-react-0.2.0.tgz
 
 patchedDependencies:
   y-prosemirror@1.3.7: 2391cfd1ddb89e3842b515817250d80f4da22448e55f917a4d1470cafeff73db
@@ -26,17 +26,17 @@ importers:
         specifier: 2.2.1
         version: 2.2.1
       '@realtime/client':
-        specifier: file:.realtime-tarballs/realtime-client-0.1.0.tgz
-        version: file:.realtime-tarballs/realtime-client-0.1.0.tgz(yjs@13.6.33)
+        specifier: file:.realtime-tarballs/realtime-client-0.2.0.tgz
+        version: file:.realtime-tarballs/realtime-client-0.2.0.tgz(yjs@13.6.33)
       '@realtime/node':
-        specifier: file:.realtime-tarballs/realtime-node-0.1.0.tgz
-        version: file:.realtime-tarballs/realtime-node-0.1.0.tgz(yjs@13.6.33)
+        specifier: file:.realtime-tarballs/realtime-node-0.2.0.tgz
+        version: file:.realtime-tarballs/realtime-node-0.2.0.tgz(yjs@13.6.33)
       '@realtime/react':
-        specifier: file:.realtime-tarballs/realtime-react-0.1.0.tgz
-        version: file:.realtime-tarballs/realtime-react-0.1.0.tgz(react@19.2.8)(yjs@13.6.33)
+        specifier: file:.realtime-tarballs/realtime-react-0.2.0.tgz
+        version: file:.realtime-tarballs/realtime-react-0.2.0.tgz(react@19.2.8)(yjs@13.6.33)
       '@realtime/react-tiptap':
-        specifier: file:.realtime-tarballs/realtime-react-tiptap-0.1.0.tgz
-        version: file:.realtime-tarballs/realtime-react-tiptap-0.1.0.tgz(@tiptap/core@3.31.2(@tiptap/pm@3.31.2))(@tiptap/pm@3.31.2)(react@19.2.8)(y-prosemirror@1.3.7(patch_hash=2391cfd1ddb89e3842b515817250d80f4da22448e55f917a4d1470cafeff73db)(prosemirror-model@1.25.11)(prosemirror-state@1.4.4)(prosemirror-view@1.42.3)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(yjs@13.6.33)
+        specifier: file:.realtime-tarballs/realtime-react-tiptap-0.2.0.tgz
+        version: file:.realtime-tarballs/realtime-react-tiptap-0.2.0.tgz(@tiptap/core@3.31.2(@tiptap/pm@3.31.2))(@tiptap/pm@3.31.2)(react@19.2.8)(y-prosemirror@1.3.7(patch_hash=2391cfd1ddb89e3842b515817250d80f4da22448e55f917a4d1470cafeff73db)(prosemirror-model@1.25.11)(prosemirror-state@1.4.4)(prosemirror-view@1.42.3)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(yjs@13.6.33)
       '@tanstack/react-query':
         specifier: ^5.104.1
         version: 5.104.1(react@19.2.8)
@@ -1560,25 +1560,25 @@ packages:
   '@oxc-project/types@0.152.0':
     resolution: {integrity: sha512-oM/5rLBm2tPkg0iBgkH/FOeR3PCDpY19GTgAZjMFM8h9WI9VW7cLgzp6nwtarYKmovavIQZ+Fe/RKX/8C8O/Rw==}
 
-  '@realtime/client@file:.realtime-tarballs/realtime-client-0.1.0.tgz':
-    resolution: {integrity: sha512-2ZOfELhsghkuKmcFSc8fwiOWcewSkGFN74s34aSUiNl4qF0gF/HQp8PED/vMfa5ttBGSDmX0Krw5Ft/Nbbo6Kg==, tarball: file:.realtime-tarballs/realtime-client-0.1.0.tgz}
-    version: 0.1.0
+  '@realtime/client@file:.realtime-tarballs/realtime-client-0.2.0.tgz':
+    resolution: {integrity: sha512-1d098u3+llJjITSJZ75c6XT9Y3UO5sdVysC8+oftaYJpImg8r+MXZMoVjd8NodQeqMm39Ctu0Rf6bdjjbemvHw==, tarball: file:.realtime-tarballs/realtime-client-0.2.0.tgz}
+    version: 0.2.0
     peerDependencies:
       yjs: ^13.6.33
 
-  '@realtime/node@file:.realtime-tarballs/realtime-node-0.1.0.tgz':
-    resolution: {integrity: sha512-4ImGlpWir9yV5xyc4Xt9BwES0eBXCXC75rQBCtKacfKorQek1BuU2jd1hGr+/7RIp8ZmhhIJV5PeeyVCyN74AQ==, tarball: file:.realtime-tarballs/realtime-node-0.1.0.tgz}
-    version: 0.1.0
+  '@realtime/node@file:.realtime-tarballs/realtime-node-0.2.0.tgz':
+    resolution: {integrity: sha512-UESEPz4/arpV0RKq02uBKaPtSxKLQRUdx6fKHu0Yv2ry3l8Tj/IxTwKhvwss1rv5JbpUCMoKO92HBZr1lltgZg==, tarball: file:.realtime-tarballs/realtime-node-0.2.0.tgz}
+    version: 0.2.0
 
-  '@realtime/protocol@file:.realtime-tarballs/realtime-protocol-0.1.0.tgz':
-    resolution: {integrity: sha512-ZLWks6W+0sUCGc1YcxQFGO6ZGCmMRYsZuR92JBH2GP5HXGEaF4cokkWDnPRI8eL8r0x+5YGQX4LxpriO4xCT/A==, tarball: file:.realtime-tarballs/realtime-protocol-0.1.0.tgz}
-    version: 0.1.0
+  '@realtime/protocol@file:.realtime-tarballs/realtime-protocol-0.2.0.tgz':
+    resolution: {integrity: sha512-NXGphYIpNRnjwA5aUQXg8oq3zQDNQyAw6LlMolMVmlOTnbTlKBxKOKHdB4AKoStADaS/TwzL62ZlOngalakF2A==, tarball: file:.realtime-tarballs/realtime-protocol-0.2.0.tgz}
+    version: 0.2.0
     peerDependencies:
       yjs: ^13.6.33
 
-  '@realtime/react-tiptap@file:.realtime-tarballs/realtime-react-tiptap-0.1.0.tgz':
-    resolution: {integrity: sha512-Hq5dp45+EjDT4kfSnsg9aG1IQYZoNzqSh5ANJldFoGX9SZKsQJW0QZEG5eYsi7c7I89gSZoAc+eO+HaZcYWdlQ==, tarball: file:.realtime-tarballs/realtime-react-tiptap-0.1.0.tgz}
-    version: 0.1.0
+  '@realtime/react-tiptap@file:.realtime-tarballs/realtime-react-tiptap-0.2.0.tgz':
+    resolution: {integrity: sha512-Q0R0z4IgR4F98XEjcMpZ1ItaNs/nTm0/tZz4LVHIpAb1XJux7Lkhu6Ed3r3SWK/DBsVsDsig04FQI4Me9y496w==, tarball: file:.realtime-tarballs/realtime-react-tiptap-0.2.0.tgz}
+    version: 0.2.0
     peerDependencies:
       '@tiptap/core': ^3.0.0
       '@tiptap/pm': ^3.0.0
@@ -1586,9 +1586,9 @@ packages:
       y-prosemirror: ^1.3.7
       yjs: ^13.6.33
 
-  '@realtime/react@file:.realtime-tarballs/realtime-react-0.1.0.tgz':
-    resolution: {integrity: sha512-9u8yXRzE70XQ3qwAlsWNFSpqT7ugsm2OnLBz/Tpwi7yz7a/HFHEBk9llSA7czceLOuvnwFDlAGmG8poY9aSNOg==, tarball: file:.realtime-tarballs/realtime-react-0.1.0.tgz}
-    version: 0.1.0
+  '@realtime/react@file:.realtime-tarballs/realtime-react-0.2.0.tgz':
+    resolution: {integrity: sha512-k33RI22ObOEPCUqYkXzAUH214LiKdrFUrjIDwQMkCFfUS6AYworUfAmD1gTqflGaBG30ZgQdEQr7Trf9Gw0+Rg==, tarball: file:.realtime-tarballs/realtime-react-0.2.0.tgz}
+    version: 0.2.0
     peerDependencies:
       react: ^18.0.0 || ^19.0.0
       yjs: ^13.6.33
@@ -5681,31 +5681,31 @@ snapshots:
 
   '@oxc-project/types@0.152.0': {}
 
-  '@realtime/client@file:.realtime-tarballs/realtime-client-0.1.0.tgz(yjs@13.6.33)':
+  '@realtime/client@file:.realtime-tarballs/realtime-client-0.2.0.tgz(yjs@13.6.33)':
     dependencies:
-      '@realtime/protocol': file:.realtime-tarballs/realtime-protocol-0.1.0.tgz(yjs@13.6.33)
+      '@realtime/protocol': file:.realtime-tarballs/realtime-protocol-0.2.0.tgz(yjs@13.6.33)
       lib0: 0.2.119
       y-protocols: 1.0.7(yjs@13.6.33)
       yjs: 13.6.33
 
-  '@realtime/node@file:.realtime-tarballs/realtime-node-0.1.0.tgz(yjs@13.6.33)':
+  '@realtime/node@file:.realtime-tarballs/realtime-node-0.2.0.tgz(yjs@13.6.33)':
     dependencies:
-      '@realtime/protocol': file:.realtime-tarballs/realtime-protocol-0.1.0.tgz(yjs@13.6.33)
+      '@realtime/protocol': file:.realtime-tarballs/realtime-protocol-0.2.0.tgz(yjs@13.6.33)
     transitivePeerDependencies:
       - yjs
 
-  '@realtime/protocol@file:.realtime-tarballs/realtime-protocol-0.1.0.tgz(yjs@13.6.33)':
+  '@realtime/protocol@file:.realtime-tarballs/realtime-protocol-0.2.0.tgz(yjs@13.6.33)':
     dependencies:
       lib0: 0.2.119
       y-protocols: 1.0.7(yjs@13.6.33)
       yjs: 13.6.33
       zod: 4.6.5
 
-  '@realtime/react-tiptap@file:.realtime-tarballs/realtime-react-tiptap-0.1.0.tgz(@tiptap/core@3.31.2(@tiptap/pm@3.31.2))(@tiptap/pm@3.31.2)(react@19.2.8)(y-prosemirror@1.3.7(patch_hash=2391cfd1ddb89e3842b515817250d80f4da22448e55f917a4d1470cafeff73db)(prosemirror-model@1.25.11)(prosemirror-state@1.4.4)(prosemirror-view@1.42.3)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(yjs@13.6.33)':
+  '@realtime/react-tiptap@file:.realtime-tarballs/realtime-react-tiptap-0.2.0.tgz(@tiptap/core@3.31.2(@tiptap/pm@3.31.2))(@tiptap/pm@3.31.2)(react@19.2.8)(y-prosemirror@1.3.7(patch_hash=2391cfd1ddb89e3842b515817250d80f4da22448e55f917a4d1470cafeff73db)(prosemirror-model@1.25.11)(prosemirror-state@1.4.4)(prosemirror-view@1.42.3)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(yjs@13.6.33)':
     dependencies:
-      '@realtime/client': file:.realtime-tarballs/realtime-client-0.1.0.tgz(yjs@13.6.33)
-      '@realtime/protocol': file:.realtime-tarballs/realtime-protocol-0.1.0.tgz(yjs@13.6.33)
-      '@realtime/react': file:.realtime-tarballs/realtime-react-0.1.0.tgz(react@19.2.8)(yjs@13.6.33)
+      '@realtime/client': file:.realtime-tarballs/realtime-client-0.2.0.tgz(yjs@13.6.33)
+      '@realtime/protocol': file:.realtime-tarballs/realtime-protocol-0.2.0.tgz(yjs@13.6.33)
+      '@realtime/react': file:.realtime-tarballs/realtime-react-0.2.0.tgz(react@19.2.8)(yjs@13.6.33)
       '@tiptap/core': 3.31.2(@tiptap/pm@3.31.2)
       '@tiptap/pm': 3.31.2
       react: 19.2.8
@@ -5713,10 +5713,10 @@ snapshots:
       y-protocols: 1.0.7(yjs@13.6.33)
       yjs: 13.6.33
 
-  '@realtime/react@file:.realtime-tarballs/realtime-react-0.1.0.tgz(react@19.2.8)(yjs@13.6.33)':
+  '@realtime/react@file:.realtime-tarballs/realtime-react-0.2.0.tgz(react@19.2.8)(yjs@13.6.33)':
     dependencies:
-      '@realtime/client': file:.realtime-tarballs/realtime-client-0.1.0.tgz(yjs@13.6.33)
-      '@realtime/protocol': file:.realtime-tarballs/realtime-protocol-0.1.0.tgz(yjs@13.6.33)
+      '@realtime/client': file:.realtime-tarballs/realtime-client-0.2.0.tgz(yjs@13.6.33)
+      '@realtime/protocol': file:.realtime-tarballs/realtime-protocol-0.2.0.tgz(yjs@13.6.33)
       react: 19.2.8
       yjs: 13.6.33
 
