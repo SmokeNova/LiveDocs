@@ -6,7 +6,10 @@
 <a href="https://livedocs.maazimran.dev/"><strong>Live demo</strong></a> ·
 <a href="#features">Features</a> ·
 <a href="#tech-stack">Tech stack</a> ·
-<a href="#running-locally">Run locally</a>
+<a href="#running-locally">Run locally</a> ·
+<a href="#running-the-tests">Tests</a>
+
+[![CI](https://github.com/SmokeNova/LiveDocs/actions/workflows/ci.yml/badge.svg)](https://github.com/SmokeNova/LiveDocs/actions/workflows/ci.yml)
 
 </div>
 
@@ -46,7 +49,7 @@ that is constantly changing. It is a full-stack Next.js app with its own auth, d
 | Data      | Neon Postgres, Drizzle ORM, TanStack Query                       |
 | Auth      | Better Auth, Argon2id, database sessions                         |
 | Services  | Resend (email), Cloudinary (images), Upstash Redis               |
-| Quality   | Vitest and PGlite integration tests, ESLint, Prettier, Husky, CI |
+| Quality   | Vitest and PGlite tests, ESLint, Prettier, Husky, GitHub Actions |
 
 ## How it works
 
@@ -65,21 +68,36 @@ the live room.
 
 Requires Node.js 24 and pnpm.
 
-```bash
-pnpm install
-cp .env.example .env.local
-pnpm db:migrate
-pnpm dev
-```
+1. Clone the repository, install dependencies and create your environment file:
 
-Fill `.env.local` with your own Neon, Better Auth, Resend, Liveblocks, Cloudinary and Upstash
-values; the setup docs below explain each one. The app runs at `http://localhost:3000`.
+   ```bash
+   git clone https://github.com/SmokeNova/LiveDocs.git
+   cd LiveDocs
+   pnpm install
+   cp .env.example .env.local
+   ```
 
-The test suite (179 tests) runs against an embedded Postgres and needs no external services:
+2. Fill `.env.local` with your own Neon, Better Auth, Resend, Liveblocks and Cloudinary values.
+   Upstash is optional and only powers maintenance mode. The [setup docs](#documentation) explain
+   each one.
+
+3. Apply the database migrations and start the app at `http://localhost:3000`:
+
+   ```bash
+   pnpm db:migrate
+   pnpm dev
+   ```
+
+## Running the tests
+
+The test suite (180 tests) runs against an embedded Postgres and needs no external services or
+`.env.local`:
 
 ```bash
 pnpm test
 ```
+
+CI runs the tests on every pull request into `main`, along with `pnpm typecheck` and `pnpm lint`.
 
 ## Documentation
 
@@ -112,4 +130,4 @@ modify the code for non-commercial purposes. Commercial use is not permitted.
 
 ## Contact
 
-Built by **Maaz Imran**. [Portfolio](https://maazimran.dev) · [LinkedIn](https://www.linkedin.com/in/maaz-imran-b15897323/)
+Built by **Maaz Imran**. [Portfolio](https://maazimran.dev) · [LinkedIn](https://www.linkedin.com/in/maaz-imran-dev/)
