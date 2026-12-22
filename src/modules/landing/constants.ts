@@ -28,7 +28,7 @@ export const SOCIAL_LINKS: SocialLink[] = [
   {
     network: "linkedin",
     label: "LinkedIn",
-    href: "https://www.linkedin.com/in/maaz-imran-b15897323/",
+    href: "https://www.linkedin.com/in/maaz-imran-dev/",
   },
   { network: "portfolio", label: "Portfolio", href: "https://maazimran.dev" },
 ];
